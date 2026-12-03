@@ -17,8 +17,8 @@ GitHub synchronisation and the Jira import are not part of this repository.
 ## Branches and upstream
 
 - `main` starts at upstream tag `v1.5.1`. Fork commits sit on top of it.
-- We follow upstream release tags only, never upstream `preview`. Whether each new tag is rebased under the fork commits or merged into `main` is still open (see [plan.md](plan.md)).
-- Fork code lives in its own Django app with its own migrations. Upstream files get small patches only (app registration, URL includes, UI entry points), to keep rebases cheap.
+- We follow upstream release tags only, never upstream `preview`. Each new tag is merged into `main`; `main` is never force-pushed.
+- Fork code lives in its own Django app with its own migrations. Upstream files get small patches only (app registration, URL includes, UI entry points), to keep upstream merges cheap.
 - New files carry `SPDX-License-Identifier: AGPL-3.0-only` and a majelanX copyright line. Upstream headers are left as they are.
 
 Set up a clone:
@@ -30,7 +30,17 @@ git remote add upstream https://github.com/makeplane/plane.git
 git remote set-url --push upstream DISABLE
 ```
 
-The procedure for taking a new upstream tag will be written here once that choice is made. Either way, run the tests and check that the fork's migrations still depend on an existing upstream migration.
+Take a new upstream tag:
+
+```bash
+git fetch upstream tag vX.Y.Z --no-tags
+git fetch origin
+git switch -c sync/vX.Y.Z origin/main
+git merge --no-ff vX.Y.Z -m "chore: merge upstream vX.Y.Z"
+git push -u origin sync/vX.Y.Z
+```
+
+Resolve conflicts in the merge commit, run the tests, and check that the fork's migrations still depend on an existing upstream migration. Then open a pull request and merge it with **Create a merge commit**. A squash or rebase merge drops the upstream tag from `main`'s history, and the next sync would hit every conflict again.
 
 ## Documents
 

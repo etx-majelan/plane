@@ -21,8 +21,7 @@ Out of the fork, built separately:
 - New code in a separate Django app (`plane.majelan` or similar) with its own migrations depending on the last upstream `db` migration of the base tag (`db.0125_reset_project_deploy_board_identity` at v1.5.1). Never add migrations to `plane/db/migrations`: Hangar's 0122-0136 collide with upstream 0122-0125.
 - Reuse `db.IssueType` / `ProjectIssueType` untouched for types; properties and worklogs are new models with FKs to upstream models.
 - API under `/api/v1/...` with API-key auth (the v1 `BaseAPIView`), paths and schemas taken from plane-python-sdk v0.3.3 / plane-mcp-server v0.3.7, so the official SDK and MCP work unchanged. Session-auth app endpoints for the web UI are separate.
-- Follow upstream release tags (v1.5.1, then each stable tag), never `preview`.
-- Open decision: rebase fork commits onto each tag (clean history, but `main` must be force-pushed) or merge each tag into `main` through a pull request (no force-push, merge commits in history).
+- Follow upstream release tags (v1.5.1, then each stable tag), never `preview`. Each tag is merged into `main` through a pull request merged with a merge commit (decided 2026-12-03): no force-push, and `main` keeps the upstream tag as an ancestor.
 - Frontend: v1.5.1 no longer has the `apps/web/ce/` extension stubs (0 files) that Hangar plugs into; extension now means patching upstream components (`components/issues/issue-type-switcher.tsx`, `hooks/use-issue-properties.tsx`, inbox and draft property panels). Keep each patch small and put new UI in new files.
 - New files carry `SPDX-License-Identifier: AGPL-3.0-only` and a majelanX copyright line; upstream headers untouched (upstream `copyright-check` runs addlicense on .py/.ts/.tsx).
 - README states: independent fork, not affiliated with or endorsed by Plane Software, Inc.
@@ -38,7 +37,7 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [x] Repo created public, Actions disabled at repo level before the first push (no upstream workflow can run).
 - [x] `main` branched from upstream tag v1.5.1, `upstream` remote with push disabled.
 - [x] README notice (non-affiliation) + docs/fork/.
-- [ ] When our own CI lands (Phase 4): re-enable Actions with an allow-list, `gh workflow disable` the upstream workflows (keep the files, deleting them creates rebase conflicts).
+- [ ] When our own CI lands (Phase 4): re-enable Actions with an allow-list, `gh workflow disable` the upstream workflows (keep the files, deleting them creates conflicts at each upstream merge).
 - [ ] Repo settings: require approval for fork-PR workflows; self-hosted runners only on push/tag events (public repo + self-hosted runners = untrusted code on our runners otherwise). Check that the runner group allows public repositories.
 
 ### Phase 1: API contract
@@ -72,9 +71,10 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [ ] Point the chart's `web.image`, `api.image`, `worker.image` and `beatworker.image` at the fork images; any extra web Deployment must use the fork web image too.
 - [ ] Smoke test: MCP server (PLANE_BASE_URL) creates a type, a property, a value, a worklog.
 
-### Phase 6: rebase routine
-- [ ] Script or workflow: on new upstream stable tag, rebase fork commits onto it in a branch, run tests, open a PR. Document in docs/fork/rebasing.md.
-- [ ] Check after each rebase that our app migrations still depend on an existing upstream migration and that no upstream migration conflicts.
+### Phase 6: upstream sync routine
+- [x] Manual procedure in docs/fork/README.md (merge the tag in a `sync/<tag>` branch, PR, merge commit).
+- [ ] Workflow: on a new upstream stable tag, open that PR automatically.
+- [ ] Check after each sync that our app migrations still depend on an existing upstream migration and that no upstream migration conflicts.
 
 ### Later (outside the fork)
 - [ ] GitHub sync service.
