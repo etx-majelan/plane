@@ -1,3 +1,6 @@
+> [!NOTE]
+> This is majelanX's independent fork of [Plane](https://github.com/makeplane/plane) Community Edition. It is not affiliated with, endorsed by or supported by Plane Software, Inc. What the fork changes: [docs/fork/README.md](docs/fork/README.md).
+
 <br /><br />
 
 <p align="center">

@@ -1,0 +1,84 @@
+# Plan: majelanX fork of Plane CE
+
+Status 2026-12-03: repo etx-majelan/plane created (standalone, public, Actions disabled), `main` = upstream v1.5.1 + fork docs. Next: the two open Phase 1 items, then Phase 2 (backend).
+
+## Goal
+
+Replace Jira with Plane Community Edition, forked publicly (AGPL-3.0-only) in the etx-majelan org, adding what CE lacks for us:
+
+1. Work item types (CE already ships the `IssueType` / `ProjectIssueType` models, UI stubbed).
+2. Custom work item properties (types text, number, date, boolean, option, multi-option, member).
+3. Worklogs (time tracking).
+
+Out of the fork, built separately:
+
+- GitHub sync (PR/issue links), through API v1 and webhooks.
+- Integration with our internal tooling.
+- Jira import: not planned here.
+
+## Principles (decided)
+
+- New code in a separate Django app (`plane.majelan` or similar) with its own migrations depending on the last upstream `db` migration of the base tag (`db.0125_reset_project_deploy_board_identity` at v1.5.1). Never add migrations to `plane/db/migrations`: Hangar's 0122-0136 collide with upstream 0122-0125.
+- Reuse `db.IssueType` / `ProjectIssueType` untouched for types; properties and worklogs are new models with FKs to upstream models.
+- API under `/api/v1/...` with API-key auth (the v1 `BaseAPIView`), paths and schemas taken from plane-python-sdk v0.3.3 / plane-mcp-server v0.3.7, so the official SDK and MCP work unchanged. Session-auth app endpoints for the web UI are separate.
+- Rebase on release tags (v1.5.1, then each stable tag), never on `preview`.
+- Frontend: v1.5.1 no longer has the `apps/web/ce/` extension stubs (0 files) that Hangar plugs into; extension now means patching upstream components (`components/issues/issue-type-switcher.tsx`, `hooks/use-issue-properties.tsx`, inbox and draft property panels). Keep each patch small and put new UI in new files.
+- New files carry `SPDX-License-Identifier: AGPL-3.0-only` and a majelanX copyright line; upstream headers untouched (upstream `copyright-check` runs addlicense on .py/.ts/.tsx).
+- README states: independent fork, not affiliated with or endorsed by Plane Software, Inc.
+
+## Hangar (szymczag/hangar) reuse verdict
+
+Write our own; read Hangar for ideas and tests. Details in findings.md.
+
+## Phases
+
+### Phase 0: repo bootstrap
+- [x] Name `plane`, standalone repo (user, 2026-12-03).
+- [x] Repo created public, Actions disabled at repo level before the first push (no upstream workflow can run).
+- [x] `main` branched from upstream tag v1.5.1, `upstream` remote with push disabled.
+- [x] README notice (non-affiliation) + docs/fork/.
+- [ ] When our own CI lands (Phase 4): re-enable Actions with an allow-list, `gh workflow disable` the upstream workflows (keep the files, deleting them creates rebase conflicts).
+- [ ] Repo settings: require approval for fork-PR workflows; self-hosted runners only on push/tag events (public repo + self-hosted runners = untrusted code on our runners otherwise). Check that the runner group allows public repositories.
+
+### Phase 1: API contract
+- [x] Contract extracted from plane-python-sdk v0.3.3 and plane-mcp-server v0.3.7: docs/fork/api-contract.md.
+- [x] MVP = v1 only (MCP calls no v2 endpoint for these features): types (project + workspace, import into project, type/property links), properties (per type, flat per project, workspace), options, values (GET/POST/DELETE), worklogs CRUD + `total-worklogs`, workspace and project `features` (GET/PATCH, MCP reads `work_item_types`), `type_id` on work items. v1 lists are bare JSON arrays.
+- [ ] Settle the worklog `duration` unit (MCP says minutes, SDK docstring says seconds) before writing the model.
+- [ ] MCP plan-gating: a 402, or a 400 containing "upgrade your plan to enable X", means "not available"; our endpoints must never answer that way.
+
+### Phase 2: backend (separate Django app)
+- [ ] App skeleton, registered in INSTALLED_APPS (one-line upstream patch), URLs included from `plane/api/urls` (one-line patch).
+- [ ] Work item types: v1 endpoints over upstream `IssueType`/`ProjectIssueType`; project flag `is_issue_type_enabled` already exists.
+- [ ] Properties: models (property, option, value), validators, v1 endpoints.
+- [ ] Worklogs: model + v1 endpoints; project flag `is_time_tracking_enabled` already exists.
+- [ ] Activity entries for property and worklog changes (the work item history must show them).
+- [ ] Contract tests: run plane-python-sdk v0.3.3 against a test server for each MVP endpoint; plus unit tests for validators.
+
+### Phase 3: web UI
+- [ ] Type picker in issue create/edit (replace the stubbed switcher).
+- [ ] Property panel in the work item sidebar, create modal, inbox, draft.
+- [ ] Worklog: log time modal, list in the work item, total per work item.
+- [ ] Project settings pages: enable types / time tracking, manage types and properties.
+- [ ] Remove/adjust the CE "upgrade" upsells for these three features.
+
+### Phase 4: images and CI
+- [ ] Build only `plane-backend` and `plane-frontend` (web); admin, space, live stay upstream images at the same tag while `packages/*` is untouched. Check the chart lets each component's image differ while sharing `planeVersion` (it does: per-component `image`, global tag) => our tag must equal upstream's or we override per component.
+- [ ] arm64 images (our cluster runs arm64 nodes), built on native arm64 runners.
+- [ ] Tag scheme: `v1.5.1-mx.N`.
+- [ ] CI: backend tests + contract tests + web build on PRs.
+
+### Phase 5: deploy (plane-ce Helm chart)
+- [ ] Point the chart's `web.image`, `api.image`, `worker.image` and `beatworker.image` at the fork images; any extra web Deployment must use the fork web image too.
+- [ ] Smoke test: MCP server (PLANE_BASE_URL) creates a type, a property, a value, a worklog.
+
+### Phase 6: rebase routine
+- [ ] Script or workflow: on new upstream stable tag, rebase fork commits onto it in a branch, run tests, open a PR. Document in docs/fork/rebasing.md.
+- [ ] Check after each rebase that our app migrations still depend on an existing upstream migration and that no upstream migration conflicts.
+
+### Later (outside the fork)
+- [ ] GitHub sync service.
+- [ ] Internal tooling integration.
+- [ ] Data migration from Jira (if wanted).
+
+## Do not
+- Push to `upstream` (set its push URL to DISABLE in every clone).
