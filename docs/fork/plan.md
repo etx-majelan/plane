@@ -1,6 +1,6 @@
 # Plan: majelanX fork of Plane CE
 
-Status 2026-12-03: repo etx-majelan/plane created (standalone, public, Actions disabled), `main` = upstream v1.5.1 + fork docs. Next: the two open Phase 1 items, then Phase 2 (backend).
+Status 2026-12-03: repo etx-majelan/plane created (standalone, public, Actions disabled), `main` = upstream v1.5.1 + fork docs. Next: Phase 2 (backend).
 
 ## Goal
 
@@ -21,7 +21,8 @@ Out of the fork, built separately:
 - New code in a separate Django app (`plane.majelan` or similar) with its own migrations depending on the last upstream `db` migration of the base tag (`db.0125_reset_project_deploy_board_identity` at v1.5.1). Never add migrations to `plane/db/migrations`: Hangar's 0122-0136 collide with upstream 0122-0125.
 - Reuse `db.IssueType` / `ProjectIssueType` untouched for types; properties and worklogs are new models with FKs to upstream models.
 - API under `/api/v1/...` with API-key auth (the v1 `BaseAPIView`), paths and schemas taken from plane-python-sdk v0.3.3 / plane-mcp-server v0.3.7, so the official SDK and MCP work unchanged. Session-auth app endpoints for the web UI are separate.
-- Rebase on release tags (v1.5.1, then each stable tag), never on `preview`.
+- Follow upstream release tags (v1.5.1, then each stable tag), never `preview`.
+- Open decision: rebase fork commits onto each tag (clean history, but `main` must be force-pushed) or merge each tag into `main` through a pull request (no force-push, merge commits in history).
 - Frontend: v1.5.1 no longer has the `apps/web/ce/` extension stubs (0 files) that Hangar plugs into; extension now means patching upstream components (`components/issues/issue-type-switcher.tsx`, `hooks/use-issue-properties.tsx`, inbox and draft property panels). Keep each patch small and put new UI in new files.
 - New files carry `SPDX-License-Identifier: AGPL-3.0-only` and a majelanX copyright line; upstream headers untouched (upstream `copyright-check` runs addlicense on .py/.ts/.tsx).
 - README states: independent fork, not affiliated with or endorsed by Plane Software, Inc.
@@ -43,8 +44,8 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 ### Phase 1: API contract
 - [x] Contract extracted from plane-python-sdk v0.3.3 and plane-mcp-server v0.3.7: docs/fork/api-contract.md.
 - [x] MVP = v1 only (MCP calls no v2 endpoint for these features): types (project + workspace, import into project, type/property links), properties (per type, flat per project, workspace), options, values (GET/POST/DELETE), worklogs CRUD + `total-worklogs`, workspace and project `features` (GET/PATCH, MCP reads `work_item_types`), `type_id` on work items. v1 lists are bare JSON arrays.
-- [ ] Settle the worklog `duration` unit (MCP says minutes, SDK docstring says seconds) before writing the model.
-- [ ] MCP plan-gating: a 402, or a 400 containing "upgrade your plan to enable X", means "not available"; our endpoints must never answer that way.
+- [x] Worklog `duration` is an integer number of minutes (developers.plane.so, Create a worklog: "Time spent, in minutes"; the MCP agrees, the SDK docstring saying seconds is wrong).
+- [x] MCP plan-gating, rule for our endpoints: a 402, or a 400 containing "upgrade your plan to enable X", means "not available"; our endpoints must never answer that way.
 
 ### Phase 2: backend (separate Django app)
 - [ ] App skeleton, registered in INSTALLED_APPS (one-line upstream patch), URLs included from `plane/api/urls` (one-line patch).
