@@ -1,0 +1,35 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+import pytest
+
+from plane.db.models import DEFAULT_STATES, Project, ProjectMember, State, StateGroup
+
+
+@pytest.fixture
+def project(db, workspace, create_user):
+    """A project of the workspace, with create_user as admin member"""
+    project = Project.objects.create(
+        name="Majelan Project", identifier="MJP", workspace=workspace, created_by=create_user
+    )
+    ProjectMember.objects.create(project=project, member=create_user, role=20, is_active=True)
+    return project
+
+
+@pytest.fixture
+def states(project):
+    """One state per group of the project, keyed by group"""
+    return {
+        s["group"]: State.objects.create(project=project, workspace=project.workspace, **s)
+        for s in DEFAULT_STATES
+        if s["group"] != StateGroup.TRIAGE.value
+    }
+
+
+@pytest.fixture
+def other_project(db, workspace, create_user):
+    """A private project of the same workspace that create_user is not a member of"""
+    return Project.objects.create(
+        name="Other Project", identifier="OTH", workspace=workspace, created_by=create_user, network=0
+    )
