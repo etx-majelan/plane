@@ -186,3 +186,31 @@ class TestInitiatives:
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert Initiative.all_objects.get(id=initiative.id).deleted_at is not None
         assert api_key_client.get(initiative_url(workspace, initiative)).status_code == status.HTTP_404_NOT_FOUND
+
+    def test_description_html_is_sanitised_and_stripped(self, api_key_client, workspace):
+        response = api_key_client.post(
+            initiatives_url(workspace),
+            {"name": "I1", "description_html": "<p>Goal</p><script>alert(1)</script>", "description_stripped": "x"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED, response.data
+        assert "script" not in response.json()["description_html"]
+        assert response.json()["description"] == "Goal"
+        assert response.json()["description_stripped"] == "Goal"
+
+        url = initiative_url(workspace, Initiative.objects.get(id=response.json()["id"]))
+        response = api_key_client.patch(url, {"description_html": '<p onclick="x()">Next</p>'}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert "onclick" not in response.json()["description_html"]
+        assert response.json()["description"] == "Next"
+
+    @pytest.mark.parametrize("query", [{"external_id": "ABC-1"}, {"external_source": "jira"}])
+    def test_external_lookup_needs_both_keys(self, api_key_client, workspace, query):
+        make_initiative(workspace, external_source="jira", external_id="ABC-1")
+
+        response = api_key_client.get(initiatives_url(workspace), query)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "external_source" in response.data["error"]

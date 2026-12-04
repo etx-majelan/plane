@@ -27,6 +27,11 @@ class InitiativeListCreateEndpoint(BaseAPIView):
         initiatives = Initiative.objects.filter(workspace__slug=slug)
         external_id = request.GET.get("external_id")
         external_source = request.GET.get("external_source")
+        if bool(external_id) != bool(external_source):
+            return Response(
+                {"error": "external_source and external_id must be given together"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if external_id and external_source:
             initiatives = initiatives.filter(external_id=external_id, external_source=external_source)
         context = serializer_context(request, slug, None)

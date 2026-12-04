@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from lxml import html
 from rest_framework import serializers
 
 from plane.api.serializers import IssueSerializer
@@ -11,6 +12,8 @@ from plane.db.models.issue_type import ProjectIssueType
 from plane.majelan.models import Initiative, InitiativeLabel, InitiativeLabelAssociation
 from plane.majelan.progress import progress
 from plane.majelan.visibility import visible_issues, visible_projects
+from plane.utils.content_validator import validate_html_content
+from plane.utils.html_processor import strip_tags
 
 
 class WorkItemTypeSerializer(BaseSerializer):
@@ -105,7 +108,15 @@ class InitiativeSerializer(BaseSerializer):
             "project_ids",
             "label_ids",
         ]
-        read_only_fields = ["id", "workspace", "created_at", "updated_at", "deleted_at", "archived_at"]
+        read_only_fields = [
+            "id",
+            "description_stripped",
+            "workspace",
+            "created_at",
+            "updated_at",
+            "deleted_at",
+            "archived_at",
+        ]
 
     def validate_lead(self, lead):
         if (
@@ -118,6 +129,18 @@ class InitiativeSerializer(BaseSerializer):
         return lead
 
     def validate(self, data):
+        # Sanitised as upstream's IssueSerializer does; description_stripped follows, as in Issue.save.
+        if "description_html" in data:
+            try:
+                data["description_html"] = html.tostring(html.fromstring(data["description_html"]), encoding="unicode")
+            except Exception:
+                raise serializers.ValidationError("Invalid HTML passed")
+            is_valid, _, sanitized_html = validate_html_content(data["description_html"])
+            if not is_valid:
+                raise serializers.ValidationError({"error": "html content is not valid"})
+            if sanitized_html is not None:
+                data["description_html"] = sanitized_html
+            data["description_stripped"] = strip_tags(data["description_html"]) if data["description_html"] else None
         start_date = data.get("start_date", getattr(self.instance, "start_date", None))
         end_date = data.get("end_date", getattr(self.instance, "end_date", None))
         if start_date and end_date and end_date < start_date:
