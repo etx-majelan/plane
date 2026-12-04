@@ -4,6 +4,7 @@
 
 from django.urls import path
 
+from .epics import EpicDetailEndpoint, EpicIssuesEndpoint, EpicListCreateEndpoint
 from .features import ProjectFeaturesEndpoint, WorkspaceFeaturesEndpoint
 from .work_item_types import WorkItemTypeDetailEndpoint, WorkItemTypeListCreateEndpoint
 
@@ -27,5 +28,20 @@ urlpatterns = [
         "workspaces/<str:slug>/projects/<uuid:project_id>/work-item-types/<uuid:type_id>/",
         WorkItemTypeDetailEndpoint.as_view(http_method_names=["get", "patch", "delete"]),
         name="project-work-item-type-detail",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/epics/",
+        EpicListCreateEndpoint.as_view(http_method_names=["get", "post"]),
+        name="project-epics",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/epics/<uuid:epic_id>/",
+        EpicDetailEndpoint.as_view(http_method_names=["get", "patch", "delete"]),
+        name="project-epic-detail",
+    ),
+    path(
+        "workspaces/<str:slug>/projects/<uuid:project_id>/epics/<uuid:epic_id>/issues/",
+        EpicIssuesEndpoint.as_view(http_method_names=["get", "post"]),
+        name="project-epic-issues",
     ),
 ]

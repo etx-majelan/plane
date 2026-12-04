@@ -5,7 +5,16 @@
 import pytest
 from rest_framework.test import APIClient
 
-from plane.db.models import DEFAULT_STATES, Project, ProjectMember, State, StateGroup, User, WorkspaceMember
+from plane.db.models import (
+    DEFAULT_STATES,
+    Project,
+    ProjectMember,
+    State,
+    StateGroup,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 from plane.db.models.api import APIToken
 
 
@@ -35,6 +44,16 @@ def other_project(db, workspace, create_user):
     return Project.objects.create(
         name="Other Project", identifier="OTH", workspace=workspace, created_by=create_user, network=0
     )
+
+
+@pytest.fixture
+def foreign_project(db, create_user):
+    """A project of another workspace, with create_user as admin member"""
+    workspace = Workspace.objects.create(name="Foreign Workspace", owner=create_user, slug="foreign-workspace")
+    WorkspaceMember.objects.create(workspace=workspace, member=create_user, role=20)
+    project = Project.objects.create(name="Foreign", identifier="FRN", workspace=workspace, created_by=create_user)
+    ProjectMember.objects.create(project=project, member=create_user, role=20, is_active=True)
+    return project
 
 
 @pytest.fixture

@@ -4,9 +4,11 @@
 
 from rest_framework import serializers
 
+from plane.api.serializers import IssueSerializer
 from plane.api.serializers.base import BaseSerializer
-from plane.db.models import IssueType
+from plane.db.models import Issue, IssueType
 from plane.db.models.issue_type import ProjectIssueType
+from plane.majelan.progress import progress
 
 
 class WorkItemTypeSerializer(BaseSerializer):
@@ -50,3 +52,15 @@ class WorkItemTypeSerializer(BaseSerializer):
             str(project_id)
             for project_id in ProjectIssueType.objects.filter(issue_type=obj).values_list("project_id", flat=True)
         ]
+
+
+class EpicSerializer(IssueSerializer):
+    progress = serializers.SerializerMethodField()
+
+    def get_progress(self, obj):
+        return progress(Issue.objects.filter(parent=obj))
+
+
+class EpicChildSerializer(IssueSerializer):
+    # Annotated by the children endpoint.
+    last_activity_at = serializers.DateTimeField(read_only=True)
