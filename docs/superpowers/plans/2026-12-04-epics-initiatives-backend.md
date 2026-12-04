@@ -110,7 +110,7 @@ Workspace-level types and `import-work-item-types` are not served: workspace fea
 
 **Files:**
 - Create: `apps/api/plane/majelan/models.py`, `apps/api/plane/majelan/migrations/__init__.py`, `apps/api/plane/majelan/migrations/0001_initial.py` (generated)
-- Modify: `apps/api/migrations_lockfile.txt` (generated line)
+- Modify: `apps/api/migrations_lockfile.txt` (generated line), `docs/fork/README.md` (list the lockfile line as an upstream patch)
 - Test: `apps/api/plane/tests/unit/majelan/test_models.py`
 
 **Interfaces:**
@@ -143,7 +143,7 @@ Workspace-level types and `import-work-item-types` are not served: workspace fea
 `test_progress.py`: 2 completed, 1 started, 1 cancelled → `completion == 0.6667`, `total == 4`; empty queryset → `completion == 0.0`.
 
 `test_epics.py`:
-- `test_create_epic_sets_epic_type`: epics on, POST `{"name": "E1", "state_id": ..., "assignee_ids": [user.id]}` → 201, `type_id == str(get_epic_type(project).id)`.
+- `test_create_epic_saves_sdk_write_fields`: epics on, POST `{"name": "E1", "state_id": s, "assignee_ids": [user.id], "label_ids": [l], "parent_id": p, "priority": "high"}` → 201, `type_id == str(get_epic_type(project).id)`, and the saved issue has `state_id == s`, assignees `[user.id]`, labels `[l]`, `parent_id == p`, `priority == "high"`. Same check for PATCH with `state_id` and `assignee_ids`.
 - `test_create_epic_when_off_is_400`: epics off → 400 with a message naming the project features endpoint.
 - `test_list_returns_only_epics_in_envelope`: one epic, one plain issue → `results` has one item, all eight envelope keys present.
 - `test_detail_of_plain_issue_is_404`.
@@ -153,7 +153,7 @@ Workspace-level types and `import-work-item-types` are not served: workspace fea
 - `test_epic_detail_has_progress`.
 
 - [ ] **Step 2: Run, expect failures.** `pytest plane/tests/unit/majelan/test_progress.py plane/tests/contract/api/majelan/test_epics.py -v`
-- [ ] **Step 3: Implement.** Create and update go through upstream `IssueSerializer` with `type_id` forced to the epic type, so activity, sequence ids and notifications behave like a work item create (call the same `issue_activity.delay` as `plane/api/views/issue.py` `IssueListCreateAPIEndpoint.post`). Permissions as upstream work items: `ProjectEntityPermission`.
+- [ ] **Step 3: Implement.** The SDK writes `state_id`, `parent_id`, `assignee_ids`, `label_ids`; upstream v1 `IssueSerializer` reads `state`, `parent`, `assignees`, `labels` and silently ignores unknown keys. The view renames those four keys before validation (`_id` name wins when both are sent). Create and update then go through upstream `IssueSerializer` with `type_id` forced to the epic type, so activity, sequence ids and notifications behave like a work item create (call the same `issue_activity.delay` as `plane/api/views/issue.py` `IssueListCreateAPIEndpoint.post`). Permissions as upstream work items: `ProjectEntityPermission`.
 - [ ] **Step 4: Run, expect PASS.**
 - [ ] **Step 5: Commit** `feat: serve epics through the v1 API`.
 
@@ -183,7 +183,7 @@ Workspace-level types and `import-work-item-types` are not served: workspace fea
 
 **Interfaces:**
 - Consumes: models (Task 3), `progress` (Task 4).
-- Produces: `visible_projects(user, workspace_slug) -> QuerySet[Project]` (projects of the workspace where the user is an active `ProjectMember`, plus public ones, `network=2`, for active workspace members other than guests); `visible_issues(user, workspace_slug) -> QuerySet[Issue]` (issues of those projects, guests limited the way `guest_cannot_view_issue` limits them).
+- Produces: `visible_projects(user, workspace_slug) -> QuerySet[Project]` (projects of the workspace where the user is an active `ProjectMember`, the same rule as upstream `ProjectEntityPermission` for reads; public projects the user has not joined are excluded); `visible_issues(user, workspace_slug) -> QuerySet[Issue]` (issues of those projects, guests limited the way `guest_cannot_view_issue` limits them).
 - Produces: `InitiativeSerializer` (fields `id, name, description, description_html, description_stripped, logo_props, start_date, end_date, state, lead, workspace, created_at, updated_at, deleted_at, archived_at, external_source, external_id`, plus read-only `progress`, `project_ids`, `label_ids` computed for the caller); routes `workspaces/<slug>/initiatives/` (GET, POST) and `workspaces/<slug>/initiatives/<uuid:initiative_id>/` (GET, PATCH, DELETE).
 
 - [ ] **Step 1: Write the failing tests**
@@ -193,7 +193,7 @@ Workspace-level types and `import-work-item-types` are not served: workspace fea
 - `test_list_envelope_and_order`: three initiatives → `results` ordered by `-created_at`, eight envelope keys.
 - `test_guest_reads_but_cannot_write`: guest GET 200, POST/PATCH/DELETE 403.
 - `test_progress_ignores_projects_caller_cannot_see`: initiative linked to an issue of `project` (completed) and one of `other_project` (started, private, caller not member) → caller sees `total == 1`, `completion == 1.0`; `project_ids == [str(project.id)]`.
-- `test_external_id_lookup`: `?external_source=jira&external_id=MX-1` returns that initiative (the reprise relies on it).
+- `test_external_id_lookup`: `?external_source=jira&external_id=ABC-1` returns that initiative (the reprise relies on it).
 - `test_delete_is_soft`: 204, row has `deleted_at`.
 
 - [ ] **Step 2: Run, expect 404s.**
@@ -245,10 +245,9 @@ Workspace-level types and `import-work-item-types` are not served: workspace fea
 ### Task 9: SDK contract tests
 
 **Files:**
-- Modify: `apps/api/pyproject.toml` (test group: `"plane-sdk==0.3.3"`), `apps/api/uv.lock` (regenerated with `run-on auto 'cd /Users/abusutil/github/Majelan-Apps/plane/apps/api && uv lock'`)
 - Test: `apps/api/plane/tests/contract/sdk/__init__.py`, `apps/api/plane/tests/contract/sdk/test_epics_initiatives_sdk.py`
 
-plane-sdk is pinned to 0.3.3 on purpose, not the latest release: the contract is defined against that version (spec). If its pydantic requirement conflicts with the API's, keep the test in a separate `uv run --with plane-sdk==0.3.3` invocation instead and say so in the test module docstring.
+plane-sdk is pinned to 0.3.3 on purpose, not the latest release: the contract is defined against that version (spec). It is not added to `pyproject.toml` or `uv.lock` (`uv.lock` would conflict at every upstream tag merge): the tests run with `uv run --with plane-sdk==0.3.3 pytest ...` inside the test container, and the module skips itself with `pytest.importorskip("plane")` when the SDK is absent. If plane-sdk's dependencies conflict with the API's environment, report it before working around it.
 
 - [ ] **Step 1: Write the tests**, marked `@pytest.mark.django_db(transaction=True)`, using the `plane_server` fixture and `PlaneClient(base_url=plane_server.url, api_key=api_token.token)`:
   - epics: `client.epics.create(...)`, `retrieve`, `update`, `list` (`.results`), `add_epic_issues(...)` / `list_epic_issues(...)`, `delete`;
@@ -256,9 +255,11 @@ plane-sdk is pinned to 0.3.3 on purpose, not the latest release: the contract is
   - features: `client.workspaces.get_features(slug).initiatives is True`; project features `epics` round trip;
   - work item types: `client.work_item_types.create(..., CreateWorkItemType(name="Epic"))` returns `is_epic=True`.
   Use the exact method names of plane-sdk 0.3.3 (`plane/api/epics.py`, `plane/api/initiatives/*`, `plane/api/work_item_types.py`); read them before writing, and fix the test, not the server, when a name differs from this list.
-- [ ] **Step 2: Run**: `pytest plane/tests/contract/sdk -v`. Expected: all pass. A failure here is a contract bug in Tasks 1-8: fix it there, with a regression test in that task's test file.
+- [ ] **Step 2: Run**: `uv run --with plane-sdk==0.3.3 pytest plane/tests/contract/sdk -v` (in the `api-tests` container). Expected: all pass. A failure here is a contract bug in Tasks 1-8: fix it there, with a regression test in that task's test file.
 - [ ] **Step 3: Run the whole suite**: `pytest plane/tests -q`. Expected: no failure that `main` does not already have (compare with a run on `origin/main` if any).
 - [ ] **Step 4: Commit** `chore: run plane-sdk 0.3.3 against the epic and initiative endpoints`.
+
+The SDK round trip for `epics.create` also asserts that `state`, `assignees` and `labels` come back as sent.
 
 ### Task 10: Documentation
 
