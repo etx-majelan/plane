@@ -17,6 +17,7 @@ from plane.authentication.adapter.error import (
 # Module imports
 from plane.db.models import Account
 from plane.utils.exception_logger import log_exception
+from plane.majelan.sso import reactivate_suspended_memberships
 
 from .base import Adapter
 
@@ -70,7 +71,9 @@ class OauthAdapter(Adapter):
     def authenticate(self):
         self.set_token_data()
         self.set_user_data()
-        return self.complete_login_or_signup()
+        user = self.complete_login_or_signup()
+        reactivate_suspended_memberships(user)  # majelanX: SSO login lifts workspace suspensions
+        return user
 
     def get_user_token(self, data, headers=None):
         try:

@@ -25,6 +25,7 @@ Patches to upstream files, to check at each tag merge:
 
 - `packages/constants/src/endpoints.ts`: `GOD_MODE_URL` ends with `/`. The admin app's router basename is `/god-mode/`, and on `/god-mode` it renders nothing, so the "Get started" button of a new instance left every browser on the loading spinner. Upstream hides it with a redirect in `apps/proxy`, which a Kubernetes ingress does not have.
 - `apps/web/caddy/Caddyfile` and `apps/admin/caddy/Caddyfile`: no `rate_limit`. The 300 requests per minute per client IP were exhausted by a single page load (several hundred JS chunks), and every user behind one NAT or VPN address shares that budget. The 429 responses have no body or content type, and Safari then downloads a file instead of showing the page (makeplane/plane#10341, #10340). Rate limiting belongs at the edge.
+- `apps/api/plane/authentication/adapter/oauth.py`: after an SSO (OAuth) login, `plane.majelan.sso.reactivate_suspended_memberships` reactivates the user's suspended workspace memberships and their project memberships in those workspaces. Upstream only reattaches the account to its email and leaves it suspended until someone invites it again; we pre-create every person suspended and want their first login to bring them in. Side effect: a member removed from a workspace comes back at their next SSO login (deactivate the account instead to keep them out).
 
 Set up a clone:
 
