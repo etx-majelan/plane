@@ -4,8 +4,10 @@
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
-from plane.db.models import Issue, IssueType, Project
+from plane.db.models import Issue, IssueType, Project, ProjectMember, User, WorkspaceMember
+from plane.db.models.api import APIToken
 from plane.majelan.epic_type import ensure_epic_type, get_epic_type
 
 
@@ -97,3 +99,30 @@ class TestProjectFeatures:
         response = api_key_client.get(project_url(workspace, other_project))
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_project_features_patch_refused_to_members(self, workspace, project):
+        member = User.objects.create(email="member@plane.so", username="member", first_name="M", last_name="M")
+        WorkspaceMember.objects.create(workspace=workspace, member=member, role=15)
+        ProjectMember.objects.create(project=project, member=member, role=15, is_active=True)
+        client = APIClient()
+        client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=member, label="m", token="member-token").token)
+
+        assert client.get(project_url(workspace, project)).status_code == status.HTTP_200_OK
+        response = client.patch(project_url(workspace, project), {"modules": True}, format="json")
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert Project.objects.get(id=project.id).module_view is False
+
+    def test_project_types_off_refused_while_epics_on(self, api_key_client, workspace, project):
+        api_key_client.patch(project_url(workspace, project), {"epics": True}, format="json")
+
+        response = api_key_client.patch(
+            project_url(workspace, project), {"work_item_types": False, "modules": True}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "upgrade your plan" not in response.content.decode().lower()
+        project = Project.objects.get(id=project.id)
+        assert project.is_issue_type_enabled is True
+        assert project.module_view is False
+        assert get_epic_type(project) is not None

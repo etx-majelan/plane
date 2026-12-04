@@ -65,10 +65,17 @@ class ProjectFeaturesEndpoint(BaseAPIView):
         project = Project.objects.get(workspace__slug=slug, pk=project_id)
         return Response(self.features(project), status=status.HTTP_200_OK)
 
+    # Project settings are admin-only upstream (ProjectBasePermission).
+    @allow_permission([ROLE.ADMIN])
     def patch(self, request, slug, project_id):
         if not isinstance(request.data, dict):
             return Response(BODY_ERROR, status=status.HTTP_400_BAD_REQUEST)
         project = Project.objects.get(workspace__slug=slug, pk=project_id)
+        epics_on = request.data.get("epics", get_epic_type(project) is not None)
+        if "work_item_types" in request.data and not request.data["work_item_types"] and epics_on:
+            return Response(
+                {"error": "Turn epics off before turning work item types off"}, status=status.HTTP_400_BAD_REQUEST
+            )
         # Refuse before touching anything else, so a refused request changes nothing.
         if "epics" in request.data and not request.data["epics"] and not disable_epics(project):
             return Response(
