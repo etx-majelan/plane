@@ -60,7 +60,12 @@ class EpicSerializer(IssueSerializer):
     progress = serializers.SerializerMethodField()
 
     def get_progress(self, obj):
-        return progress(Issue.objects.filter(parent=obj))
+        return progress(Issue.issue_objects.filter(parent=obj))
+
+    def validate_parent(self, parent):
+        if parent is not None and parent.type is not None and parent.type.is_epic:
+            raise serializers.ValidationError("An epic cannot be the parent of an epic")
+        return parent
 
 
 class EpicChildSerializer(IssueSerializer):

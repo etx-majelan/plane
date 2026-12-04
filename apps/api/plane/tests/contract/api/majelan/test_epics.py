@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import json
 from unittest import mock
 
 import pytest
 from django.utils import timezone
 from rest_framework import status
 
-from plane.db.models import Issue, IssueAssignee, IssueLabel, Label
+from plane.bgtasks.deletion_task import soft_delete_related_objects
+from plane.db.models import Issue, IssueAssignee, IssueLabel, Label, State, StateGroup
 from plane.majelan.epic_type import ensure_epic_type, get_epic_type
 
 ENVELOPE_KEYS = {
@@ -199,3 +201,62 @@ class TestEpics:
         assert response.status_code == status.HTTP_200_OK
         assert response.data["progress"]["total"] == 2
         assert response.data["progress"]["completion"] == 0.5
+
+    def test_delete_epic_keeps_children_unparented(self, api_key_client, project, states, activity):
+        epic = make_epic(project, states["backlog"])
+        a = make_issue(project, states["backlog"], name="A", parent=epic)
+        b = make_issue(project, states["started"], name="B", parent=epic)
+
+        with (
+            mock.patch("plane.api.views.issue.issue_activity"),
+            mock.patch("plane.db.mixins.soft_delete_related_objects"),
+        ):
+            response = api_key_client.delete(epic_url(project, epic))
+        # The task upstream's delete enqueues, run here as the worker would.
+        soft_delete_related_objects("db", "issue", epic.id)
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert not Issue.objects.filter(id=epic.id).exists()
+        assert {child.id: child.parent_id for child in Issue.objects.filter(id__in=[a.id, b.id])} == {
+            a.id: None,
+            b.id: None,
+        }
+        parent_changes = [
+            call.kwargs for call in activity.delay.call_args_list if call.kwargs["issue_id"] in {str(a.id), str(b.id)}
+        ]
+        assert len(parent_changes) == 2
+        assert all(json.loads(kwargs["requested_data"]) == {"parent": None} for kwargs in parent_changes)
+
+    def test_delete_epic_refused_keeps_children(self, member_client, project, states):
+        epic = make_epic(project, states["backlog"])
+        child = make_issue(project, states["backlog"], parent=epic)
+
+        response = member_client.delete(epic_url(project, epic))
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert Issue.objects.get(id=child.id).parent_id == epic.id
+
+    @pytest.mark.parametrize("method", ["post", "patch"])
+    def test_epic_parent_cannot_be_an_epic(self, api_key_client, project, states, method):
+        parent = make_epic(project, states["backlog"], name="P")
+        if method == "post":
+            body = {"name": "E1", "parent_id": str(parent.id)}
+            response = api_key_client.post(epics_url(project), body, format="json")
+        else:
+            epic = make_epic(project, states["backlog"])
+            response = api_key_client.patch(epic_url(project, epic), {"parent_id": str(parent.id)}, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, response.data
+        assert not Issue.objects.filter(parent=parent).exists()
+
+    def test_progress_ignores_triage_children(self, api_key_client, project, states):
+        epic = make_epic(project, states["backlog"])
+        triage = State.objects.create(
+            name="Triage", group=StateGroup.TRIAGE.value, project=project, workspace=project.workspace
+        )
+        make_issue(project, states["completed"], parent=epic)
+        make_issue(project, triage, parent=epic)
+
+        response = api_key_client.get(epic_url(project, epic))
+
+        assert response.data["progress"]["total"] == 1
