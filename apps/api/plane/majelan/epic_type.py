@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-from plane.db.models import Issue, IssueType
+from django.db import transaction
+
+from plane.db.models import Issue, IssueType, Project
 from plane.db.models.issue_type import ProjectIssueType
 
 EPIC_TYPE_NAME = "Epic"
@@ -16,13 +18,18 @@ def get_epic_type(project):
 
 
 def ensure_epic_type(project):
-    epic_type = get_epic_type(project)
-    if epic_type is None:
-        epic_type = IssueType.objects.create(workspace=project.workspace, name=EPIC_TYPE_NAME, is_epic=True)
-        ProjectIssueType.objects.create(project=project, workspace=project.workspace, issue_type=epic_type, level=1)
-    if not project.is_issue_type_enabled:
-        project.is_issue_type_enabled = True
-        project.save(update_fields=["is_issue_type_enabled"])
+    with transaction.atomic():
+        # Row lock on the project: two concurrent enables must not create two Epic types.
+        Project.objects.select_for_update().filter(pk=project.pk).first()
+        epic_type = get_epic_type(project)
+        if epic_type is None:
+            epic_type = IssueType.objects.create(workspace=project.workspace, name=EPIC_TYPE_NAME, is_epic=True)
+            ProjectIssueType.objects.create(
+                project=project, workspace=project.workspace, issue_type=epic_type, level=1
+            )
+        if not project.is_issue_type_enabled:
+            project.is_issue_type_enabled = True
+            project.save(update_fields=["is_issue_type_enabled"])
     return epic_type
 
 

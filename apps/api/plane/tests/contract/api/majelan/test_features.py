@@ -4,10 +4,8 @@
 
 import pytest
 from rest_framework import status
-from rest_framework.test import APIClient
 
-from plane.db.models import Issue, IssueType, Project, ProjectMember, User, WorkspaceMember
-from plane.db.models.api import APIToken
+from plane.db.models import Issue, IssueType, Project
 from plane.majelan.epic_type import ensure_epic_type, get_epic_type
 
 
@@ -35,6 +33,23 @@ class TestWorkspaceFeatures:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "upgrade your plan" not in response.content.decode().lower()
+
+    @pytest.mark.parametrize("body", [{"initiatives": 1}, {"foo": None}, {"teams": 0}])
+    def test_workspace_features_rejects_non_matching_values(self, api_key_client, workspace, body):
+        response = api_key_client.patch(workspace_url(workspace), body, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_workspace_features_matching_value(self, api_key_client, workspace):
+        response = api_key_client.patch(workspace_url(workspace), {"initiatives": True}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data["initiatives"] is True
+
+    def test_workspace_features_patch_refused_to_non_admins(self, member_client, workspace):
+        response = member_client.patch(workspace_url(workspace), {"initiatives": True}, format="json")
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.contract
@@ -100,12 +115,8 @@ class TestProjectFeatures:
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_project_features_patch_refused_to_members(self, workspace, project):
-        member = User.objects.create(email="member@plane.so", username="member", first_name="M", last_name="M")
-        WorkspaceMember.objects.create(workspace=workspace, member=member, role=15)
-        ProjectMember.objects.create(project=project, member=member, role=15, is_active=True)
-        client = APIClient()
-        client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=member, label="m", token="member-token").token)
+    def test_project_features_patch_refused_to_members(self, member_client, workspace, project):
+        client = member_client
 
         assert client.get(project_url(workspace, project)).status_code == status.HTTP_200_OK
         response = client.patch(project_url(workspace, project), {"modules": True}, format="json")
@@ -126,3 +137,26 @@ class TestProjectFeatures:
         assert project.is_issue_type_enabled is True
         assert project.module_view is False
         assert get_epic_type(project) is not None
+
+    @pytest.mark.parametrize("body", [{"epics": "false"}, {"modules": 1}, {"work_item_types": None}])
+    def test_project_features_rejects_non_boolean_values(self, api_key_client, workspace, project, body):
+        api_key_client.patch(project_url(workspace, project), {"epics": True}, format="json")
+
+        response = api_key_client.patch(project_url(workspace, project), body, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert next(iter(body)) in response.data["error"]
+        project = Project.objects.get(id=project.id)
+        assert get_epic_type(project) is not None
+        assert project.is_issue_type_enabled is True
+        assert project.module_view is False
+
+    def test_project_enable_epics_with_types_off_refused(self, api_key_client, workspace, project):
+        response = api_key_client.patch(
+            project_url(workspace, project), {"epics": True, "work_item_types": False}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        project = Project.objects.get(id=project.id)
+        assert get_epic_type(project) is None
+        assert project.is_issue_type_enabled is False

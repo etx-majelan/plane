@@ -3,8 +3,10 @@
 # See the LICENSE file for details.
 
 import pytest
+from rest_framework.test import APIClient
 
-from plane.db.models import DEFAULT_STATES, Project, ProjectMember, State, StateGroup
+from plane.db.models import DEFAULT_STATES, Project, ProjectMember, State, StateGroup, User, WorkspaceMember
+from plane.db.models.api import APIToken
 
 
 @pytest.fixture
@@ -33,3 +35,14 @@ def other_project(db, workspace, create_user):
     return Project.objects.create(
         name="Other Project", identifier="OTH", workspace=workspace, created_by=create_user, network=0
     )
+
+
+@pytest.fixture
+def member_client(project):
+    """An API client for a workspace and project member (role 15)"""
+    member = User.objects.create(email="member@plane.so", username="member", first_name="M", last_name="M")
+    WorkspaceMember.objects.create(workspace=project.workspace, member=member, role=15)
+    ProjectMember.objects.create(project=project, member=member, role=15, is_active=True)
+    client = APIClient()
+    client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=member, label="m", token="member-token").token)
+    return client

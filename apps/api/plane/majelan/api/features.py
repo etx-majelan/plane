@@ -46,7 +46,8 @@ class WorkspaceFeaturesEndpoint(BaseAPIView):
         if not isinstance(request.data, dict):
             return Response(BODY_ERROR, status=status.HTTP_400_BAD_REQUEST)
         for key, value in request.data.items():
-            if WORKSPACE_FEATURES.get(key, None) != value:
+            # Identity, not equality: 1 == True and an unknown key would match None.
+            if key not in WORKSPACE_FEATURES or value is not WORKSPACE_FEATURES[key]:
                 return Response(
                     {"error": f"{key} cannot be changed on this server"}, status=status.HTTP_400_BAD_REQUEST
                 )
@@ -70,6 +71,9 @@ class ProjectFeaturesEndpoint(BaseAPIView):
     def patch(self, request, slug, project_id):
         if not isinstance(request.data, dict):
             return Response(BODY_ERROR, status=status.HTTP_400_BAD_REQUEST)
+        for key in [*PROJECT_FEATURE_FIELDS, "epics"]:
+            if key in request.data and not isinstance(request.data[key], bool):
+                return Response({"error": f"{key} must be true or false"}, status=status.HTTP_400_BAD_REQUEST)
         project = Project.objects.get(workspace__slug=slug, pk=project_id)
         epics_on = request.data.get("epics", get_epic_type(project) is not None)
         if "work_item_types" in request.data and not request.data["work_item_types"] and epics_on:
@@ -83,7 +87,7 @@ class ProjectFeaturesEndpoint(BaseAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         changed = {
-            field: bool(request.data[flag]) for flag, field in PROJECT_FEATURE_FIELDS.items() if flag in request.data
+            field: request.data[flag] for flag, field in PROJECT_FEATURE_FIELDS.items() if flag in request.data
         }
         if changed:
             for field, value in changed.items():
