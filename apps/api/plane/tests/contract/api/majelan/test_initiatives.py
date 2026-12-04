@@ -53,6 +53,16 @@ class TestInitiatives:
         assert data["project_ids"] == []
         assert data["label_ids"] == []
 
+    def test_description_is_text_for_the_sdk(self, api_key_client, workspace):
+        response = api_key_client.post(initiatives_url(workspace), {"name": "I1"}, format="json")
+        assert response.json()["description"] is None
+
+        url = f"{initiatives_url(workspace)}{response.json()['id']}/"
+        response = api_key_client.patch(url, {"description": {"type": "doc"}}, format="json")
+
+        assert response.status_code == status.HTTP_200_OK, response.data
+        assert response.json()["description"] is None
+
     def test_create_full(self, api_key_client, workspace, member_client):
         lead = User.objects.get(email="member@plane.so")
         body = {

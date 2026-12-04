@@ -73,6 +73,8 @@ class InitiativeSerializer(BaseSerializer):
     progress = serializers.SerializerMethodField()
     project_ids = serializers.SerializerMethodField()
     label_ids = serializers.SerializerMethodField()
+    # plane-sdk reads description as str | None; the JSON column would answer {} and fail validation.
+    description = serializers.SerializerMethodField()
 
     class Meta:
         model = Initiative
@@ -131,6 +133,9 @@ class InitiativeSerializer(BaseSerializer):
             majelan_initiative_projects__deleted_at__isnull=True,
         )
         return [str(project_id) for project_id in projects.values_list("id", flat=True)]
+
+    def get_description(self, obj):
+        return obj.description_stripped
 
     def get_label_ids(self, obj):
         associations = InitiativeLabelAssociation.objects.filter(initiative=obj, label__deleted_at__isnull=True)
