@@ -86,9 +86,7 @@ class ProjectFeaturesEndpoint(BaseAPIView):
                 {"error": "Convert or delete this project's epics before turning epics off"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        changed = {
-            field: request.data[flag] for flag, field in PROJECT_FEATURE_FIELDS.items() if flag in request.data
-        }
+        changed = {field: request.data[flag] for flag, field in PROJECT_FEATURE_FIELDS.items() if flag in request.data}
         if changed:
             for field, value in changed.items():
                 setattr(project, field, value)

@@ -24,9 +24,7 @@ def ensure_epic_type(project):
         epic_type = get_epic_type(project)
         if epic_type is None:
             epic_type = IssueType.objects.create(workspace=project.workspace, name=EPIC_TYPE_NAME, is_epic=True)
-            ProjectIssueType.objects.create(
-                project=project, workspace=project.workspace, issue_type=epic_type, level=1
-            )
+            ProjectIssueType.objects.create(project=project, workspace=project.workspace, issue_type=epic_type, level=1)
         if not project.is_issue_type_enabled:
             project.is_issue_type_enabled = True
             project.save(update_fields=["is_issue_type_enabled"])

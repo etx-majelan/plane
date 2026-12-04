@@ -6,7 +6,7 @@ import pytest
 from rest_framework import status
 
 from plane.db.models import Issue, IssueType, Project
-from plane.majelan.epic_type import ensure_epic_type, get_epic_type
+from plane.majelan.epic_type import get_epic_type
 
 
 def workspace_url(workspace):
