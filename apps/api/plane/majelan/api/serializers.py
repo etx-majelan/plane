@@ -6,9 +6,11 @@ from rest_framework import serializers
 
 from plane.api.serializers import IssueSerializer
 from plane.api.serializers.base import BaseSerializer
-from plane.db.models import Issue, IssueType
+from plane.db.models import Issue, IssueType, WorkspaceMember
 from plane.db.models.issue_type import ProjectIssueType
+from plane.majelan.models import Initiative, InitiativeLabelAssociation
 from plane.majelan.progress import progress
+from plane.majelan.visibility import visible_issues, visible_projects
 
 
 class WorkItemTypeSerializer(BaseSerializer):
@@ -64,3 +66,72 @@ class EpicSerializer(IssueSerializer):
 class EpicChildSerializer(IssueSerializer):
     # Annotated by the children endpoint.
     last_activity_at = serializers.DateTimeField(read_only=True)
+
+
+class InitiativeSerializer(BaseSerializer):
+    # Computed for the caller (context "user" and "slug"): private projects stay hidden.
+    progress = serializers.SerializerMethodField()
+    project_ids = serializers.SerializerMethodField()
+    label_ids = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Initiative
+        fields = [
+            "id",
+            "name",
+            "description",
+            "description_html",
+            "description_stripped",
+            "logo_props",
+            "start_date",
+            "end_date",
+            "state",
+            "lead",
+            "workspace",
+            "created_at",
+            "updated_at",
+            "deleted_at",
+            "archived_at",
+            "external_source",
+            "external_id",
+            "progress",
+            "project_ids",
+            "label_ids",
+        ]
+        read_only_fields = ["id", "workspace", "created_at", "updated_at", "deleted_at", "archived_at"]
+
+    def validate_lead(self, lead):
+        if (
+            lead is not None
+            and not WorkspaceMember.objects.filter(
+                workspace_id=self.context["workspace_id"], member=lead, is_active=True
+            ).exists()
+        ):
+            raise serializers.ValidationError("lead must be an active member of the workspace")
+        return lead
+
+    def validate(self, data):
+        start_date = data.get("start_date", getattr(self.instance, "start_date", None))
+        end_date = data.get("end_date", getattr(self.instance, "end_date", None))
+        if start_date and end_date and end_date < start_date:
+            raise serializers.ValidationError({"end_date": "end_date cannot be before start_date"})
+        return data
+
+    def get_progress(self, obj):
+        return progress(
+            visible_issues(self.context["user"], self.context["slug"]).filter(
+                majelan_initiative_work_items__initiative=obj,
+                majelan_initiative_work_items__deleted_at__isnull=True,
+            )
+        )
+
+    def get_project_ids(self, obj):
+        projects = visible_projects(self.context["user"], self.context["slug"]).filter(
+            majelan_initiative_projects__initiative=obj,
+            majelan_initiative_projects__deleted_at__isnull=True,
+        )
+        return [str(project_id) for project_id in projects.values_list("id", flat=True)]
+
+    def get_label_ids(self, obj):
+        associations = InitiativeLabelAssociation.objects.filter(initiative=obj, label__deleted_at__isnull=True)
+        return [str(label_id) for label_id in associations.values_list("label_id", flat=True)]
