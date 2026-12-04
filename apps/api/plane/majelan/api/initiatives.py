@@ -8,7 +8,8 @@ from rest_framework.response import Response
 from plane.api.views.base import BaseAPIView
 from plane.app.permissions import ROLE, allow_permission
 from plane.db.models import Workspace
-from plane.majelan.models import Initiative
+from plane.majelan.models import Initiative, InitiativeWorkItem
+from plane.majelan.visibility import visible_issues
 
 from .features import BODY_ERROR
 from .serializers import InitiativeSerializer
@@ -34,6 +35,11 @@ class InitiativeListCreateEndpoint(BaseAPIView):
             )
         if external_id and external_source:
             initiatives = initiatives.filter(external_id=external_id, external_source=external_source)
+        work_item = request.GET.get("work_item")
+        if work_item:
+            # An item the caller cannot see matches no initiative.
+            links = InitiativeWorkItem.objects.filter(issue__in=visible_issues(request.user, slug).filter(pk=work_item))
+            initiatives = initiatives.filter(id__in=links.values("initiative_id"))
         context = serializer_context(request, slug, None)
         return self.paginate(
             request=request,
