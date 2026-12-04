@@ -17,19 +17,13 @@ from plane.app.views import (
 )
 from plane.db.models import Issue, Project
 from plane.majelan.api.epics import unparent_children
-from plane.majelan.epic_type import get_epic_type
-
-EPIC_PARENT_ERROR = {"error": "An epic cannot be the parent of an epic"}
-
-
-def has_epic_parent(data):
-    # IssueCreateSerializer writes the parent from either key.
-    parents = [data[key] for key in ("parent_id", "parent") if data.get(key)]
-    return Issue.objects.filter(pk__in=parents, type__is_epic=True).exists()
+from plane.majelan.epic_type import EPIC_PARENT_ERROR, get_epic_type, has_epic_parent
 
 
 class EpicsOnly:
     """Narrows an upstream issue view to the project's epics."""
+
+    EXCLUDE_EPICS = False
 
     def get_queryset(self):
         return super().get_queryset().filter(type__is_epic=True)
@@ -84,8 +78,6 @@ class EpicListEndpoint(EpicsOnly, IssueListEndpoint):
     pass
 
 
-# shortcut: total_results and next_cursor still count every work item (upstream builds base_queryset
-# inline); the web never calls v2/epics/, fix it with Task 3's guard if it starts to.
 class EpicPaginatedViewSet(EpicsOnly, IssuePaginatedViewSet):
     pass
 

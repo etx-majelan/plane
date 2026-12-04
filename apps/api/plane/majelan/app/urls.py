@@ -8,6 +8,7 @@ from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
 from . import epics
+from .issue_type import IssueTypeEndpoint
 from .session import SessionMixin
 
 # v1 route name -> (session route, or None to keep the v1 one; as_view overrides)
@@ -87,10 +88,15 @@ def epic_route(pattern):
     if view_class is not None:
         # Same methods and init kwargs as the upstream route, on the epic subclass.
         actions = getattr(view, "actions", None)
+        if actions:
+            # Verbs the subclass leaves out (EpicViewSet: PUT) are not routed at all.
+            actions = {verb: action for verb, action in actions.items() if verb in view_class.http_method_names}
         view = view_class.as_view(actions, **view.initkwargs) if actions else view_class.as_view(**view.view_initkwargs)
     return path(route, view, name=f"epic-{pattern.name}")
 
 
-urlpatterns = [session_route(p) for p in v1_urlpatterns if p.name in SESSION_ROUTES] + [
-    epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES
-]
+urlpatterns = (
+    [session_route(p) for p in v1_urlpatterns if p.name in SESSION_ROUTES]
+    + [epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES]
+    + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
+)

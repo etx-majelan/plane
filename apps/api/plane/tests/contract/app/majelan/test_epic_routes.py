@@ -8,7 +8,6 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 
-from plane.celery import app as celery_app
 from plane.db.models import (
     FileAsset,
     Issue,
@@ -22,19 +21,7 @@ from plane.db.models import (
 )
 from plane.majelan.epic_type import ensure_epic_type
 
-
-def make_issue(project, state, name="W", **kwargs):
-    return Issue.objects.create(name=name, workspace=project.workspace, project=project, state=state, **kwargs)
-
-
-@pytest.fixture
-def epic(project, states, create_user):
-    return make_issue(project, states["started"], name="E", type=ensure_epic_type(project), created_by=create_user)
-
-
-@pytest.fixture
-def plain(project, states, create_user):
-    return make_issue(project, states["backlog"], name="P", created_by=create_user)
+from .conftest import make_issue
 
 
 @pytest.fixture
@@ -129,15 +116,6 @@ def fill(value, ids):
 
 def call(client, method, url, body=None):
     return getattr(client, method)(url, body, format="json")
-
-
-@pytest.fixture
-def celery_eager():
-    """Run the activity tasks in-process, so the history rows exist"""
-    always_eager, propagates = celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates
-    celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates = True, False
-    yield
-    celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates = always_eager, propagates
 
 
 @pytest.mark.contract
