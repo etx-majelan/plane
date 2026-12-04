@@ -2,6 +2,8 @@
 
 Status 2026-12-03: repo etx-majelan/plane created (standalone, public, Actions disabled), `main` = upstream v1.5.1 + fork docs. Next: Phase 2 (backend).
 
+Status 2026-12-04: epics and initiatives backend done on branch `feat/epics-initiatives-backend` (not merged). Its migration `majelan.0001_initial` is not applied anywhere yet.
+
 ## Goal
 
 Replace Jira with Plane Community Edition, forked publicly (AGPL-3.0-only) in the etx-majelan org, adding what CE lacks for us:
@@ -9,6 +11,7 @@ Replace Jira with Plane Community Edition, forked publicly (AGPL-3.0-only) in th
 1. Work item types (CE already ships the `IssueType` / `ProjectIssueType` models, UI stubbed).
 2. Custom work item properties (types text, number, date, boolean, option, multi-option, member).
 3. Worklogs (time tracking).
+4. Epics and initiatives (spec: docs/superpowers/specs/2026-12-04-epics-initiatives-design.md).
 
 Out of the fork, built separately:
 
@@ -47,12 +50,14 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [x] MCP plan-gating, rule for our endpoints: a 402, or a 400 containing "upgrade your plan to enable X", means "not available"; our endpoints must never answer that way.
 
 ### Phase 2: backend (separate Django app)
-- [ ] App skeleton, registered in INSTALLED_APPS (one-line upstream patch), URLs included from `plane/api/urls` (one-line patch).
-- [ ] Work item types: v1 endpoints over upstream `IssueType`/`ProjectIssueType`; project flag `is_issue_type_enabled` already exists.
+- [x] App skeleton, registered in INSTALLED_APPS (one-line upstream patch), URLs included from `plane/api/urls` (one-line patch).
+- [x] Feature flags: v1 workspace features (fixed: `initiatives` true, `work_item_types` false, PATCH refuses changes) and project features (PATCH admin-only; `epics` on seeds the `Epic` type and turns types on).
+- [x] Work item types: v1 endpoints over upstream `IssueType`/`ProjectIssueType`, project level only; project flag `is_issue_type_enabled` already exists. Workspace-level types and `import-work-item-types` are not served.
+- [x] Epics and initiatives backend: epic endpoints with children and progress, the PQL subset the MCP sends (`type = "<uuid>"`, `childOf("KEY-N")`, `AND`), initiative models, CRUD, links to projects, work items and epics, initiative labels. plane-sdk 0.3.3 contract tests: `uv run --with plane-sdk==0.3.3 pytest plane/tests/contract/sdk`.
 - [ ] Properties: models (property, option, value), validators, v1 endpoints.
 - [ ] Worklogs: model + v1 endpoints; project flag `is_time_tracking_enabled` already exists.
 - [ ] Activity entries for property and worklog changes (the work item history must show them).
-- [ ] Contract tests: run plane-python-sdk v0.3.3 against a test server for each MVP endpoint; plus unit tests for validators.
+- [ ] Contract tests for what remains (types, properties, worklogs): run plane-python-sdk v0.3.3 against a test server for each of their endpoints; plus unit tests for validators.
 
 ### Phase 3: web UI
 - [ ] Type picker in issue create/edit (replace the stubbed switcher).
