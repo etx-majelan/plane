@@ -37,8 +37,8 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [x] Repo created public, Actions disabled at repo level before the first push (no upstream workflow can run).
 - [x] `main` branched from upstream tag v1.5.1, `upstream` remote with push disabled.
 - [x] README notice (non-affiliation) + docs/fork/.
-- [ ] When our own CI lands (Phase 4): re-enable Actions with an allow-list, `gh workflow disable` the upstream workflows (keep the files, deleting them creates conflicts at each upstream merge).
-- [ ] Repo settings: require approval for fork-PR workflows; self-hosted runners only on push/tag events (public repo + self-hosted runners = untrusted code on our runners otherwise). Check that the runner group allows public repositories.
+- [x] When our own CI lands (Phase 4): re-enable Actions with an allow-list, `gh workflow disable` the upstream workflows (keep the files, deleting them creates conflicts at each upstream merge).
+- [x] Repo settings: require approval for fork-PR workflows. The org runner groups refuse public repositories (checked 2026-12-04), so the fork CI uses GitHub-hosted `ubuntu-24.04-arm` runners, with the AWS credentials in the `ci_etx-majelan-shared-services` environment, on tag pushes only.
 
 ### Phase 1: API contract
 - [x] Contract extracted from plane-python-sdk v0.3.3 and plane-mcp-server v0.3.7: docs/fork/api-contract.md.
@@ -62,9 +62,9 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [ ] Remove/adjust the CE "upgrade" upsells for these three features.
 
 ### Phase 4: images and CI
-- [ ] Build only `plane-backend` and `plane-frontend` (web); admin, space, live stay upstream images at the same tag while `packages/*` is untouched. Check the chart lets each component's image differ while sharing `planeVersion` (it does: per-component `image`, global tag) => our tag must equal upstream's or we override per component.
-- [ ] arm64 images (our cluster runs arm64 nodes), built on native arm64 runners.
-- [ ] Tag scheme: `v1.5.1-mx.N`.
+- [x] Build only `plane/backend` and `plane/web`; admin, space and live are the upstream images copied to ECR under the fork tag (the chart renders `<image>:<planeVersion>` for every component).
+- [x] arm64 images (our cluster runs arm64 nodes), built on native arm64 runners.
+- [x] Tag scheme: `v1.5.1-mx.N` (`.github/workflows/fork-images.yml`, see README "Releases and images").
 - [ ] CI: backend tests + contract tests + web build on PRs.
 
 ### Phase 5: deploy (plane-ce Helm chart)
