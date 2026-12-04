@@ -46,3 +46,14 @@ def member_client(project):
     client = APIClient()
     client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=member, label="m", token="member-token").token)
     return client
+
+
+@pytest.fixture
+def guest_client(project):
+    """An API client for a workspace and project guest (role 5)"""
+    guest = User.objects.create(email="guest@plane.so", username="guest", first_name="G", last_name="G")
+    WorkspaceMember.objects.create(workspace=project.workspace, member=guest, role=5)
+    ProjectMember.objects.create(project=project, member=guest, role=5, is_active=True)
+    client = APIClient()
+    client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=guest, label="g", token="guest-token").token)
+    return client
