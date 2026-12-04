@@ -147,3 +147,32 @@ class TestWorkItemTypes:
         response = api_key_client.patch(type_url(workspace, project, bug), ["Epic"], format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_member_cannot_turn_epics_on_or_off(self, member_client, workspace, project):
+        response = member_client.post(types_url(workspace, project), {"name": "Epic"}, format="json")
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert get_epic_type(project) is None
+
+        epic_type = ensure_epic_type(project)
+        response = member_client.delete(type_url(workspace, project, epic_type))
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert get_epic_type(project) == epic_type
+
+    def test_member_still_manages_other_types(self, member_client, workspace, project):
+        response = member_client.post(types_url(workspace, project), {"name": "Bug"}, format="json")
+
+        assert response.status_code == status.HTTP_201_CREATED
+        bug = IssueType.objects.get(id=response.data["id"])
+        assert member_client.delete(type_url(workspace, project, bug)).status_code == status.HTTP_204_NO_CONTENT
+
+    @pytest.mark.parametrize("body", [{"is_default": True}, {"is_active": False}])
+    def test_epic_type_cannot_be_default_or_inactive(self, api_key_client, workspace, project, body):
+        epic_type = ensure_epic_type(project)
+
+        response = api_key_client.patch(type_url(workspace, project, epic_type), body, format="json")
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        epic_type.refresh_from_db()
+        assert (epic_type.is_default, epic_type.is_active) == (False, True)
