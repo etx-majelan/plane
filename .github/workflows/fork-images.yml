@@ -1,0 +1,85 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+# Builds the fork images on a release tag (vX.Y.Z-mx.N) and pushes them to ECR in shared-services.
+# GitHub-hosted arm64 runners: the org's self-hosted runner groups refuse public repositories.
+name: Fork images
+
+on:
+  push:
+    tags: ["v*-mx.*"]
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: eu-west-3
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    environment: ci_etx-majelan-shared-services
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: backend
+            context: ./apps/api
+            dockerfile: ./apps/api/Dockerfile.api
+          - image: web
+            context: .
+            dockerfile: ./apps/web/Dockerfile.web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ vars.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/plane/${{ matrix.image }}:${{ github.ref_name }}
+
+  # The chart uses one planeVersion for every component, so the upstream images the fork does not
+  # change are copied under the fork tag.
+  mirror:
+    runs-on: ubuntu-24.04-arm
+    environment: ci_etx-majelan-shared-services
+    steps:
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-access-key-id: ${{ vars.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Copy admin, space and live
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          upstream="${TAG%-mx.*}"
+          for app in admin space live; do
+            docker buildx imagetools create \
+              -t "$REGISTRY/plane/$app:$TAG" \
+              "artifacts.plane.so/makeplane/plane-$app:$upstream"
+          done

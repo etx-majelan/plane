@@ -48,6 +48,17 @@ git push -u origin sync/vX.Y.Z
 
 Resolve conflicts in the merge commit, run the tests, and check that the fork's migrations still depend on an existing upstream migration. Then open a pull request and merge it with **Create a merge commit**. A squash or rebase merge drops the upstream tag from `main`'s history, and the next sync would hit every conflict again.
 
+## Releases and images
+
+A tag `vX.Y.Z-mx.N` on `main` (`X.Y.Z` = the upstream tag `main` is based on, `N` = the fork release) runs `.github/workflows/fork-images.yml`, which pushes to ECR in shared-services (`822365211807.dkr.ecr.eu-west-3.amazonaws.com`):
+
+- `plane/backend` and `plane/web`, built from the fork (arm64, GitHub-hosted runners: the organisation's self-hosted runners do not take public repositories);
+- `plane/admin`, `plane/space` and `plane/live`, the upstream `vX.Y.Z` images copied under the fork tag, because the plane-ce chart uses one `planeVersion` for every component.
+
+The CI credentials come from security-iam-management (`configs/projects/plane`), the repositories from plane-infrastructure (`ecr.tf`). Deploying a release means setting `planeVersion` to the new tag in plane-infrastructure and syncing `plane-app` (see its README).
+
+Upstream workflows stay in `.github/workflows` (deleting them would conflict at every upstream merge) but are disabled in the repository settings; only `fork-images.yml` is enabled.
+
 ## Documents
 
 - [plan.md](plan.md): scope, decisions and phases.
