@@ -28,6 +28,7 @@ Patches to upstream files, to check at each tag merge:
 - `apps/api/plane/authentication/adapter/oauth.py`: after an SSO (OAuth) login, `plane.majelan.sso.reactivate_suspended_memberships` reactivates the user's suspended workspace memberships and their project memberships in those workspaces. Upstream only reattaches the account to its email and leaves it suspended until someone invites it again; we pre-create every person suspended and want their first login to bring them in. Side effect: a member removed from a workspace comes back at their next SSO login (deactivate the account instead to keep them out).
 - `apps/api/plane/settings/common.py`: `INSTALLED_APPS` lists `plane.majelan`, the fork's own Django app (epics, initiatives, feature flags), after `plane.authentication`.
 - `apps/api/plane/api/urls/__init__.py`: appends `plane.majelan.api.urls` to the v1 API routes (`/api/v1/workspaces/<slug>/features/`, `/api/v1/workspaces/<slug>/projects/<id>/features/`, `/api/v1/workspaces/<slug>/projects/<id>/work-item-types/`, and the epic and initiative endpoints added later).
+- `apps/api/migrations_lockfile.txt`: a `majelan:` line naming the latest migration of `plane.majelan` (initiatives and their links and labels). `makemigrations` writes it; keep it when merging an upstream tag that changes the `db:` line.
 
 Set up a clone:
 
