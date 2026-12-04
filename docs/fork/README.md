@@ -21,6 +21,11 @@ GitHub synchronisation and the Jira import are not part of this repository.
 - Fork code lives in its own Django app with its own migrations. Upstream files get small patches only (app registration, URL includes, UI entry points), to keep upstream merges cheap.
 - New files carry `SPDX-License-Identifier: AGPL-3.0-only` and a majelanX copyright line. Upstream headers are left as they are.
 
+Patches to upstream files, to check at each tag merge:
+
+- `packages/constants/src/endpoints.ts`: `GOD_MODE_URL` ends with `/`. The admin app's router basename is `/god-mode/`, and on `/god-mode` it renders nothing, so the "Get started" button of a new instance left every browser on the loading spinner. Upstream hides it with a redirect in `apps/proxy`, which a Kubernetes ingress does not have.
+- `apps/web/caddy/Caddyfile` and `apps/admin/caddy/Caddyfile`: no `rate_limit`. The 300 requests per minute per client IP were exhausted by a single page load (several hundred JS chunks), and every user behind one NAT or VPN address shares that budget. The 429 responses have no body or content type, and Safari then downloads a file instead of showing the page (makeplane/plane#10341, #10340). Rate limiting belongs at the edge.
+
 Set up a clone:
 
 ```bash
