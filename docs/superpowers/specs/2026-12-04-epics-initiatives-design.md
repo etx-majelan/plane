@@ -48,7 +48,7 @@ Upstream models are reused as they are: `IssueType` (`is_epic`), `ProjectIssueTy
 
 New models, all `BaseModel` (soft delete, audit fields), under the `majelan` app label:
 
-- `Initiative`: `workspace` FK, `name`, `description` (JSON), `description_html`, `description_stripped`, `description_binary`, `logo_props` (JSON, default `{}`), `start_date`, `end_date` (dates, `end_date >= start_date` when both set), `state` (one of `DRAFT`, `PLANNED`, `ACTIVE`, `COMPLETED`, `CLOSED`; default `DRAFT`, my call), `lead` FK to user (nullable), `archived_at`, `sort_order`.
+- `Initiative`: `workspace` FK, `name`, `description` (JSON in the database; the v1 API serves it as read-only text taken from `description_stripped`, because plane-sdk 0.3.3 types it `str | None`), `description_html`, `description_stripped`, `description_binary`, `logo_props` (JSON, default `{}`), `start_date`, `end_date` (dates, `end_date >= start_date` when both set), `state` (one of `DRAFT`, `PLANNED`, `ACTIVE`, `COMPLETED`, `CLOSED`; default `DRAFT`, my call), `lead` FK to user (nullable), `archived_at`, `sort_order`.
 - `InitiativeProject`: `initiative` FK, `project` FK; unique per pair among non-deleted rows.
 - `InitiativeWorkItem`: `initiative` FK, `issue` FK; unique per pair among non-deleted rows. One table for epics and other work items: the SDK states that `/epics/` and `/work-items/` under an initiative share one implementation.
 - `InitiativeLabel`: `workspace` FK, `name` (unique per workspace among non-deleted rows), `description`, `color`, `sort_order`.
