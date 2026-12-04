@@ -8,7 +8,7 @@ from plane.api.serializers import IssueSerializer
 from plane.api.serializers.base import BaseSerializer
 from plane.db.models import Issue, IssueType, WorkspaceMember
 from plane.db.models.issue_type import ProjectIssueType
-from plane.majelan.models import Initiative, InitiativeLabelAssociation
+from plane.majelan.models import Initiative, InitiativeLabel, InitiativeLabelAssociation
 from plane.majelan.progress import progress
 from plane.majelan.visibility import visible_issues, visible_projects
 
@@ -135,3 +135,32 @@ class InitiativeSerializer(BaseSerializer):
     def get_label_ids(self, obj):
         associations = InitiativeLabelAssociation.objects.filter(initiative=obj, label__deleted_at__isnull=True)
         return [str(label_id) for label_id in associations.values_list("label_id", flat=True)]
+
+
+class InitiativeLabelSerializer(BaseSerializer):
+    class Meta:
+        model = InitiativeLabel
+        fields = [
+            "id",
+            "name",
+            "description",
+            "color",
+            "sort_order",
+            "workspace",
+            "created_at",
+            "updated_at",
+            "created_by",
+            "updated_by",
+            "deleted_at",
+        ]
+        read_only_fields = ["id", "workspace", "created_at", "updated_at", "created_by", "updated_by", "deleted_at"]
+
+    def validate_name(self, name):
+        # Checked here, not left to the partial unique constraint, to answer 400 instead of 500.
+        workspace_id = self.instance.workspace_id if self.instance else self.context["workspace_id"]
+        labels = InitiativeLabel.objects.filter(workspace_id=workspace_id, name=name)
+        if self.instance:
+            labels = labels.exclude(pk=self.instance.pk)
+        if labels.exists():
+            raise serializers.ValidationError("a label with this name already exists in the workspace")
+        return name

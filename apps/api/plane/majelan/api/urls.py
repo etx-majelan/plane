@@ -6,6 +6,11 @@ from django.urls import path
 
 from .epics import EpicDetailEndpoint, EpicIssuesEndpoint, EpicListCreateEndpoint
 from .features import ProjectFeaturesEndpoint, WorkspaceFeaturesEndpoint
+from .initiative_labels import (
+    InitiativeLabelDetailEndpoint,
+    InitiativeLabelListCreateEndpoint,
+    InitiativeLabelsEndpoint,
+)
 from .initiative_links import InitiativeProjectsEndpoint, InitiativeWorkItemsEndpoint
 from .initiatives import InitiativeDetailEndpoint, InitiativeListCreateEndpoint
 from .work_item_types import WorkItemTypeDetailEndpoint, WorkItemTypeListCreateEndpoint
@@ -52,6 +57,16 @@ urlpatterns = [
         name="initiatives",
     ),
     path(
+        "workspaces/<str:slug>/initiatives/labels/",
+        InitiativeLabelListCreateEndpoint.as_view(http_method_names=["get", "post"]),
+        name="initiative-labels",
+    ),
+    path(
+        "workspaces/<str:slug>/initiatives/labels/<uuid:label_id>/",
+        InitiativeLabelDetailEndpoint.as_view(http_method_names=["get", "patch", "delete"]),
+        name="initiative-label-detail",
+    ),
+    path(
         "workspaces/<str:slug>/initiatives/<uuid:initiative_id>/",
         InitiativeDetailEndpoint.as_view(http_method_names=["get", "patch", "delete"]),
         name="initiative-detail",
@@ -72,5 +87,10 @@ urlpatterns = [
             http_method_names=["get", "post", "delete"], body_key="epic_ids", epics_only=True
         ),
         name="initiative-epics",
+    ),
+    path(
+        "workspaces/<str:slug>/initiatives/<uuid:initiative_id>/labels/",
+        InitiativeLabelsEndpoint.as_view(http_method_names=["get", "post", "delete"]),
+        name="initiative-label-links",
     ),
 ]
