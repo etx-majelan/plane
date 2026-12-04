@@ -79,6 +79,24 @@ def track(request, slug, project_id, issue_id, data, current_instance):
     )
 
 
+def unparent_children(request, project_id, epic_id):
+    # Before the delete: its related-objects task would soft-delete the children through Issue.parent.
+    children = list(Issue.objects.filter(parent_id=epic_id).values_list("id", flat=True))
+    Issue.objects.filter(id__in=children).update(parent=None)
+    for child_id in children:
+        issue_activity.delay(
+            type="issue.activity.updated",
+            requested_data=json.dumps({"parent": None}),
+            actor_id=str(request.user.id),
+            issue_id=str(child_id),
+            project_id=str(project_id),
+            current_instance=json.dumps({"parent": str(epic_id)}),
+            epoch=int(timezone.now().timestamp()),
+            notification=True,
+            origin=base_host(request=request, is_app=True),
+        )
+
+
 class EpicListCreateEndpoint(BaseAPIView):
     permission_classes = [ProjectEntityPermission]
 
@@ -152,21 +170,7 @@ class EpicDetailEndpoint(IssueDetailAPIEndpoint):
             return Response(
                 {"error": "Only admin or creator can delete the work item"}, status=status.HTTP_403_FORBIDDEN
             )
-        # Before the delete: its related-objects task would soft-delete the children through Issue.parent.
-        children = list(Issue.objects.filter(parent_id=epic.id).values_list("id", flat=True))
-        Issue.objects.filter(id__in=children).update(parent=None)
-        for child_id in children:
-            issue_activity.delay(
-                type="issue.activity.updated",
-                requested_data=json.dumps({"parent": None}),
-                actor_id=str(request.user.id),
-                issue_id=str(child_id),
-                project_id=str(project_id),
-                current_instance=json.dumps({"parent": str(epic.id)}),
-                epoch=int(timezone.now().timestamp()),
-                notification=True,
-                origin=base_host(request=request, is_app=True),
-            )
+        unparent_children(request, project_id, epic.id)
         return super().delete(request, slug, project_id, pk=epic_id)
 
 

@@ -4,8 +4,10 @@
 
 from django.urls import path
 
+from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
+from . import epics
 from .session import SessionMixin
 
 # v1 route name -> (session route, or None to keep the v1 one; as_view overrides)
@@ -38,4 +40,57 @@ def session_route(pattern):
     )
 
 
-urlpatterns = [session_route(p) for p in v1_urlpatterns if p.name in SESSION_ROUTES]
+P = "workspaces/<str:slug>/projects/<uuid:project_id>/"
+ASSETS = "assets/v2/" + P
+
+# upstream app route -> (epic route the web calls, view class replacing upstream's or None)
+EPIC_ROUTES = {
+    P + "issues/": (P + "epics/", epics.EpicViewSet),
+    P + "issues-detail/": (P + "epics-detail/", epics.EpicDetailListEndpoint),
+    P + "v2/issues/": (P + "v2/epics/", epics.EpicPaginatedViewSet),
+    P + "issues/list/": (P + "epics/list/", epics.EpicListEndpoint),
+    P + "issues/<uuid:pk>/": (P + "epics/<uuid:pk>/", epics.EpicViewSet),
+    P + "issues/<uuid:issue_id>/history/": (P + "epics/<uuid:issue_id>/history/", epics.EpicActivityEndpoint),
+    P + "issues/<uuid:issue_id>/comments/": (P + "epics/<uuid:issue_id>/comments/", None),
+    P + "issues/<uuid:issue_id>/comments/<uuid:pk>/": (P + "epics/<uuid:issue_id>/comments/<uuid:pk>/", None),
+    P + "issues/<uuid:issue_id>/reactions/": (P + "epics/<uuid:issue_id>/reactions/", None),
+    P + "issues/<uuid:issue_id>/reactions/<str:reaction_code>/": (
+        P + "epics/<uuid:issue_id>/reactions/<str:reaction_code>/",
+        None,
+    ),
+    P + "issues/<uuid:issue_id>/issue-relation/": (P + "epics/<uuid:issue_id>/issue-relation/", None),
+    P + "issues/<uuid:issue_id>/remove-relation/": (P + "epics/<uuid:issue_id>/remove-relation/", None),
+    P + "issues/<uuid:issue_id>/sub-issues/": (P + "epics/<uuid:issue_id>/issues/", epics.EpicIssuesEndpoint),
+    P + "issues/<uuid:issue_id>/issue-links/": (P + "epics/<uuid:issue_id>/links/", None),
+    P + "issues/<uuid:issue_id>/issue-links/<uuid:pk>/": (P + "epics/<uuid:issue_id>/links/<uuid:pk>/", None),
+    P + "issues/<uuid:issue_id>/subscribe/": (P + "epics/<uuid:issue_id>/subscribe/", None),
+    P + "issues/<uuid:pk>/archive/": (P + "epics/<uuid:pk>/archive/", epics.EpicArchiveViewSet),
+    P + "work-items/<uuid:work_item_id>/description-versions/": (
+        P + "epics/<uuid:work_item_id>/description-versions/",
+        None,
+    ),
+    P + "work-items/<uuid:work_item_id>/description-versions/<uuid:pk>/": (
+        P + "epics/<uuid:work_item_id>/description-versions/<uuid:pk>/",
+        None,
+    ),
+    ASSETS + "issues/<uuid:issue_id>/attachments/": (ASSETS + "epics/<uuid:issue_id>/attachments/", None),
+    ASSETS + "issues/<uuid:issue_id>/attachments/<uuid:pk>/": (
+        ASSETS + "epics/<uuid:issue_id>/attachments/<uuid:pk>/",
+        None,
+    ),
+}
+
+
+def epic_route(pattern):
+    route, view_class = EPIC_ROUTES[str(pattern.pattern)]
+    view = pattern.callback
+    if view_class is not None:
+        # Same methods and init kwargs as the upstream route, on the epic subclass.
+        actions = getattr(view, "actions", None)
+        view = view_class.as_view(actions, **view.initkwargs) if actions else view_class.as_view(**view.view_initkwargs)
+    return path(route, view, name=f"epic-{pattern.name}")
+
+
+urlpatterns = [session_route(p) for p in v1_urlpatterns if p.name in SESSION_ROUTES] + [
+    epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES
+]
