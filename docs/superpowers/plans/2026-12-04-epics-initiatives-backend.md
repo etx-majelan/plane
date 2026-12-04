@@ -6,7 +6,7 @@
 
 **Architecture:** Everything new lives in the `plane.majelan` Django app (models, migrations, serializers, views, URLs). Upstream files get registration patches only (`INSTALLED_APPS`, one URL include, one call in the v1 work item list view). Epics reuse upstream `Issue`, `IssueType` and `ProjectIssueType`; initiatives are new models.
 
-**Tech Stack:** Django 4.2 + DRF as pinned in `apps/api/pyproject.toml`, PostgreSQL, pytest + pytest-django + factory-boy, plane-sdk 0.3.3 for contract tests.
+**Tech Stack:** Django 5.2 + DRF as pinned in `apps/api/pyproject.toml`, PostgreSQL, pytest + pytest-django + factory-boy, plane-sdk 0.3.3 for contract tests.
 
 **Spec:** `docs/superpowers/specs/2026-12-04-epics-initiatives-design.md`. Client contract details: `docs/fork/api-contract.md`.
 

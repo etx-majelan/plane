@@ -62,21 +62,22 @@ Progress (initiative and epic): computed on read from the states of linked work 
 
 ## API
 
-### v1 (API key, `plane.api` style views, served with and without trailing slash)
+### v1 (API key, `plane.api` style views, served with a trailing slash only, as the SDK always sends one)
 
 Feature flags (shared with Phase 2):
 
 - `GET/PATCH /api/v1/workspaces/{slug}/features/`: `initiatives: true` always (my call: the feature is always on in our instance; a PATCH setting it to false gets a 400 with a plain message, never "upgrade your plan").
 - `GET/PATCH /api/v1/workspaces/{slug}/projects/{pid}/features/`: `epics` reflects whether the project has the Epic type linked; PATCH `epics: true` seeds and links it. PATCH `epics: false` succeeds only when the project has no epic left; otherwise a plain 400 asks to convert or delete the epics first (my call: the only alternative paths would orphan or silently convert data).
+- Turning epics on or off is admin-only everywhere: the project features PATCH, and creating or deleting the `Epic` type through `/projects/{pid}/work-item-types/` (workspace admins who are project members count, as upstream).
 
 Epics (`plane/api/epics.py` in the SDK):
 
 | Method | Path | Notes |
 |---|---|---|
 | GET, POST | `/projects/{pid}/epics/` | list = v1 paginated envelope of work items whose type `is_epic`; create = a work item with the project's Epic type. Write fields `state_id`, `parent_id`, `assignee_ids`, `label_ids`; read fields `state`, `parent`, `assignees`, `labels`. |
-| GET, PATCH, DELETE | `/projects/{pid}/epics/{eid}/` | 404 when the work item is not an epic. |
+| GET, PATCH, DELETE | `/projects/{pid}/epics/{eid}/` | 404 when the work item is not an epic. An epic's `parent_id` cannot be an epic (400). DELETE keeps the children: they are un-parented first. |
 | GET | `/projects/{pid}/epics/{eid}/issues/` | paginated children (`parent = eid`), `EpicIssue` shape (adds `type_id`, `last_activity_at`). |
-| POST | `/projects/{pid}/epics/{eid}/issues/` | `{work_item_ids}`; sets `parent`; returns a bare array. A work item from another project gets a 400 (same-project rule). |
+| POST | `/projects/{pid}/epics/{eid}/issues/` | `{work_item_ids}`; sets `parent`; returns a bare array. A work item from another project, an epic, or the epic itself gets a 400, and nothing is linked. |
 
 Initiatives (`plane/api/initiatives/*` in the SDK), all under `/api/v1/workspaces/{slug}/`:
 
@@ -86,7 +87,7 @@ Initiatives (`plane/api/initiatives/*` in the SDK), all under `/api/v1/workspace
 | GET, PATCH, DELETE | `initiatives/{iid}/` | `Initiative` / 204 |
 | GET, POST, DELETE | `initiatives/{iid}/projects/` | paginated `Project[]` / bare `Project[]` / 204 |
 | GET, POST, DELETE | `initiatives/{iid}/work-items/` | paginated work items, 20 per page by default / bare array of every requested id / 204 |
-| GET, POST, DELETE | `initiatives/{iid}/epics/` | same table as `work-items/`, deprecated in the SDK, served anyway |
+| GET, POST, DELETE | `initiatives/{iid}/epics/` | same table as `work-items/`, deprecated in the SDK, served anyway; POST accepts only epics (400 otherwise) and GET lists only epics |
 | GET, POST | `initiatives/labels/` | paginated / `InitiativeLabel` |
 | GET, PATCH, DELETE | `initiatives/labels/{lid}/` | `InitiativeLabel` / 204 |
 | GET, POST, DELETE | `initiatives/{iid}/labels/` | paginated / bare array / 204 |

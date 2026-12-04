@@ -57,7 +57,7 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [ ] Properties: models (property, option, value), validators, v1 endpoints.
 - [ ] Worklogs: model + v1 endpoints; project flag `is_time_tracking_enabled` already exists.
 - [ ] Activity entries for property and worklog changes (the work item history must show them).
-- [ ] Contract tests: run plane-python-sdk v0.3.3 against a test server for each MVP endpoint; plus unit tests for validators.
+- [ ] Contract tests for what remains (types, properties, worklogs): run plane-python-sdk v0.3.3 against a test server for each of their endpoints; plus unit tests for validators.
 
 ### Phase 3: web UI
 - [ ] Type picker in issue create/edit (replace the stubbed switcher).
