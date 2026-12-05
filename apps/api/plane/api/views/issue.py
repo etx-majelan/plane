@@ -92,6 +92,7 @@ from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from .base import BaseAPIView
 from plane.utils.host import base_host
 from plane.utils.serializers import writable_data
+from plane.majelan.pql import pql_filter
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.bgtasks.webhook_task import model_activity
 from plane.app.permissions import ROLE
@@ -388,6 +389,10 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
         """
 
         unsupported_filters = [param for param in ("pql", "filters") if request.GET.get(param)]
+        # majelanX: accept the PQL subset the MCP sends for epics (plane.majelan.pql)
+        pql_q = pql_filter(request.GET, slug)
+        if pql_q is not None:
+            unsupported_filters.remove("pql")
         if unsupported_filters:
             return Response(
                 {
@@ -464,6 +469,10 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
         if restricted_guest:
             issue_queryset = issue_queryset.filter(created_by=request.user)
             total_issue_queryset = total_issue_queryset.filter(created_by=request.user)
+
+        if pql_q is not None:
+            issue_queryset = issue_queryset.filter(pql_q)
+            total_issue_queryset = total_issue_queryset.filter(pql_q)
 
         # Priority Ordering
         if order_by_param == "priority" or order_by_param == "-priority":

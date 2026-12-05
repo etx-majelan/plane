@@ -361,3 +361,11 @@ If you implement only project-owned types (no workspace governance), items 4 (li
 - Behaviour of the v1 list endpoints' query params (`cursor`, `per_page`): the SDK passes them; whether the upstream server honours them for these array endpoints is not visible here.
 - Anything in `plane/api/v2/_generated/constants.py` beyond what is quoted (12k lines, only the relevant slices were read).
 - The tests directories (`sdk/tests`, `mcp/tests`) were not read for response fixtures except two v2 worklog tests; they may contain more precise sample payloads.
+
+## 7. Epics and initiatives
+
+Epics and initiatives are specified in [the design spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md), section API. What this server serves differs from the sections above in these points:
+
+- Work item types are served at project level only. The workspace-level endpoints (`/workspaces/{ws}/work-item-types` and below) and `POST /workspaces/{ws}/projects/{pid}/import-work-item-types` are not served.
+- `GET /workspaces/{ws}/features` always answers `initiatives: true` and `work_item_types: false`, so the MCP keeps types per project. PATCH refuses any change to these values.
+- Initiative `description` is read-only text (the stored `description_stripped`), because plane-sdk 0.3.3 types it `str | None`.
