@@ -803,6 +803,9 @@ class BulkDeleteIssuesEndpoint(BaseAPIView):
         # Then, delete all related module issues
         ModuleIssue.objects.filter(issue__in=issues).delete()
 
+        # majelanX: an epic's children outlive it instead of keeping a deleted parent
+        Issue.objects.filter(parent__in=issues.filter(type__is_epic=True)).update(parent=None)
+
         # Finally, delete the issues themselves
         issues.delete()
 

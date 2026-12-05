@@ -208,6 +208,16 @@ class TestEpicRoutes:
         child = Issue.objects.get(pk=child.pk)
         assert child.parent_id is None
 
+    # A queryset delete queues no related-objects task: the children would keep a deleted parent.
+    def test_bulk_delete_unparents_children(self, session_client, ids, project, states, epic):
+        child = make_issue(project, states["backlog"], name="C", parent=epic)
+
+        response = call(session_client, "delete", fill(P + "bulk-delete-issues/", ids), {"issue_ids": [str(epic.id)]})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not Issue.objects.filter(pk=epic.pk).exists()
+        assert Issue.objects.get(pk=child.pk).parent_id is None
+
     def test_history_maps_epic_activity_types(self, session_client, celery_eager, ids):
         call(session_client, "patch", fill(P + "epics/{epic}/", ids), {"name": "Renamed"})
         history = fill(P + "epics/{epic}/history/", ids)
