@@ -70,8 +70,8 @@ export const IssueTypeSwitcher = observer(function IssueTypeSwitcher(props: TIss
     if (toEpic === isEpic) return;
     try {
       const res = await epicService.switchType(workspaceSlug, projectId, issueId, toEpic);
-      await mutate(getEpicsProgressKey(workspaceSlug, projectId));
       rootIssueStore.issues.updateIssue(issueId, { is_epic: res.is_epic, type_id: res.type_id });
+      await mutate(getEpicsProgressKey(workspaceSlug, projectId));
       void fetchActivities(workspaceSlug, projectId, issueId);
     } catch (error) {
       setToast({
