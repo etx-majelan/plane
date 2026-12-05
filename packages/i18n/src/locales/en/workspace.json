@@ -385,5 +385,32 @@
       "title": "No workspaces yet",
       "description": "Workspaces created on this instance show up here."
     }
+  },
+  "initiative": {
+    "label": "Initiatives",
+    "new": "New initiative",
+    "edit": "Edit initiative",
+    "create": "Create initiative",
+    "update": "Update initiative",
+    "name": "Name",
+    "labels": "Labels",
+    "search_labels": "Search labels...",
+    "state": {
+      "label": "State",
+      "DRAFT": "Draft",
+      "PLANNED": "Planned",
+      "ACTIVE": "Active",
+      "COMPLETED": "Completed",
+      "CLOSED": "Closed"
+    },
+    "end_before_start": "The end date cannot be before the start date.",
+    "created": "Initiative created.",
+    "updated": "Initiative updated.",
+    "save_failed": "The initiative could not be saved.",
+    "labels_failed": "Initiative created, but its labels could not be set.",
+    "empty": {
+      "title": "No initiatives yet",
+      "filtered": "No initiative matches these filters."
+    }
   }
 }

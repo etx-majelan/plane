@@ -46,6 +46,10 @@ Patches to upstream files, to check at each tag merge:
 - `apps/web/components/issues/issue-modal/base.tsx`: with `isEpic`, creates through `POST projects/<id>/epics/` and updates through `PATCH projects/<id>/epics/<id>/` (`IssueService(EIssueServiceType.EPICS)`) instead of the work item store. A file-level `oxlint-disable no-shadow` silences upstream's warnings, which the pre-commit hook denies.
 - `packages/i18n/src/locales/{en,fr}/work-item.json`: the `epic.edit` and `epic.switch_type_failed` strings.
 - `apps/web/components/issues/issue-type-switcher.tsx`: when epics are on for the project, a "Work item / Epic" menu after the identifier, read-only for guests and archived or locked items. It calls `projects/<id>/issues/<id>/type/`, shows the API's 400 message in a toast, then refreshes the Epics tab list, the item's `is_epic` and its activity. The current type comes from the project's epic list, because the work item payload does not carry it.
+- `packages/constants/src/workspace.ts`, `apps/web/components/workspace/sidebar/helper.tsx`, `apps/web/components/workspace/sidebar/sidebar-item.tsx`: an Initiatives item after Projects in the sidebar's Workspace section, for admins, members and guests, linking to `/<slug>/initiatives/`. `sidebar-item.tsx` lists `initiatives` among its always-shown keys, as upstream does for `projects`; without it the item only shows once pinned.
+- `apps/web/app/routes/core.ts`: the route `:workspaceSlug/initiatives`, the fork's initiatives list (`(projects)/initiatives`).
+- `apps/web/components/workspace/billing/comparison/plans.tsx`: no Epics or Initiatives rows in the plan comparison; the fork ships both in CE.
+- `packages/i18n/src/locales/{en,fr}/navigation.json` and `workspace.json`: the `sidebar.initiatives` label and the `initiative.*` strings of the initiatives list and modal.
 
 Set up a clone:
 

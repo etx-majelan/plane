@@ -385,5 +385,32 @@
       "title": "Aucun espace de travail pour le moment",
       "description": "Les espaces de travail créés sur cette instance s’affichent ici."
     }
+  },
+  "initiative": {
+    "label": "Initiatives",
+    "new": "Nouvelle initiative",
+    "edit": "Modifier l’initiative",
+    "create": "Créer l’initiative",
+    "update": "Mettre à jour l’initiative",
+    "name": "Nom",
+    "labels": "Étiquettes",
+    "search_labels": "Rechercher des étiquettes...",
+    "state": {
+      "label": "État",
+      "DRAFT": "Brouillon",
+      "PLANNED": "Planifiée",
+      "ACTIVE": "Active",
+      "COMPLETED": "Terminée",
+      "CLOSED": "Fermée"
+    },
+    "end_before_start": "La date de fin ne peut pas précéder la date de début.",
+    "created": "Initiative créée.",
+    "updated": "Initiative mise à jour.",
+    "save_failed": "L’initiative n’a pas pu être enregistrée.",
+    "labels_failed": "Initiative créée, mais ses étiquettes n’ont pas pu être ajoutées.",
+    "empty": {
+      "title": "Aucune initiative pour le moment",
+      "filtered": "Aucune initiative ne correspond à ces filtres."
+    }
   }
 }
