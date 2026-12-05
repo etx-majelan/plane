@@ -35,9 +35,10 @@ type Props = {
   value: TInitiativeState;
   onChange: (state: TInitiativeState) => void;
   tabIndex?: number;
+  disabled?: boolean;
 };
 
-export function InitiativeStateDropdown({ value, onChange, tabIndex }: Props) {
+export function InitiativeStateDropdown({ value, onChange, tabIndex, disabled }: Props) {
   const { t } = useTranslation();
   return (
     <Select<TInitiativeState>
@@ -49,6 +50,7 @@ export function InitiativeStateDropdown({ value, onChange, tabIndex }: Props) {
       getOptionIcon={(state) => <InitiativeStateIcon state={state} />}
       showSearch={false}
       pinSelected={false}
+      disabled={disabled}
     >
       <Select.Trigger
         variant="pill-sm"

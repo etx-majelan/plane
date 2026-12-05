@@ -31,10 +31,20 @@ type Props = {
   placeholder?: string;
   variant?: SelectVariant;
   tabIndex?: number;
+  disabled?: boolean;
 };
 
 export const InitiativeLabelSelect = observer(function InitiativeLabelSelect(props: Props) {
-  const { workspaceSlug, value, onChange, canCreate = false, placeholder, variant = "pill-sm", tabIndex } = props;
+  const {
+    workspaceSlug,
+    value,
+    onChange,
+    canCreate = false,
+    placeholder,
+    variant = "pill-sm",
+    tabIndex,
+    disabled,
+  } = props;
   const { t } = useTranslation();
   const { labelMap, fetchLabels } = useInitiatives();
 
@@ -70,6 +80,7 @@ export const InitiativeLabelSelect = observer(function InitiativeLabelSelect(pro
       searchPlaceholder={t("initiative.search_labels")}
       createLabel={{ canCreate, onCreate: handleCreate }}
       tabIndex={tabIndex}
+      disabled={disabled}
     />
   );
 });

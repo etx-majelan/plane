@@ -19,16 +19,19 @@ import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 import { InitiativeListFilters } from "@/components/majelan/initiatives/list-filters";
 import { CreateUpdateInitiativeModal } from "@/components/majelan/initiatives/modal";
 // hooks
+import { useInitiatives } from "@/hooks/store/use-initiatives";
 import { useUserPermissions } from "@/hooks/store/user";
 
 export const WorkspaceInitiativesHeader = observer(function WorkspaceInitiativesHeader() {
-  const { workspaceSlug } = useParams();
+  const { workspaceSlug, initiativeId } = useParams();
   const slug = workspaceSlug?.toString() ?? "";
   const { t } = useTranslation();
   const { allowPermissions } = useUserPermissions();
+  const { getInitiativeById } = useInitiatives();
   // states
   const [isModalOpen, setIsModalOpen] = useState(false);
   // derived values
+  const initiative = initiativeId ? getInitiativeById(initiativeId.toString()) : undefined;
   const canCreate = allowPermissions(
     [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
     EUserPermissionsLevel.WORKSPACE,
@@ -45,32 +48,38 @@ export const WorkspaceInitiativesHeader = observer(function WorkspaceInitiatives
                 label={t("initiative.label")}
                 href={`/${slug}/initiatives/`}
                 icon={<InitiativeOutline className="size-4 text-tertiary" />}
-                isLast
+                isLast={!initiativeId}
               />
             }
-            isLast
+            isLast={!initiativeId}
           />
+          {initiativeId && (
+            <Breadcrumbs.Item component={<BreadcrumbLink label={initiative?.name ?? "…"} isLast />} isLast />
+          )}
         </Breadcrumbs>
       </Header.LeftItem>
-      <Header.RightItem>
-        <InitiativeListFilters workspaceSlug={slug} />
-        {canCreate && (
-          <>
-            <Button
-              variant="primary"
-              size="md"
-              stretch="auto"
-              label={t("initiative.new")}
-              onClick={() => setIsModalOpen(true)}
-            />
-            <CreateUpdateInitiativeModal
-              isOpen={isModalOpen}
-              onClose={() => setIsModalOpen(false)}
-              workspaceSlug={slug}
-            />
-          </>
-        )}
-      </Header.RightItem>
+      {/* The detail page carries its own actions. */}
+      {!initiativeId && (
+        <Header.RightItem>
+          <InitiativeListFilters workspaceSlug={slug} />
+          {canCreate && (
+            <>
+              <Button
+                variant="primary"
+                size="md"
+                stretch="auto"
+                label={t("initiative.new")}
+                onClick={() => setIsModalOpen(true)}
+              />
+              <CreateUpdateInitiativeModal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                workspaceSlug={slug}
+              />
+            </>
+          )}
+        </Header.RightItem>
+      )}
     </Header>
   );
 });

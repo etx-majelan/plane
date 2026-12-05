@@ -81,6 +81,11 @@ export class InitiativeService extends APIService {
     return fetchAll(this, this.url(workspaceSlug, `${initiativeId}/work-items/`));
   }
 
+  // The same links as listWorkItems, filtered to epics: the v1 payload carries no epic flag.
+  async listEpics(workspaceSlug: string, initiativeId: string): Promise<TV1WorkItem[]> {
+    return fetchAll(this, this.url(workspaceSlug, `${initiativeId}/epics/`));
+  }
+
   async addWorkItems(workspaceSlug: string, initiativeId: string, workItemIds: string[]): Promise<TV1WorkItem[]> {
     return this.send(this.post(this.url(workspaceSlug, `${initiativeId}/work-items/`), { work_item_ids: workItemIds }));
   }

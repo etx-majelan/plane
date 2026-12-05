@@ -411,6 +411,26 @@
     "empty": {
       "title": "No initiatives yet",
       "filtered": "No initiative matches these filters."
-    }
+    },
+    "delete": "Delete initiative",
+    "delete_confirm": "Delete the initiative \"{name}\"? Its links to work items and projects are removed. This cannot be undone.",
+    "deleted": "Initiative deleted.",
+    "delete_failed": "The initiative could not be deleted.",
+    "not_found": "This initiative does not exist or you cannot see it.",
+    "progress": "{done} done · {in_progress} in progress · {todo} todo",
+    "tabs": {
+      "work_items": "Work items",
+      "projects": "Projects"
+    },
+    "type": {
+      "epic": "Epic",
+      "work_item": "Work item"
+    },
+    "add_work_items": "Add work items",
+    "add_project": "Add project",
+    "remove": "Remove",
+    "link_failed": "The link could not be updated.",
+    "no_work_items": "No work items linked yet.",
+    "no_projects": "No projects linked yet."
   }
 }

@@ -411,6 +411,26 @@
     "empty": {
       "title": "Aucune initiative pour le moment",
       "filtered": "Aucune initiative ne correspond à ces filtres."
-    }
+    },
+    "delete": "Supprimer l’initiative",
+    "delete_confirm": "Supprimer l’initiative « {name} » ? Ses liens vers les éléments de travail et les projets sont retirés. Cette action est irréversible.",
+    "deleted": "Initiative supprimée.",
+    "delete_failed": "L’initiative n’a pas pu être supprimée.",
+    "not_found": "Cette initiative n’existe pas ou vous n’y avez pas accès.",
+    "progress": "{done} terminés · {in_progress} en cours · {todo} à faire",
+    "tabs": {
+      "work_items": "Éléments de travail",
+      "projects": "Projets"
+    },
+    "type": {
+      "epic": "Epic",
+      "work_item": "Élément de travail"
+    },
+    "add_work_items": "Ajouter des éléments de travail",
+    "add_project": "Ajouter un projet",
+    "remove": "Retirer",
+    "link_failed": "Le lien n’a pas pu être mis à jour.",
+    "no_work_items": "Aucun élément de travail lié pour le moment.",
+    "no_projects": "Aucun projet lié pour le moment."
   }
 }
