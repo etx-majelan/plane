@@ -1,0 +1,126 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+from django.db import models
+from django.db.models import F, Q
+
+from plane.db.models.base import BaseModel
+
+
+class InitiativeState(models.TextChoices):
+    DRAFT = "DRAFT", "Draft"
+    PLANNED = "PLANNED", "Planned"
+    ACTIVE = "ACTIVE", "Active"
+    COMPLETED = "COMPLETED", "Completed"
+    CLOSED = "CLOSED", "Closed"
+
+
+class Initiative(BaseModel):
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_initiatives", on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    description = models.JSONField(default=dict)
+    description_html = models.TextField(default="<p></p>")
+    description_stripped = models.TextField(null=True, blank=True)
+    description_binary = models.BinaryField(null=True)
+    logo_props = models.JSONField(default=dict)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    state = models.CharField(max_length=20, choices=InitiativeState.choices, default=InitiativeState.DRAFT)
+    lead = models.ForeignKey(
+        "db.User", related_name="majelan_led_initiatives", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    archived_at = models.DateTimeField(null=True, blank=True)
+    sort_order = models.FloatField(default=65535)
+    external_source = models.CharField(max_length=255, null=True, blank=True)
+    external_id = models.CharField(max_length=255, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(start_date__isnull=True) | Q(end_date__isnull=True) | Q(end_date__gte=F("start_date")),
+                name="majelan_initiative_end_date_after_start_date",
+            ),
+            models.UniqueConstraint(
+                fields=["workspace", "external_source", "external_id"],
+                condition=Q(external_id__isnull=False, deleted_at__isnull=True),
+                name="majelan_initiative_unique_external_id_when_deleted_at_null",
+            ),
+        ]
+        verbose_name = "Initiative"
+        verbose_name_plural = "Initiatives"
+        db_table = "majelan_initiatives"
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return self.name
+
+
+class InitiativeProject(BaseModel):
+    initiative = models.ForeignKey(Initiative, related_name="initiative_projects", on_delete=models.CASCADE)
+    project = models.ForeignKey("db.Project", related_name="majelan_initiative_projects", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["initiative", "project"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_initiative_project_unique_when_deleted_at_null",
+            )
+        ]
+        db_table = "majelan_initiative_projects"
+        ordering = ("-created_at",)
+
+
+class InitiativeWorkItem(BaseModel):
+    initiative = models.ForeignKey(Initiative, related_name="initiative_work_items", on_delete=models.CASCADE)
+    issue = models.ForeignKey("db.Issue", related_name="majelan_initiative_work_items", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["initiative", "issue"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_initiative_work_item_unique_when_deleted_at_null",
+            )
+        ]
+        db_table = "majelan_initiative_work_items"
+        ordering = ("-created_at",)
+
+
+class InitiativeLabel(BaseModel):
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_initiative_labels", on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    color = models.CharField(max_length=255, blank=True)
+    sort_order = models.FloatField(default=65535)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "name"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_initiative_label_unique_name_when_deleted_at_null",
+            )
+        ]
+        db_table = "majelan_initiative_labels"
+        ordering = ("sort_order",)
+
+    def __str__(self):
+        return self.name
+
+
+class InitiativeLabelAssociation(BaseModel):
+    initiative = models.ForeignKey(Initiative, related_name="label_associations", on_delete=models.CASCADE)
+    label = models.ForeignKey(InitiativeLabel, related_name="initiative_associations", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["initiative", "label"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_initiative_label_assoc_unique_when_deleted_at_null",
+            )
+        ]
+        db_table = "majelan_initiative_label_associations"
+        ordering = ("-created_at",)
