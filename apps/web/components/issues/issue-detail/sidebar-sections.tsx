@@ -23,6 +23,7 @@ import { calculateTimeAgo, cn, renderFormattedDate } from "@plane/utils";
 import { SidebarPropertyListItem } from "@/components/common/layout/sidebar/property-list-item";
 import { EstimateSelect } from "@/components/dropdowns/estimate/estimate-select";
 import { IssueParentSelectRoot } from "@/components/issues/parent-select-root";
+import { WorkItemInitiatives } from "@/components/majelan/initiatives/work-item-initiatives";
 // hooks
 import { useProjectEstimates } from "@/hooks/store/estimates";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -142,6 +143,8 @@ export const IssueDetailSidebarSections = observer(function IssueDetailSidebarSe
               />
             </SidebarPropertyListItem>
           )}
+
+          <WorkItemInitiatives workspaceSlug={workspaceSlug} issueId={issueId} disabled={disabled} />
         </IssueDetailSidebarGroup>
 
         {hasProjectStructureProperties && (

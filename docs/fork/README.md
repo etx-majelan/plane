@@ -49,7 +49,8 @@ Patches to upstream files, to check at each tag merge:
 - `packages/constants/src/workspace.ts`, `apps/web/components/workspace/sidebar/helper.tsx`, `apps/web/components/workspace/sidebar/sidebar-item.tsx`: an Initiatives item after Projects in the sidebar's Workspace section, for admins, members and guests, linking to `/<slug>/initiatives/`. `sidebar-item.tsx` lists `initiatives` among its always-shown keys, as upstream does for `projects`; without it the item only shows once pinned.
 - `apps/web/app/routes/core.ts`: the routes `:workspaceSlug/initiatives` and `:workspaceSlug/initiatives/:initiativeId`, the fork's initiatives list and initiative page (`(projects)/initiatives`).
 - `apps/web/components/workspace/billing/comparison/plans.tsx`: no Epics or Initiatives rows in the plan comparison; the fork ships both in CE.
-- `packages/i18n/src/locales/{en,fr}/navigation.json` and `workspace.json`: the `sidebar.initiatives` label and the `initiative.*` strings of the initiatives list, modal and initiative page.
+- `packages/i18n/src/locales/{en,fr}/navigation.json` and `workspace.json`: the `sidebar.initiatives` label and the `initiative.*` strings of the initiatives list, modal, initiative page and work item sidebar.
+- `apps/web/components/issues/issue-detail/sidebar-sections.tsx`: an Initiatives row after Estimate in the Details group (full page and peek view), the fork's `WorkItemInitiatives`. It lists the initiatives linked to the work item as links to their pages; admins and members can add the item to an initiative or remove it, guests and archived items get the list only.
 
 Set up a clone:
 

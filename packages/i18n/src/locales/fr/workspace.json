@@ -431,6 +431,7 @@
     "remove": "Retirer",
     "link_failed": "Le lien n’a pas pu être mis à jour.",
     "no_work_items": "Aucun élément de travail lié pour le moment.",
-    "no_projects": "Aucun projet lié pour le moment."
+    "no_projects": "Aucun projet lié pour le moment.",
+    "add_to": "Ajouter à une initiative"
   }
 }

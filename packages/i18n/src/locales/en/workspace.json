@@ -431,6 +431,7 @@
     "remove": "Remove",
     "link_failed": "The link could not be updated.",
     "no_work_items": "No work items linked yet.",
-    "no_projects": "No projects linked yet."
+    "no_projects": "No projects linked yet.",
+    "add_to": "Add to an initiative"
   }
 }
