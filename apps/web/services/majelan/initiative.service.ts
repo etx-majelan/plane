@@ -5,7 +5,7 @@
  */
 
 import { API_BASE_URL } from "@plane/constants";
-import type { IProject, TInitiative, TInitiativeLabel, TIssue } from "@plane/types";
+import type { TInitiative, TInitiativeLabel, TV1Project, TV1WorkItem } from "@plane/types";
 // services
 import { APIService } from "@/services/api.service";
 import { fetchAll } from "./fetch-all";
@@ -65,11 +65,11 @@ export class InitiativeService extends APIService {
     if (added.length) await this.send(this.post(url, { label_ids: added }));
   }
 
-  async listProjects(workspaceSlug: string, initiativeId: string): Promise<IProject[]> {
+  async listProjects(workspaceSlug: string, initiativeId: string): Promise<TV1Project[]> {
     return fetchAll(this, this.url(workspaceSlug, `${initiativeId}/projects/`));
   }
 
-  async addProjects(workspaceSlug: string, initiativeId: string, projectIds: string[]): Promise<IProject[]> {
+  async addProjects(workspaceSlug: string, initiativeId: string, projectIds: string[]): Promise<TV1Project[]> {
     return this.send(this.post(this.url(workspaceSlug, `${initiativeId}/projects/`), { project_ids: projectIds }));
   }
 
@@ -77,11 +77,11 @@ export class InitiativeService extends APIService {
     return this.send(this.delete(this.url(workspaceSlug, `${initiativeId}/projects/`), { project_ids: projectIds }));
   }
 
-  async listWorkItems(workspaceSlug: string, initiativeId: string): Promise<TIssue[]> {
+  async listWorkItems(workspaceSlug: string, initiativeId: string): Promise<TV1WorkItem[]> {
     return fetchAll(this, this.url(workspaceSlug, `${initiativeId}/work-items/`));
   }
 
-  async addWorkItems(workspaceSlug: string, initiativeId: string, workItemIds: string[]): Promise<TIssue[]> {
+  async addWorkItems(workspaceSlug: string, initiativeId: string, workItemIds: string[]): Promise<TV1WorkItem[]> {
     return this.send(this.post(this.url(workspaceSlug, `${initiativeId}/work-items/`), { work_item_ids: workItemIds }));
   }
 

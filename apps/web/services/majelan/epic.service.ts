@@ -5,7 +5,7 @@
  */
 
 import { API_BASE_URL } from "@plane/constants";
-import type { TIssue, TProgress } from "@plane/types";
+import type { TEpicWithProgress } from "@plane/types";
 // services
 import { APIService } from "@/services/api.service";
 import { fetchAll } from "./fetch-all";
@@ -15,7 +15,7 @@ export class EpicService extends APIService {
     super(API_BASE_URL);
   }
 
-  async listWithProgress(workspaceSlug: string, projectId: string): Promise<(TIssue & { progress: TProgress })[]> {
+  async listWithProgress(workspaceSlug: string, projectId: string): Promise<TEpicWithProgress[]> {
     return fetchAll(this, `/api/workspaces/${workspaceSlug}/projects/${projectId}/epics-progress/`);
   }
 
