@@ -7,7 +7,8 @@
 import { observer } from "mobx-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { setPromiseToast } from "@plane/blocks/toast";
+import { setPromiseToast, setToast } from "@plane/blocks/toast";
+import { Switch } from "@makeplane/propel/components/switch";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { IProject } from "@plane/types";
 import { CyclesOutline, IntakeOutline, ModuleOutline, PagesOutline, ViewsOutline } from "@makeplane/propel/icons";
@@ -16,6 +17,7 @@ import { SettingsBoxedControlItem } from "@/components/settings/boxed-control-it
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+import { useProjectEpics } from "@/hooks/use-project-epics";
 // plane web imports
 import { UpgradeBadge } from "@/components/workspace/upgrade-badge";
 // local imports
@@ -82,6 +84,23 @@ export const ProjectFeaturesList = observer(function ProjectFeaturesList(props: 
   const { getProjectById, updateProject } = useProject();
   // derived values
   const currentProjectDetails = getProjectById(projectId);
+  const { isEnabled: isEpicsEnabled, setEnabled: setEpicsEnabled } = useProjectEpics(workspaceSlug, projectId);
+
+  // The API refuses to turn epics off while the project still has some: show its message.
+  const handleEpicsToggle = async (value: boolean) => {
+    try {
+      await setEpicsEnabled(value);
+      setToast({ type: "success", title: "Success!", message: "Project feature updated successfully." });
+    } catch (error) {
+      setToast({
+        type: "error",
+        title: "Error!",
+        message:
+          (error as { error?: string } | undefined)?.error ??
+          "Something went wrong while updating project feature. Please try again.",
+      });
+    }
+  };
 
   const handleSubmit = (_featureKey: string, featureProperty: string) => {
     if (!workspaceSlug || !projectId || !currentProjectDetails) return;
@@ -140,6 +159,23 @@ export const ProjectFeaturesList = observer(function ProjectFeaturesList(props: 
           }
         />
       ))}
+      <SettingsBoxedControlItem
+        title={
+          <span>
+            {t("common.actions.enable")} <span className="lowercase">{t("common.epics")}</span>
+          </span>
+        }
+        description={t("epics_description")}
+        control={
+          <Switch
+            size="sm"
+            checked={isEpicsEnabled === true}
+            onCheckedChange={(value) => void handleEpicsToggle(value)}
+            disabled={!isAdmin || isEpicsEnabled === undefined}
+            aria-label="Toggle project feature"
+          />
+        }
+      />
     </section>
   );
 });

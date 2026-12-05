@@ -40,6 +40,7 @@ Patches to upstream files, to check at each tag merge:
 - `apps/api/migrations_lockfile.txt`: a `majelan:` line naming the latest migration of `plane.majelan` (initiatives and their links and labels). `makemigrations` writes it; keep it when merging an upstream tag that changes the `db:` line.
 - `packages/types/src/index.ts`: re-exports `./majelan/initiative` (the initiative, initiative label and progress types of the fork).
 - `apps/web/store/root.store.ts`: adds the fork's `initiative` store (`store/majelan/initiative.store.ts`), created in the constructor and again in `resetOnSignOut`.
+- `apps/web/app/routes/core.ts`, `apps/web/components/navigation/use-navigation-items.ts`, `apps/web/components/workspace/sidebar/project-navigation.tsx`, `apps/web/components/project/settings/features-list.tsx`, `apps/web/components/issues/issue-layouts/empty-states/project-epic.tsx`, `packages/i18n/src/locales/{en,fr}/common.json`: the project Epics tab. A route `:workspaceSlug/projects/:projectId/epics` (the fork's `epics/(list)` page), an Epics item after Work items in both project navigation lists, shown when `useProjectEpics` reports epics on, an admin-only Epics switch in Project settings > Features (with the `epics_description` string), and the epics empty state, empty upstream.
 
 Set up a clone:
 
