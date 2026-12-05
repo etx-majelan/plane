@@ -44,6 +44,7 @@ from plane.bgtasks.issue_activities_task import issue_activity
 from plane.bgtasks.issue_description_version_task import issue_description_version_task
 from plane.bgtasks.recent_visited_task import recent_visited_task
 from plane.bgtasks.webhook_task import model_activity
+from plane.majelan.epic_type import IS_EPIC, NOT_EPIC, is_epic
 from plane.db.models import (
     CycleIssue,
     FileAsset,
@@ -79,6 +80,7 @@ from .. import BaseAPIView, BaseViewSet
 
 
 class IssueListEndpoint(BaseAPIView):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
     filter_backends = (ComplexFilterBackend,)
     filterset_class = IssueFilterSet
 
@@ -93,6 +95,8 @@ class IssueListEndpoint(BaseAPIView):
 
         # Base queryset with basic filters
         queryset = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id, pk__in=issue_ids)
+        if self.EXCLUDE_EPICS:
+            queryset = queryset.filter(NOT_EPIC)
 
         # Restrict guests without full feature access to issues they created,
         # mirroring IssueViewSet.list.
@@ -207,6 +211,7 @@ class IssueListEndpoint(BaseAPIView):
 
 
 class IssueViewSet(BaseViewSet):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
     model = Issue
     webhook_event = "issue"
     search_fields = ["name"]
@@ -276,6 +281,8 @@ class IssueViewSet(BaseViewSet):
         order_by_param = request.GET.get("order_by", "-created_at")
 
         issue_queryset = self.get_queryset()
+        if self.EXCLUDE_EPICS:
+            issue_queryset = issue_queryset.filter(NOT_EPIC)
 
         # Apply rich filters
         issue_queryset = self.filter_queryset(issue_queryset)
@@ -501,6 +508,7 @@ class IssueViewSet(BaseViewSet):
                 pk=pk,
             )
             .select_related("state")
+            .annotate(is_epic=IS_EPIC)  # majelanX
             .annotate(cycle_id=Subquery(CycleIssue.objects.filter(issue=OuterRef("id")).values("cycle_id")[:1]))
             .annotate(
                 link_count=Subquery(
@@ -718,6 +726,11 @@ class IssueViewSet(BaseViewSet):
     @allow_permission([ROLE.ADMIN], creator=True, model=Issue)
     def destroy(self, request, slug, project_id, pk=None):
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=pk)
+        # majelanX: an epic's children outlive it (the related-objects delete would take them)
+        if is_epic(issue):
+            from plane.majelan.api.epics import unparent_children  # local: plane.api.views imports plane.app
+
+            unparent_children(request, project_id, pk)
 
         issue.delete()
         # delete the issue from recent visits
@@ -790,6 +803,9 @@ class BulkDeleteIssuesEndpoint(BaseAPIView):
         # Then, delete all related module issues
         ModuleIssue.objects.filter(issue__in=issues).delete()
 
+        # majelanX: an epic's children outlive it instead of keeping a deleted parent
+        Issue.objects.filter(parent__in=issues.filter(type__is_epic=True)).update(parent=None)
+
         # Finally, delete the issues themselves
         issues.delete()
 
@@ -816,11 +832,15 @@ class DeletedIssuesListViewSet(BaseAPIView):
 
 
 class IssuePaginatedViewSet(BaseViewSet):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
+
     def get_queryset(self):
         workspace_slug = self.kwargs.get("slug")
         project_id = self.kwargs.get("project_id")
 
         issue_queryset = Issue.issue_objects.filter(workspace__slug=workspace_slug, project_id=project_id)
+        if self.EXCLUDE_EPICS:
+            issue_queryset = issue_queryset.filter(NOT_EPIC)
 
         return (
             issue_queryset.select_related("state")
@@ -903,7 +923,8 @@ class IssuePaginatedViewSet(BaseViewSet):
             required_fields.append("description_html")
 
         # querying issues
-        base_queryset = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id)
+        # majelanX: counts the rows get_queryset returns, so total_results follows EXCLUDE_EPICS and EpicsOnly
+        base_queryset = self.get_queryset()
 
         base_queryset = base_queryset.order_by("updated_at")
         queryset = self.get_queryset().order_by("updated_at")
@@ -975,6 +996,7 @@ class IssuePaginatedViewSet(BaseViewSet):
 
 
 class IssueDetailEndpoint(BaseAPIView):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
     filter_backends = (ComplexFilterBackend,)
     filterset_class = IssueFilterSet
 
@@ -1060,6 +1082,8 @@ class IssueDetailEndpoint(BaseAPIView):
         issue = Issue.issue_objects.filter(workspace__slug=slug, project_id=project_id).filter(
             Exists(permission_subquery)
         )
+        if self.EXCLUDE_EPICS:
+            issue = issue.filter(NOT_EPIC)
 
         # Add additional prefetch based on expand parameter
         if self.expand:
@@ -1237,6 +1261,7 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
             .filter(workspace__slug=slug)
             .select_related("workspace", "project", "state", "parent")
             .prefetch_related("assignees", "labels", "issue_module__module")
+            .annotate(is_epic=IS_EPIC)  # majelanX
             .annotate(cycle_id=Subquery(CycleIssue.objects.filter(issue=OuterRef("id")).values("cycle_id")[:1]))
             .annotate(
                 link_count=IssueLink.objects.filter(issue=OuterRef("id"))

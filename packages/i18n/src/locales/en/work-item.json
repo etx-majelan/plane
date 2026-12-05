@@ -432,6 +432,8 @@
   },
   "epic": {
     "new": "New Epic",
+    "edit": "Edit epic",
+    "switch_type_failed": "The type could not be changed.",
     "label": "{count, plural, one {Epic} other {Epics}}",
     "adding": "Adding epic",
     "create": {

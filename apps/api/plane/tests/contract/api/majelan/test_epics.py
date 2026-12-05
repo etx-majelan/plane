@@ -44,6 +44,10 @@ def epic_url(project, epic):
     return f"{epics_url(project)}{epic.id}/"
 
 
+def work_item_url(project, issue):
+    return f"/api/v1/workspaces/{project.workspace.slug}/projects/{project.id}/work-items/{issue.id}/"
+
+
 def children_url(project, epic):
     return f"{epic_url(project, epic)}issues/"
 
@@ -227,11 +231,23 @@ class TestEpics:
         assert len(parent_changes) == 2
         assert all(json.loads(kwargs["requested_data"]) == {"parent": None} for kwargs in parent_changes)
 
-    def test_delete_epic_refused_keeps_children(self, member_client, project, states):
+    # celery runs the related-objects soft delete, which follows Issue.parent.
+    @pytest.mark.parametrize("url", [epic_url, work_item_url])
+    def test_delete_epic_keeps_children_with_celery(self, api_key_client, celery_eager, project, states, url):
         epic = make_epic(project, states["backlog"])
         child = make_issue(project, states["backlog"], parent=epic)
 
-        response = member_client.delete(epic_url(project, epic))
+        response = api_key_client.delete(url(project, epic))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert Issue.objects.get(id=child.id).parent_id is None
+
+    @pytest.mark.parametrize("url", [epic_url, work_item_url])
+    def test_delete_epic_refused_keeps_children(self, member_client, project, states, url):
+        epic = make_epic(project, states["backlog"])
+        child = make_issue(project, states["backlog"], parent=epic)
+
+        response = member_client.delete(url(project, epic))
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
         assert Issue.objects.get(id=child.id).parent_id == epic.id

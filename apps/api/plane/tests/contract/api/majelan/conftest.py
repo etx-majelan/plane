@@ -5,6 +5,7 @@
 import pytest
 from rest_framework.test import APIClient
 
+from plane.celery import app as celery_app
 from plane.db.models import (
     DEFAULT_STATES,
     Project,
@@ -76,3 +77,12 @@ def guest_client(project):
     client = APIClient()
     client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=guest, label="g", token="guest-token").token)
     return client
+
+
+@pytest.fixture
+def celery_eager():
+    """Run the activity tasks in-process, so the history rows exist"""
+    always_eager, propagates = celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates
+    celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates = True, False
+    yield
+    celery_app.conf.task_always_eager, celery_app.conf.task_eager_propagates = always_eager, propagates

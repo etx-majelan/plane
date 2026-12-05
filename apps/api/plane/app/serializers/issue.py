@@ -13,6 +13,7 @@ from rest_framework import serializers
 
 # Module imports
 from .base import BaseSerializer, DynamicBaseSerializer
+from plane.majelan.epic_type import check_issue_update
 from .asset import validate_uploaded_file
 from .user import UserLiteSerializer
 from .state import StateLiteSerializer
@@ -133,6 +134,8 @@ class IssueCreateSerializer(BaseSerializer):
         return data
 
     def validate(self, attrs):
+        # majelanX: an update keeps the type (switched by issues/<id>/type/) and the epic parent rule
+        check_issue_update(self.instance, attrs, self.initial_data)
         allow_triage = self.context.get("allow_triage_state", False)
         state_manager = State.triage_objects if allow_triage else State.objects
 
@@ -949,12 +952,15 @@ class IssueDetailSerializer(IssueSerializer):
     description_html = serializers.CharField()
     is_subscribed = serializers.BooleanField(read_only=True)
     is_intake = serializers.BooleanField(read_only=True)
+    is_epic = serializers.BooleanField(read_only=True)  # majelanX: annotated with plane.majelan.epic_type.IS_EPIC
 
     class Meta(IssueSerializer.Meta):
         fields = IssueSerializer.Meta.fields + [
             "description_html",
             "is_subscribed",
             "is_intake",
+            "type_id",
+            "is_epic",
         ]
         read_only_fields = fields
 

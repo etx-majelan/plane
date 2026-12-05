@@ -23,6 +23,7 @@ from .. import BaseViewSet
 from plane.app.serializers import CycleIssueSerializer
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.db.models import Cycle, CycleIssue, Issue, FileAsset, IssueLink
+from plane.majelan.epic_type import NOT_EPIC
 from plane.utils.grouper import (
     issue_group_values,
     issue_on_results,
@@ -38,6 +39,7 @@ from plane.utils.filters import IssueFilterSet
 
 
 class CycleIssueViewSet(BaseViewSet):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
     serializer_class = CycleIssueSerializer
     model = CycleIssue
     filter_backends = (ComplexFilterBackend,)
@@ -114,6 +116,8 @@ class CycleIssueViewSet(BaseViewSet):
             .filter(project_id=project_id)
             .filter(workspace__slug=slug)
         )
+        if self.EXCLUDE_EPICS:
+            issue_queryset = issue_queryset.filter(NOT_EPIC)
 
         # Apply filtering from filterset
         issue_queryset = self.filter_queryset(issue_queryset)

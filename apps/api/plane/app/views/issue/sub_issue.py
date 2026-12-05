@@ -33,6 +33,7 @@ from plane.db.models import (
     ProjectMember,
 )
 from plane.bgtasks.issue_activities_task import issue_activity
+from plane.majelan.epic_type import EPIC_PARENT_ERROR, refuses_epic_children
 from plane.utils.timezone_converter import user_timezone_converter
 from collections import defaultdict
 from plane.utils.host import base_host
@@ -259,6 +260,8 @@ class SubIssuesEndpoint(BaseAPIView):
         sub_issues = Issue.issue_objects.filter(
             id__in=sub_issue_ids, workspace__slug=slug, project_id=project_id
         )
+        if refuses_epic_children(parent_issue, sub_issues):  # majelanX
+            return Response(EPIC_PARENT_ERROR, status=status.HTTP_400_BAD_REQUEST)
 
         for sub_issue in sub_issues:
             sub_issue.parent = parent_issue

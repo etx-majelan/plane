@@ -4,6 +4,8 @@ Status 2026-12-03: repo etx-majelan/plane created (standalone, public, Actions d
 
 Status 2026-12-04: epics and initiatives backend done on branch `feat/epics-initiatives-backend` (not merged). Its migration `majelan.0001_initial` is not applied anywhere yet.
 
+Status 2026-12-05: epics and initiatives web UI done on branch `feat/epics-initiatives-web`, stacked on the backend branch (neither merged). Clicked through locally against the test compose API with `pnpm dev`.
+
 ## Goal
 
 Replace Jira with Plane Community Edition, forked publicly (AGPL-3.0-only) in the etx-majelan org, adding what CE lacks for us:
@@ -60,6 +62,8 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 - [ ] Contract tests for what remains (types, properties, worklogs): run plane-python-sdk v0.3.3 against a test server for each of their endpoints; plus unit tests for validators.
 
 ### Phase 3: web UI
+- [x] Epics: Epics switch in Project settings > Features and the new-project modal, project Epics tab with progress, epic create/edit modal, epic page (the work item page in epic mode, children and progress), Work item / Epic switch with history rows, epics left out of the work item lists, children kept when an epic is deleted.
+- [x] Initiatives: workspace sidebar entry, list filtered by state and label, create/edit modal with labels, initiative page (description, properties, work item and project tabs, progress), Initiatives row in the work item sidebar; the plan comparison drops the Epics and Initiatives upsell rows.
 - [ ] Type picker in issue create/edit (replace the stubbed switcher).
 - [ ] Property panel in the work item sidebar, create modal, inbox, draft.
 - [ ] Worklog: log time modal, list in the work item, total per work item.

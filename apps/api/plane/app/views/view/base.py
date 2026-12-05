@@ -26,6 +26,7 @@ from rest_framework.response import Response
 from plane.app.permissions import allow_permission, ROLE
 from plane.app.serializers import IssueViewSerializer, ViewIssueListSerializer
 from plane.app.serializers.favorite import get_favorite_entities
+from plane.majelan.epic_type import NOT_EPIC
 from plane.db.models import (
     Issue,
     FileAsset,
@@ -171,6 +172,7 @@ class WorkspaceViewViewSet(BaseViewSet):
 
 
 class WorkspaceViewIssuesViewSet(BaseViewSet):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
     filter_backends = (ComplexFilterBackend,)
     filterset_class = IssueFilterSet
 
@@ -251,6 +253,8 @@ class WorkspaceViewIssuesViewSet(BaseViewSet):
     @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST], level="WORKSPACE")
     def list(self, request, slug):
         issue_queryset = self.get_queryset()
+        if self.EXCLUDE_EPICS:
+            issue_queryset = issue_queryset.filter(NOT_EPIC)
 
         # Apply filtering from filterset
         issue_queryset = self.filter_queryset(issue_queryset)
