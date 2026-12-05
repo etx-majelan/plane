@@ -3,7 +3,7 @@
 # See the LICENSE file for details.
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from rest_framework.serializers import ValidationError
 
 from plane.db.models import Issue, IssueActivity, IssueType, Project
@@ -12,6 +12,8 @@ from plane.db.models.issue_type import ProjectIssueType
 EPIC_TYPE_NAME = "Epic"
 NOT_EPIC = Q(type__isnull=True) | Q(type__is_epic=False)
 EPIC_PARENT_ERROR = {"error": "An epic cannot be the parent of an epic"}
+# Annotation for the app's work item detail payloads (IssueDetailSerializer.is_epic).
+IS_EPIC = Exists(IssueType.objects.filter(pk=OuterRef("type_id"), is_epic=True))
 
 
 def get_epic_type(project):
@@ -59,19 +61,31 @@ def has_epic_parent(data):
     return Issue.objects.filter(pk__in=parents, type__is_epic=True).exists()
 
 
+def is_epic(issue):
+    return bool(issue.type_id and issue.type.is_epic)
+
+
+def refuses_epic_children(parent, sub_issues):
+    """Called by upstream SubIssuesEndpoint.post: an epic parent takes no epic child."""
+    return is_epic(parent) and sub_issues.filter(type__is_epic=True).exists()
+
+
 def check_issue_update(instance, attrs, data):
     """Called by upstream IssueCreateSerializer.validate: an update keeps the type and the epic parent rule."""
     if instance is None:
         return
     if "type" in attrs and getattr(attrs["type"], "pk", None) != instance.type_id:
         raise ValidationError({"type": "Switch the type with PATCH issues/<id>/type/"})
-    if instance.type_id and instance.type.is_epic and has_epic_parent(data):
+    # type_id is no serializer field, but it reaches the activity task (track_type) as requested data.
+    if "type_id" in data and str(data["type_id"] or "") != str(instance.type_id or ""):
+        raise ValidationError({"type_id": "Switch the type with PATCH issues/<id>/type/"})
+    if is_epic(instance) and has_epic_parent(data):
         raise ValidationError(EPIC_PARENT_ERROR)
 
 
 def track_type(requested_data, current_instance, issue_id, project_id, workspace_id, actor_id, issue_activities, epoch):
     """Upstream activity tracker for type_id."""
-    # Only callers that report the old type_id are tracked; app issue serializers leave it out.
+    # Only callers that report the old type_id are tracked; an app update cannot change it (check_issue_update).
     if "type_id" not in current_instance:
         return
     old_id, new_id = (

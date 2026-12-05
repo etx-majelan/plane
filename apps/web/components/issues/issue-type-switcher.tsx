@@ -6,7 +6,7 @@
 
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
-import useSWR, { mutate } from "swr";
+import { mutate } from "swr";
 import { setToast } from "@plane/blocks/toast";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
@@ -47,11 +47,6 @@ export const IssueTypeSwitcher = observer(function IssueTypeSwitcher(props: TIss
   const issue = getIssueById(issueId);
   const projectId = issue?.project_id ?? undefined;
   const { isEnabled } = useProjectEpics(workspaceSlug, projectId);
-  // The work item payload has no type, so the project's epic list tells which items are epics.
-  const epicsKey = isEnabled && workspaceSlug && projectId ? getEpicsProgressKey(workspaceSlug, projectId) : null;
-  const { data: epics } = useSWR(epicsKey, () =>
-    workspaceSlug && projectId ? epicService.listWithProgress(workspaceSlug, projectId) : []
-  );
 
   if (!issue || !issue.project_id) return <></>;
 
@@ -60,7 +55,7 @@ export const IssueTypeSwitcher = observer(function IssueTypeSwitcher(props: TIss
   );
   if (!isEnabled || !workspaceSlug || !projectId) return identifier;
 
-  const isEpic = epics ? epics.some((epic) => epic.id === issueId) : !!issue.is_epic;
+  const isEpic = !!issue.is_epic;
   const typeLabel = (epic: boolean) => (epic ? t("epic.label", { count: 1 }) : t("issue.label", { count: 1 }));
   const canSwitch =
     !disabled &&
@@ -76,7 +71,7 @@ export const IssueTypeSwitcher = observer(function IssueTypeSwitcher(props: TIss
     try {
       const res = await epicService.switchType(workspaceSlug, projectId, issueId, toEpic);
       await mutate(getEpicsProgressKey(workspaceSlug, projectId));
-      rootIssueStore.issues.updateIssue(issueId, { is_epic: res.is_epic });
+      rootIssueStore.issues.updateIssue(issueId, { is_epic: res.is_epic, type_id: res.type_id });
       void fetchActivities(workspaceSlug, projectId, issueId);
     } catch (error) {
       setToast({
