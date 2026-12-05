@@ -7,6 +7,7 @@
 import type { IconGlyph } from "@makeplane/propel/components/icon";
 import {
   CyclesOutline,
+  EpicOutline,
   EstimateOutline,
   IntakeOutline,
   LabelsOutline,
@@ -31,6 +32,7 @@ export const PROJECT_SETTINGS_ICONS: Record<TProjectSettingsTabs, IconGlyph | Re
   features_views: ViewsOutline,
   features_pages: PagesOutline,
   features_intake: IntakeOutline,
+  features_epics: EpicOutline,
   states: StateOutline,
   labels: LabelsOutline,
   estimates: EstimateOutline,
