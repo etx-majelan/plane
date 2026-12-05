@@ -17,7 +17,7 @@ from plane.api.views.issue import IssueDetailAPIEndpoint, is_restricted_guest
 from plane.app.permissions import ProjectEntityPermission
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.bgtasks.webhook_task import model_activity
-from plane.db.models import Issue, IssueActivity, Project, ProjectMember
+from plane.db.models import Issue, IssueActivity, Project
 from plane.majelan.epic_type import epic_queryset, get_epic_type
 from plane.utils.host import base_host
 from plane.utils.serializers import writable_data
@@ -159,18 +159,8 @@ class EpicDetailEndpoint(IssueDetailAPIEndpoint):
         return Response(serializer.data)
 
     def delete(self, request, slug, project_id, epic_id):
-        epic = project_epic(slug, project_id, epic_id)
-        # Upstream's permission check, repeated: children are un-parented only when the delete goes through.
-        if (
-            epic.created_by_id != request.user.id
-            and not ProjectMember.objects.filter(
-                workspace__slug=slug, member=request.user, role=20, project_id=project_id, is_active=True
-            ).exists()
-        ):
-            return Response(
-                {"error": "Only admin or creator can delete the work item"}, status=status.HTTP_403_FORBIDDEN
-            )
-        unparent_children(request, project_id, epic.id)
+        # 404 for a plain work item; upstream's delete un-parents the epic's children.
+        project_epic(slug, project_id, epic_id)
         return super().delete(request, slug, project_id, pk=epic_id)
 
 
