@@ -6,6 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from plane.db.models import ProjectMember, WorkspaceMember
+from plane.majelan.members import notify_membership
 
 
 def reactivate_suspended_memberships(user):
@@ -20,4 +21,6 @@ def reactivate_suspended_memberships(user):
         ProjectMember.objects.filter(member=user, workspace_id__in=workspace_ids, is_active=False).update(
             is_active=True, updated_at=now
         )
+        for workspace_id in workspace_ids:
+            notify_membership(workspace_id)
     return len(workspace_ids)

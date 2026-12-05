@@ -31,6 +31,7 @@ from plane.bgtasks.workspace_invitation_task import workspace_invitation
 from plane.db.models import User, Workspace, WorkspaceMember, WorkspaceMemberInvite
 from plane.utils.cache import invalidate_cache, invalidate_cache_directly
 from plane.utils.host import base_host
+from plane.majelan.members import notify_membership
 from .. import BaseViewSet
 
 
@@ -317,6 +318,8 @@ class UserWorkspaceInvitationsViewSet(BaseViewSet):
             ],
             ignore_conflicts=True,
         )
+        for invitation in workspace_invitations:  # majelanX: update/bulk_create send no signal
+            notify_membership(invitation.workspace_id)
 
         # Delete joined workspace invites
         workspace_invitations.delete()
