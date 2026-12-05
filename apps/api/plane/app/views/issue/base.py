@@ -44,7 +44,7 @@ from plane.bgtasks.issue_activities_task import issue_activity
 from plane.bgtasks.issue_description_version_task import issue_description_version_task
 from plane.bgtasks.recent_visited_task import recent_visited_task
 from plane.bgtasks.webhook_task import model_activity
-from plane.majelan.epic_type import IS_EPIC, NOT_EPIC
+from plane.majelan.epic_type import IS_EPIC, NOT_EPIC, is_epic
 from plane.db.models import (
     CycleIssue,
     FileAsset,
@@ -726,6 +726,11 @@ class IssueViewSet(BaseViewSet):
     @allow_permission([ROLE.ADMIN], creator=True, model=Issue)
     def destroy(self, request, slug, project_id, pk=None):
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=pk)
+        # majelanX: an epic's children outlive it (the related-objects delete would take them)
+        if is_epic(issue):
+            from plane.majelan.api.epics import unparent_children  # local: plane.api.views imports plane.app
+
+            unparent_children(request, project_id, pk)
 
         issue.delete()
         # delete the issue from recent visits

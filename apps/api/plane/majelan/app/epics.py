@@ -16,7 +16,6 @@ from plane.app.views import (
     SubIssuesEndpoint,
 )
 from plane.db.models import Issue, Project
-from plane.majelan.api.epics import unparent_children
 from plane.majelan.epic_type import EPIC_PARENT_ERROR, get_epic_type, has_epic_parent
 
 
@@ -63,11 +62,6 @@ class EpicViewSet(EpicsOnly, IssueViewSet):
         request.data.pop("type", None)
         request.data.pop("type_id", None)
         return super().partial_update(request, slug=slug, project_id=project_id, pk=pk)
-
-    @allow_permission([ROLE.ADMIN], creator=True, model=Issue)
-    def destroy(self, request, slug, project_id, pk=None):
-        unparent_children(request, project_id, pk)
-        return super().destroy(request, slug=slug, project_id=project_id, pk=pk)
 
 
 class EpicDetailListEndpoint(EpicsOnly, IssueDetailEndpoint):

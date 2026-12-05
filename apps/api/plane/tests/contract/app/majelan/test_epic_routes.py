@@ -197,10 +197,12 @@ class TestEpicRoutes:
         assert (created.status_code, patched.status_code) == (400, 400)
         assert not Issue.objects.filter(parent=other).exists()
 
-    def test_delete_keeps_children_unparented(self, session_client, mock_celery, ids, project, states, epic):
+    # The work item page deletes an epic through issues/<id>/; celery runs the related-objects soft delete.
+    @pytest.mark.parametrize("route", ["epics/{epic}/", "issues/{epic}/"])
+    def test_delete_keeps_children_unparented(self, session_client, celery_eager, ids, project, states, epic, route):
         child = make_issue(project, states["backlog"], name="C", parent=epic)
 
-        response = call(session_client, "delete", fill(P + "epics/{epic}/", ids))
+        response = call(session_client, "delete", fill(P + route, ids))
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
         child = Issue.objects.get(pk=child.pk)
