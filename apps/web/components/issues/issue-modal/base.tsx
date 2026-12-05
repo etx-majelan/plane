@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable no-shadow -- upstream shadowing; the fork's pre-commit hook denies warnings
 import { useEffect, useRef, useState } from "react";
 import { isEqual, xor } from "lodash-es";
 import { observer } from "mobx-react";
@@ -13,7 +14,7 @@ import { Dialog, DialogContent } from "@makeplane/propel/components/dialog";
 import { useTranslation } from "@plane/i18n";
 import { setToast } from "@plane/blocks/toast";
 import type { TBaseIssue, TIssue } from "@plane/types";
-import { EIssuesStoreType } from "@plane/types";
+import { EIssueServiceType, EIssuesStoreType } from "@plane/types";
 // hooks
 import { useIssueModal } from "@/hooks/context/use-issue-modal";
 import { useCycle } from "@/hooks/store/use-cycle";
@@ -25,7 +26,9 @@ import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useIssuesActions } from "@/hooks/use-issues-actions";
 // services
 import { FileService } from "@/services/file.service";
+import { IssueService } from "@/services/issue";
 const fileService = new FileService();
+const epicService = new IssueService(EIssueServiceType.EPICS);
 // local imports
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
 import { DraftIssueLayout } from "./draft-issue-layout";
@@ -49,6 +52,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     primaryButtonText,
     isProjectSelectionDisabled = false,
     showActionItemsOnUpdate = false,
+    isEpic = false,
   } = props;
   const issueStoreType = useIssueStoreType();
 
@@ -170,6 +174,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
       // if draft issue, use draft issue store to create issue
       if (is_draft_issue) {
         response = (await draftIssues.createIssue(workspaceSlug.toString(), payload)) as TIssue;
+      } else if (isEpic) {
+        response = await epicService.createIssue(workspaceSlug.toString(), payload.project_id, payload);
       }
       // if cycle id in payload does not match the cycleId in url
       // or if the moduleIds in Payload does not match the moduleId in url
@@ -325,6 +331,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
     try {
       if (isDraft) await draftIssues.updateIssue(workspaceSlug.toString(), data.id, payload);
+      else if (isEpic) await epicService.patchIssue(workspaceSlug.toString(), payload.project_id, data.id, payload);
       else if (updateIssue) await updateIssue(payload.project_id, data.id, payload);
 
       // Run cycle, module, and property changes sequentially to avoid

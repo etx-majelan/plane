@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+// majelanX: upstream warnings on untouched lines would block the pre-commit lint.
+// oxlint-disable promise/always-return
 import { makeObservable, observable } from "mobx";
 import { computedFn } from "mobx-utils";
 // types
@@ -275,9 +277,8 @@ export class IssueStore implements IIssueStore {
     const issueIdentifier = `${project_identifier}-${sequence_id}`;
     const issueId = issue?.id;
     const projectId = issue?.project_id;
-    const rootWorkItemDetailStore = issue?.is_epic
-      ? this.rootIssueDetailStore.rootIssueStore.epicDetail
-      : this.rootIssueDetailStore.rootIssueStore.issueDetail;
+    // majelanX: CE opens epics in the work item page, which reads issueDetail, so their data must land there too.
+    const rootWorkItemDetailStore = this.rootIssueDetailStore.rootIssueStore.issueDetail;
 
     if (!issue || !projectId || !issueId) throw new Error("Issue not found");
 

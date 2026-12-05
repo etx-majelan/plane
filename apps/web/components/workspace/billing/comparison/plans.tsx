@@ -258,29 +258,6 @@ export const PLANS_COMPARISON_LIST: TPlansComparisonDetails[] = [
         },
       },
       {
-        title: "Epics",
-        description: "Organize long-term work in epics that house work items,\ncycles, and modules.",
-        cloud: {
-          free: false,
-          one: false,
-          pro: true,
-          business: true,
-          enterprise: true,
-        },
-      },
-      {
-        title: "Initiatives",
-        description: "Create initiatives to roll up several epics.",
-        comingSoon: true,
-        cloud: {
-          free: false,
-          one: false,
-          pro: true,
-          business: true,
-          enterprise: true,
-        },
-      },
-      {
         title: "Checkpoints",
         description:
           "Add markers to Projects, Epics and Initiatives to keep your\nteam on track and report on progress.",

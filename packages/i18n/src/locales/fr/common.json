@@ -230,6 +230,7 @@
   "views_description": "Enregistrez des tris, filtres et options d’affichage personnalisés ou partagez-les avec votre équipe.",
   "pages_description": "Créez et modifiez du contenu libre : notes, documents, tout ce que vous voulez.",
   "intake_description": "Permettez aux non-membres de partager des bugs, des retours et des suggestions, sans perturber votre flux de travail.",
+  "epics_description": "Regroupez les gros éléments de travail en epics et suivez leur avancement dans un onglet Epics.",
   "time_tracking_description": "Enregistrez le temps passé sur les éléments de travail et les projets.",
   "work_management_description": "Gérez votre travail et vos projets facilement.",
   "documentation": "Documentation",

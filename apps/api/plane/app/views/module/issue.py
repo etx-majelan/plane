@@ -20,6 +20,7 @@ from rest_framework.response import Response
 from plane.app.permissions import allow_permission, ROLE
 from plane.app.serializers import ModuleIssueSerializer
 from plane.bgtasks.issue_activities_task import issue_activity
+from plane.majelan.epic_type import NOT_EPIC
 from plane.db.models import (
     Issue,
     FileAsset,
@@ -44,6 +45,7 @@ from plane.utils.host import base_host
 
 
 class ModuleIssueViewSet(BaseViewSet):
+    EXCLUDE_EPICS = True  # majelanX: epics are listed apart, by plane.majelan.app.epics
     serializer_class = ModuleIssueSerializer
     model = ModuleIssue
     webhook_event = "module_issue"
@@ -97,6 +99,8 @@ class ModuleIssueViewSet(BaseViewSet):
     def list(self, request, slug, project_id, module_id):
         filters = issue_filters(request.query_params, "GET")
         issue_queryset = self.get_queryset()
+        if self.EXCLUDE_EPICS:
+            issue_queryset = issue_queryset.filter(NOT_EPIC)
 
         # Apply filtering from filterset
         issue_queryset = self.filter_queryset(issue_queryset)

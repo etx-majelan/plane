@@ -92,6 +92,7 @@ from plane.bgtasks.storage_metadata_task import get_asset_object_metadata
 from .base import BaseAPIView
 from plane.utils.host import base_host
 from plane.utils.serializers import writable_data
+from plane.majelan.epic_type import is_epic
 from plane.majelan.pql import pql_filter
 from plane.utils.issue_relation_mapper import get_actual_relation
 from plane.bgtasks.webhook_task import model_activity
@@ -938,6 +939,11 @@ class IssueDetailAPIEndpoint(BaseAPIView):
                 {"error": "Only admin or creator can delete the work item"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        # majelanX: an epic's children outlive it (the related-objects delete would take them)
+        if is_epic(issue):
+            from plane.majelan.api.epics import unparent_children  # local: plane.majelan.api.epics imports this module
+
+            unparent_children(request, project_id, pk)
         current_instance = json.dumps(IssueSerializer(issue).data, cls=DjangoJSONEncoder)
         issue.delete()
         issue_activity.delay(

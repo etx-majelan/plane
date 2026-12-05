@@ -12,6 +12,7 @@ import { Tooltip } from "@makeplane/propel/components/tooltip";
 import type { IProject } from "@plane/types";
 import { CyclesOutline, IntakeOutline, ModuleOutline, PagesOutline, ViewsOutline } from "@makeplane/propel/icons";
 // components
+import { ProjectEpicsToggle } from "@/components/majelan/epics/epics-toggle";
 import { SettingsBoxedControlItem } from "@/components/settings/boxed-control-item";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
@@ -140,6 +141,7 @@ export const ProjectFeaturesList = observer(function ProjectFeaturesList(props: 
           }
         />
       ))}
+      <ProjectEpicsToggle workspaceSlug={workspaceSlug} projectId={projectId} isAdmin={isAdmin} />
     </section>
   );
 });
