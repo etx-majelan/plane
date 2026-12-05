@@ -21,6 +21,7 @@ from plane.app.permissions import WorkspaceUserPermission
 from plane.db.models import Project, ProjectMember, ProjectUserProperty, WorkspaceMember
 from plane.bgtasks.project_add_user_email_task import project_add_user_email
 from plane.utils.host import base_host
+from plane.majelan.members import notify_membership
 from plane.app.permissions.base import allow_permission, ROLE
 
 # Personal fields of a membership row, only returned to the member who owns it
@@ -142,6 +143,7 @@ class ProjectMemberViewSet(BaseViewSet):
 
         # Bulk create the project members and issue properties
         project_members = ProjectMember.objects.bulk_create(bulk_project_members, batch_size=10, ignore_conflicts=True)
+        notify_membership(project.workspace_id, [project_id])  # majelanX: bulk_create sends no signal
 
         _ = ProjectUserProperty.objects.bulk_create(bulk_issue_props, batch_size=10, ignore_conflicts=True)
 

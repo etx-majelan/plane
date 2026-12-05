@@ -34,6 +34,7 @@ from plane.db.models import (
 )
 from plane.db.models.project import ProjectNetwork
 from plane.utils.host import base_host
+from plane.majelan.members import notify_membership
 
 
 class ProjectInvitationsViewset(BaseViewSet):
@@ -184,6 +185,7 @@ class UserProjectInvitationsViewset(BaseViewSet):
             ],
             ignore_conflicts=True,
         )
+        notify_membership(workspace.id, validated_project_ids)  # majelanX: update/bulk_create send no signal
 
         ProjectUserProperty.objects.bulk_create(
             [
