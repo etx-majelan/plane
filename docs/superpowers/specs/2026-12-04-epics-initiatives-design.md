@@ -116,6 +116,7 @@ What CE has: the epic detail store and peek view (`store/issue/issue-details/*` 
 Screens to add, in new files where possible, wired in with small patches:
 
 - Project: an "Epics" tab (list layout with progress per epic), the epic create/edit modal (fill the stub), a type switch in the work item modal to turn an item into an epic and back when the project has epics on.
+- Project settings: an Epics switch for admins, under Features > Epics and in the features step of the new-project modal, calling the project features endpoint (my call: the spec had no web way to turn epics on, and a project imported from Jira needs one).
 - Epic page: reuse the work item detail page in epic mode; children list with progress.
 - Work item page: a read-only "Initiatives" line listing the initiatives that hold the item, with add/remove.
 - Workspace sidebar: "Initiatives" entry. List (name, state, lead, dates, progress, labels), filter by state and label. Detail page: description editor, properties (state, lead, dates, labels), tabs for projects and work items (with epics first), progress. Create/edit modal.
