@@ -23,6 +23,8 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 // services
 import { EpicService } from "@/services/majelan/epic.service";
+// local imports
+import { getEpicsProgressKey } from "./keys";
 
 const epicService = new EpicService();
 
@@ -87,7 +89,7 @@ const EpicListRow = observer(function EpicListRow(props: { workspaceSlug: string
 
 export const EpicList = observer(function EpicList(props: Props) {
   const { workspaceSlug, projectId } = props;
-  const { data: epics } = useSWR(`PROJECT_EPICS_PROGRESS_${workspaceSlug}_${projectId}`, () =>
+  const { data: epics } = useSWR(getEpicsProgressKey(workspaceSlug, projectId), () =>
     epicService.listWithProgress(workspaceSlug, projectId)
   );
 
