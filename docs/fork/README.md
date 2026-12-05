@@ -38,6 +38,8 @@ Patches to upstream files, to check at each tag merge:
 - `apps/api/plane/bgtasks/issue_activities_task.py`: `ISSUE_ACTIVITY_MAPPER` maps `type_id` to `plane.majelan.epic_type.track_type`, which writes a `type` history row when the caller's `current_instance` carries the old `type_id` (the type switch and the v1 serializers do; the app's issue serializers do not, so they never log a false change).
 - `apps/api/plane/api/views/issue.py`: the v1 work item list (`IssueListCreateAPIEndpoint.get`) accepts the PQL subset the Plane MCP sends to list epics and epic children, parsed by `plane.majelan.pql`: `type = "<uuid>"` and `childOf("KEY-N")`, joined by `AND`. Any other `pql`, or `pql` sent with `filters`, keeps the upstream 400.
 - `apps/api/migrations_lockfile.txt`: a `majelan:` line naming the latest migration of `plane.majelan` (initiatives and their links and labels). `makemigrations` writes it; keep it when merging an upstream tag that changes the `db:` line.
+- `packages/types/src/index.ts`: re-exports `./majelan/initiative` (the initiative, initiative label and progress types of the fork).
+- `apps/web/store/root.store.ts`: adds the fork's `initiative` store (`store/majelan/initiative.store.ts`), created in the constructor and again in `resetOnSignOut`.
 
 Set up a clone:
 
