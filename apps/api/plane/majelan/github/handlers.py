@@ -2,9 +2,267 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-from collections.abc import Callable
+"""One handler per GitHub event: store branches, pull requests and commits, link them, move work items"""
 
+from collections.abc import Callable, Iterable
+from datetime import timedelta
+
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+
+from plane.majelan.github import client
+from plane.majelan.github.automation import advance
 from plane.majelan.github.config import GithubConfig
+from plane.majelan.github.keys import find_keys, resolve_keys
+from plane.majelan.github.models import GitBranch, GitCommit, GitPullRequest, GitRepository, GitWorkItemLink
 
 # GitHub event -> handler(config, payload)
 HANDLERS: dict[str, Callable[[GithubConfig, dict], None]] = {}
+
+REVIEW_STATES = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")
+FAILED_CHECKS = ("failure", "timed_out", "cancelled", "action_required")
+
+
+def handles(event):
+    def register(handler):
+        HANDLERS[event] = handler
+        return handler
+
+    return register
+
+
+def upsert_repository(payload_repo: dict) -> tuple[GitRepository, bool]:
+    return GitRepository.objects.update_or_create(
+        github_id=payload_repo["id"],
+        defaults={
+            "full_name": payload_repo["full_name"],
+            "default_branch": payload_repo.get("default_branch") or "",
+            "html_url": payload_repo["html_url"],
+            "archived": bool(payload_repo.get("archived")),
+            "private": bool(payload_repo.get("private")),
+        },
+    )
+
+
+def is_link_only(config: GithubConfig, repo: GitRepository) -> bool:
+    return repo.full_name.lower() in config.link_only_repositories
+
+
+def link(issue_ids: Iterable, *, automation: bool, branch=None, pull_request=None, commit=None) -> list:
+    """Create or update the links of one target; returns the issue ids newly linked"""
+    created_ids = []
+    for issue_id in issue_ids:
+        _, created = GitWorkItemLink.all_objects.update_or_create(
+            issue_id=issue_id,
+            branch=branch,
+            pull_request=pull_request,
+            commit=commit,
+            defaults={"automation": automation, "deleted_at": None},
+        )
+        if created:
+            created_ids.append(issue_id)
+    return created_ids
+
+
+def _resolve_ids(config, *texts) -> list:
+    return [issue.id for issue in resolve_keys(config.workspace_slug, find_keys(*texts)).values()]
+
+
+def _pull_request_state(pr: dict) -> str:
+    if pr.get("merged") or pr.get("merged_at"):
+        return GitPullRequest.State.MERGED
+    if pr["state"] == "closed":
+        return GitPullRequest.State.CLOSED
+    return GitPullRequest.State.DRAFT if pr.get("draft") else GitPullRequest.State.OPEN
+
+
+def _is_current(pull_request: GitPullRequest, payload: dict) -> bool:
+    return parse_datetime(payload["pull_request"]["updated_at"]) >= pull_request.github_updated_at
+
+
+def sync_pull_request(config: GithubConfig, payload: dict) -> GitPullRequest | None:
+    """Store the payload's snapshot unless an older one, and recompute its links; None for a fork"""
+    pr = payload["pull_request"]
+    head_repo = pr["head"].get("repo")
+    # Anyone can open a pull request from a fork of a public repository: it moves nothing.
+    if not head_repo or head_repo["id"] != pr["base"]["repo"]["id"]:
+        return None
+    repo, _ = upsert_repository(payload["repository"])
+    merged = _pull_request_state(pr) == GitPullRequest.State.MERGED
+    fields = {
+        "title": pr["title"][:512],
+        "html_url": pr["html_url"],
+        "state": _pull_request_state(pr),
+        "author_login": (pr.get("user") or {}).get("login", ""),
+        "head_ref": pr["head"]["ref"],
+        "head_sha": pr["head"]["sha"],
+        # An open pull request's merge_commit_sha is a test merge that never ships.
+        "merge_commit_sha": pr.get("merge_commit_sha") if merged else None,
+        "merged_at": parse_datetime(pr["merged_at"]) if pr.get("merged_at") else None,
+        "requested_reviewers": [reviewer["login"] for reviewer in pr.get("requested_reviewers") or []],
+        "github_updated_at": parse_datetime(pr["updated_at"]),
+    }
+    if "commits" in pr:
+        fields["commits_count"] = pr["commits"]
+    stored, created = GitPullRequest.objects.get_or_create(repository=repo, number=pr["number"], defaults=fields)
+    if not created:
+        # Redelivered events arrive out of order: an older snapshot must not overwrite a newer one.
+        stored = GitPullRequest.objects.select_for_update().get(pk=stored.pk)
+        if not _is_current(stored, payload):
+            return stored
+        if stored.head_sha != fields["head_sha"]:
+            stored.checks_conclusion = None
+        for name, value in fields.items():
+            setattr(stored, name, value)
+        stored.save()
+
+    automation_keys, body_keys = find_keys(pr["head"]["ref"], pr["title"]), find_keys(pr.get("body"))
+    resolved = resolve_keys(config.workspace_slug, automation_keys + body_keys)
+    wanted = {resolved[key].id: False for key in body_keys if key in resolved}
+    wanted.update({resolved[key].id: not is_link_only(config, repo) for key in automation_keys if key in resolved})
+    GitWorkItemLink.all_objects.filter(pull_request=stored).exclude(issue_id__in=wanted).delete()
+    for automation in (True, False):
+        link([i for i, auto in wanted.items() if auto is automation], automation=automation, pull_request=stored)
+    return stored
+
+
+def automation_issue_ids(pull_request: GitPullRequest) -> set:
+    """Work items an event of the pull request moves: its automation links and its head branch's"""
+    return set(
+        GitWorkItemLink.objects.filter(
+            Q(pull_request=pull_request)
+            | Q(branch__repository_id=pull_request.repository_id, branch__name=pull_request.head_ref),
+            automation=True,
+        ).values_list("issue_id", flat=True)
+    )
+
+
+def has_recent_production(repo: GitRepository) -> bool:
+    return bool(repo.last_production_deployed_at) and repo.last_production_deployed_at >= timezone.now() - timedelta(
+        days=90
+    )
+
+
+def _advance(issue_ids, *events):
+    issue_ids = list(issue_ids)
+    if issue_ids:
+        for event in events:
+            advance(issue_ids, event)
+
+
+@handles("pull_request")
+def on_pull_request(config: GithubConfig, payload: dict):
+    pr = payload["pull_request"]
+    linked = GitWorkItemLink.objects.filter(
+        pull_request__repository__github_id=payload["repository"]["id"],
+        pull_request__number=pr["number"],
+        automation=True,
+    )
+    before = set(linked.values_list("issue_id", flat=True))
+    stored = sync_pull_request(config, payload)
+    if stored is None or not _is_current(stored, payload):
+        return
+    action, issue_ids = payload["action"], automation_issue_ids(stored)
+    if action in ("opened", "reopened"):
+        _advance(issue_ids, "opened")
+    elif stored.state in (GitPullRequest.State.OPEN, GitPullRequest.State.DRAFT):
+        # A key added to an open pull request (an edited title) counts as opening it for that work item.
+        _advance(set(linked.values_list("issue_id", flat=True)) - before, "opened")
+    if action in ("review_requested", "ready_for_review"):
+        _advance(issue_ids, "review_requested")
+    elif action == "closed" and stored.state == GitPullRequest.State.MERGED:
+        # Repositories that do not deploy through GitHub complete their work items at merge.
+        events = ("merged",) if has_recent_production(stored.repository) else ("merged", "production")
+        _advance(issue_ids, *events)
+
+
+@handles("pull_request_review")
+def on_pull_request_review(config: GithubConfig, payload: dict):
+    stored = sync_pull_request(config, payload)
+    if stored is None:
+        return
+    review = payload["review"]
+    state = (review.get("state") or "").upper()
+    if state in REVIEW_STATES:
+        stored.reviews = {**stored.reviews, review["user"]["login"]: state}
+        stored.save(update_fields=["reviews", "updated_at"])
+    if stored.reviews and all(value == "APPROVED" for value in stored.reviews.values()):
+        _advance(automation_issue_ids(stored), "approved")
+
+
+def _store_branch(config, repo, name) -> list:
+    """Store a branch whose name carries a key, with its automation links; returns the issue ids linked"""
+    issue_ids = _resolve_ids(config, name)
+    if not issue_ids:
+        return []
+    branch, _ = GitBranch.objects.update_or_create(
+        repository=repo, name=name, defaults={"html_url": f"{repo.html_url}/tree/{name}", "ref_deleted_at": None}
+    )
+    link(issue_ids, automation=not is_link_only(config, repo), branch=branch)
+    return issue_ids if not is_link_only(config, repo) else []
+
+
+@handles("create")
+def on_create(config: GithubConfig, payload: dict):
+    if payload.get("ref_type") != "branch":
+        return
+    repo, _ = upsert_repository(payload["repository"])
+    _advance(_store_branch(config, repo, payload["ref"]), "opened")
+
+
+@handles("delete")
+def on_delete(config: GithubConfig, payload: dict):
+    if payload.get("ref_type") != "branch":
+        return
+    GitBranch.objects.filter(repository__github_id=payload["repository"]["id"], name=payload["ref"]).update(
+        ref_deleted_at=timezone.now()
+    )
+
+
+@handles("push")
+def on_push(config: GithubConfig, payload: dict):
+    if not payload["ref"].startswith("refs/heads/") or payload.get("deleted"):
+        return
+    repo, _ = upsert_repository(payload["repository"])
+    name = payload["ref"].removeprefix("refs/heads/")
+    if not GitBranch.objects.filter(repository=repo, name=name).exists():
+        _store_branch(config, repo, name)
+    for commit in payload.get("commits") or []:
+        issue_ids = _resolve_ids(config, commit["message"])
+        if not issue_ids:
+            continue
+        stored, _ = GitCommit.objects.get_or_create(
+            repository=repo,
+            sha=commit["id"],
+            defaults={
+                "message": commit["message"].split("\n", 1)[0][:1024],
+                "author_login": (commit.get("author") or {}).get("username") or "",
+                "html_url": commit["url"],
+                "committed_at": parse_datetime(commit["timestamp"]) if commit.get("timestamp") else None,
+            },
+        )
+        link(issue_ids, automation=False, commit=stored)
+
+
+def checks_conclusion(suites: list[dict]) -> str:
+    # Suites of apps that never create a run stay queued forever.
+    suites = [suite for suite in suites if suite.get("latest_check_runs_count", 1)]
+    if any(suite["status"] == "completed" and suite["conclusion"] in FAILED_CHECKS for suite in suites):
+        return GitPullRequest.Checks.FAILURE
+    if any(suite["status"] != "completed" for suite in suites):
+        return GitPullRequest.Checks.PENDING
+    return GitPullRequest.Checks.SUCCESS
+
+
+@handles("check_suite")
+def on_check_suite(config: GithubConfig, payload: dict):
+    if payload.get("action") not in ("requested", "rerequested", "completed"):
+        return
+    sha = payload["check_suite"]["head_sha"]
+    pull_requests = GitPullRequest.objects.filter(repository__github_id=payload["repository"]["id"], head_sha=sha)
+    if not pull_requests.exists():
+        return
+    full_name = payload["repository"]["full_name"]
+    suites = client.gh("GET", f"/repos/{full_name}/commits/{sha}/check-suites", config=config).json()
+    pull_requests.update(checks_conclusion=checks_conclusion(suites.get("check_suites", [])))
