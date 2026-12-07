@@ -9,14 +9,15 @@ Plane Community Edition lacks features we need, and the fork adds them:
 - work item types, built on the `IssueType` and `ProjectIssueType` models that upstream already ships;
 - epics: a per-project `Epic` work item type (`is_epic`), turned on with the project `epics` feature or by creating a type named `Epic` (project admins only), with child work items and progress;
 - initiatives: workspace-level groups of projects, work items and epics, with their own labels and progress;
+- a GitHub integration through a GitHub App of our own (Plane's integration runs in `silo`, which only the paid edition ships). A work item key in a branch name, a pull request title or body, or a commit message links the branch, pull request or commit to the work item. Keys in a branch name or a pull request title also let pull request events and successful staging and production deployments move the work item through the project's state mapping. Settings: `MX_GITHUB_APP_ID` (the module is off while it is unset), `MX_GITHUB_APP_PRIVATE_KEY` (base64 of the PEM), `MX_GITHUB_WEBHOOK_SECRET`, `MX_GITHUB_ORG`, `MX_GITHUB_WORKSPACE_SLUG`, and the optional `MX_GITHUB_LINK_ONLY_REPOSITORIES`, `MX_GITHUB_PRODUCTION_ENV_REGEX` and `MX_GITHUB_STAGING_ENV_REGEX`. The backend is done; the web app's development panel and settings tab are not built yet;
 - custom work item properties, with options and per-item values (planned, not built yet);
 - worklogs (time tracking) (planned, not built yet).
 
-The design of epics and initiatives is in [the spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md).
+The design of epics and initiatives is in [the spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md), and the GitHub integration's in [its spec](../superpowers/specs/2026-12-07-github-integration-design.md).
 
 The API follows the paths and payloads of the official [plane-python-sdk](https://github.com/makeplane/plane-python-sdk) v0.3.3 and [plane-mcp-server](https://github.com/makeplane/plane-mcp-server) v0.3.7, so both work against this server without changes. See [api-contract.md](api-contract.md).
 
-GitHub synchronisation and the Jira import are not part of this repository.
+The Jira import is not part of this repository.
 
 ## Branches and upstream
 
