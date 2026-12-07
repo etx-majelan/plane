@@ -16,6 +16,8 @@ class Command(BaseCommand):
         db_conn = None
         while not db_conn:
             try:
+                # The handler is lazy: connect, so a stopped database is waited for.
+                connections["default"].ensure_connection()
                 db_conn = connections["default"]
             except OperationalError:
                 self.stdout.write("Database unavailable, waititng 1 second...")
