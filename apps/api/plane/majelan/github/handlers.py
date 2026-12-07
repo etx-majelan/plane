@@ -7,6 +7,7 @@
 from collections.abc import Callable, Iterable
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -106,6 +107,7 @@ def sync_pull_request(config: GithubConfig, payload: dict) -> GitPullRequest | N
     if "commits" in pr:
         fields["commits_count"] = pr["commits"]
     stored, created = GitPullRequest.objects.get_or_create(repository=repo, number=pr["number"], defaults=fields)
+    old_title = stored.title
     if not created:
         # Redelivered events arrive out of order: an older snapshot must not overwrite a newer one.
         stored = GitPullRequest.objects.select_for_update().get(pk=stored.pk)
@@ -121,9 +123,15 @@ def sync_pull_request(config: GithubConfig, payload: dict) -> GitPullRequest | N
     resolved = resolve_keys(config.workspace_slug, automation_keys + body_keys)
     wanted = {resolved[key].id: False for key in body_keys if key in resolved}
     wanted.update({resolved[key].id: not is_link_only(config, repo) for key in automation_keys if key in resolved})
-    GitWorkItemLink.all_objects.filter(pull_request=stored).exclude(issue_id__in=wanted).delete()
+    current = GitWorkItemLink.all_objects.filter(pull_request=stored)
+    before = set(current.values_list("issue_id", "automation"))
+    current.exclude(issue_id__in=wanted).delete()
     for automation in (True, False):
         link([i for i, auto in wanted.items() if auto is automation], automation=automation, pull_request=stored)
+    if before != set(wanted.items()) or (wanted and old_title != stored.title):
+        from plane.majelan.github.tasks import sync_bot_comment  # tasks imports this module
+
+        transaction.on_commit(lambda: sync_bot_comment.delay(str(stored.id)))
     return stored
 
 
