@@ -58,45 +58,46 @@ app.conf.beat_schedule = {
         "schedule": schedule(run_every=timedelta(minutes=METRICS_PUSH_INTERVAL_MINUTES)),
     },
     # Occurs once every day
+    # Daily jobs run in daytime UTC: the shared-services RDS is stopped on weekday nights and weekends.
     "check-every-day-to-delete-hard-delete": {
         "task": "plane.bgtasks.deletion_task.hard_delete",
-        "schedule": crontab(hour=0, minute=0),  # UTC 00:00
+        "schedule": crontab(hour=12, minute=0),  # UTC 12:00
     },
     "check-every-day-to-archive-and-close": {
         "task": "plane.bgtasks.issue_automation_task.archive_and_close_old_issues",
-        "schedule": crontab(hour=1, minute=0),  # UTC 01:00
+        "schedule": crontab(hour=13, minute=0),  # UTC 13:00
     },
     "check-every-day-to-delete_exporter_history": {
         "task": "plane.bgtasks.exporter_expired_task.delete_old_s3_link",
-        "schedule": crontab(hour=1, minute=30),  # UTC 01:30
+        "schedule": crontab(hour=13, minute=30),  # UTC 13:30
     },
     "check-every-day-to-delete-file-asset": {
         "task": "plane.bgtasks.file_asset_task.delete_unuploaded_file_asset",
-        "schedule": crontab(hour=2, minute=0),  # UTC 02:00
+        "schedule": crontab(hour=14, minute=0),  # UTC 14:00
     },
     "check-every-day-to-delete-api-logs": {
         "task": "plane.bgtasks.cleanup_task.delete_api_logs",
-        "schedule": crontab(hour=2, minute=30),  # UTC 02:30
+        "schedule": crontab(hour=14, minute=30),  # UTC 14:30
     },
     "check-every-day-to-delete-email-notification-logs": {
         "task": "plane.bgtasks.cleanup_task.delete_email_notification_logs",
-        "schedule": crontab(hour=2, minute=45),  # UTC 02:45
+        "schedule": crontab(hour=14, minute=45),  # UTC 14:45
     },
     "check-every-day-to-delete-page-versions": {
         "task": "plane.bgtasks.cleanup_task.delete_page_versions",
-        "schedule": crontab(hour=3, minute=0),  # UTC 03:00
+        "schedule": crontab(hour=15, minute=0),  # UTC 15:00
     },
     "check-every-day-to-delete-issue-description-versions": {
         "task": "plane.bgtasks.cleanup_task.delete_issue_description_versions",
-        "schedule": crontab(hour=3, minute=15),  # UTC 03:15
+        "schedule": crontab(hour=15, minute=15),  # UTC 15:15
     },
     "check-every-day-to-delete-webhook-logs": {
         "task": "plane.bgtasks.cleanup_task.delete_webhook_logs",
-        "schedule": crontab(hour=3, minute=30),  # UTC 03:30
+        "schedule": crontab(hour=15, minute=30),  # UTC 15:30
     },
     "check-every-day-to-delete-exporter-history": {
         "task": "plane.bgtasks.exporter_expired_task.delete_old_s3_link",
-        "schedule": crontab(hour=3, minute=45),  # UTC 03:45
+        "schedule": crontab(hour=15, minute=45),  # UTC 15:45
     },
 }
 
