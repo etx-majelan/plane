@@ -14,8 +14,9 @@ from django.utils.dateparse import parse_datetime
 from plane.majelan.github import client
 from plane.majelan.github.comment import comment_body
 from plane.majelan.github.config import get_config
+from plane.majelan.github.deployments import recent_production  # also registers the deployment_status handler
 from plane.majelan.github.handlers import HANDLERS
-from plane.majelan.github.models import GithubDelivery, GitPullRequest
+from plane.majelan.github.models import GithubDelivery, GitPullRequest, GitRepository
 from plane.utils.exception_logger import log_exception
 
 WATERMARK_KEY = "majelan:github:replay_watermark"
@@ -116,3 +117,22 @@ def replay_failed_deliveries():
 @shared_task
 def purge_github_deliveries():
     GithubDelivery.all_objects.filter(created_at__lt=timezone.now() - DELIVERY_RETENTION).delete()
+
+
+@shared_task
+def seed_repository_deployments(repository_id: str):
+    """Once per repository: its last production deployment, for the merge rule of repositories that do not deploy"""
+    config = get_config()
+    if config is None:
+        return
+    repo = GitRepository.objects.filter(pk=repository_id, deployments_seeded=False).first()
+    if repo is None:
+        return
+    found = recent_production(config, repo)
+    with transaction.atomic():
+        # A deployment_status event may have set a later date meanwhile.
+        repo = GitRepository.objects.select_for_update().get(pk=repository_id)
+        if found:
+            repo.last_production_deployed_at = max(repo.last_production_deployed_at or found, found)
+        repo.deployments_seeded = True
+        repo.save(update_fields=["last_production_deployed_at", "deployments_seeded", "updated_at"])

@@ -7,7 +7,6 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from plane.db.models import Issue
 from plane.majelan.github.automation import advance
 from plane.majelan.github.config import get_config
 from plane.majelan.github.handlers import HANDLERS
@@ -15,15 +14,6 @@ from plane.majelan.github.models import GitBranch, GitCommit, GitPullRequest, Gi
 from plane.tests.unit.majelan.github import payloads
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def issues(project, states):
-    """MJP-1 to MJP-3, in backlog"""
-    return [
-        Issue.objects.create(name=f"W{n}", workspace=project.workspace, project=project, state=states["backlog"])
-        for n in range(1, 4)
-    ]
 
 
 @pytest.fixture

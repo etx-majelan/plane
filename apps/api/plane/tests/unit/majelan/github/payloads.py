@@ -56,21 +56,21 @@ def push(ref, commits):
     return {"ref": ref, "repository": repo(), "commits": commits}
 
 
-def deployment_status(state, environment, ref, sha, deployment_id=1):
+def deployment_status(state, environment, ref, sha, deployment_id=1, created_at="2026-12-07T12:00:00Z"):
     return {
         "action": "created",
         "deployment_status": {
             "state": state,
             "environment": environment,
             "target_url": f"https://github.com/example-org/app/actions/runs/{deployment_id}",
-            "created_at": "2026-12-07T12:00:00Z",
+            "created_at": created_at,
         },
         "deployment": {
             "id": deployment_id,
             "environment": environment,
             "ref": ref,
             "sha": sha,
-            "created_at": "2026-12-07T12:00:00Z",
+            "created_at": created_at,
         },
         "repository": repo(),
     }

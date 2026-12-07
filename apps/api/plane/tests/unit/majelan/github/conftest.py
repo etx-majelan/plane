@@ -9,6 +9,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.cache import cache
 
+from plane.db.models import Issue
+
 from plane.tests.contract.api.majelan.conftest import (  # noqa: F401
     celery_eager,
     foreign_project,
@@ -49,3 +51,12 @@ def gh(mocker):
 @pytest.fixture
 def paginate(mocker):
     return mocker.patch("plane.majelan.github.client.paginate")
+
+
+@pytest.fixture
+def issues(project, states):  # noqa: F811
+    """MJP-1 to MJP-3, in backlog"""
+    return [
+        Issue.objects.create(name=f"W{n}", workspace=project.workspace, project=project, state=states["backlog"])
+        for n in range(1, 4)
+    ]

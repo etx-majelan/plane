@@ -34,7 +34,7 @@ def handles(event):
 
 
 def upsert_repository(payload_repo: dict) -> tuple[GitRepository, bool]:
-    return GitRepository.objects.update_or_create(
+    repo, created = GitRepository.objects.update_or_create(
         github_id=payload_repo["id"],
         defaults={
             "full_name": payload_repo["full_name"],
@@ -44,6 +44,11 @@ def upsert_repository(payload_repo: dict) -> tuple[GitRepository, bool]:
             "private": bool(payload_repo.get("private")),
         },
     )
+    if created:
+        from plane.majelan.github.tasks import seed_repository_deployments  # tasks imports this module
+
+        transaction.on_commit(lambda: seed_repository_deployments.delay(str(repo.id)))
+    return repo, created
 
 
 def is_link_only(config: GithubConfig, repo: GitRepository) -> bool:
