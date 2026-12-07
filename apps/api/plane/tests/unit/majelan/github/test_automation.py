@@ -1,0 +1,123 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+import pytest
+
+from plane.db.models import Issue, IssueActivity, State
+from plane.majelan.github.automation import advance, bot_user, default_mapping, effective_mapping
+from plane.majelan.github.models import GitProjectSettings
+
+pytestmark = pytest.mark.django_db
+
+
+def make_issue(project, state):
+    return Issue.objects.create(name="W", workspace=project.workspace, project=project, state=state)
+
+
+def make_state(project, group, sequence, **kwargs):
+    state = State.all_state_objects.create(
+        name=f"{group}-{sequence}", project=project, workspace=project.workspace, group=group, **kwargs
+    )
+    # State.save picks its own sequence on creation.
+    State.all_state_objects.filter(id=state.id).update(sequence=sequence)
+    state.refresh_from_db()
+    return state
+
+
+def map_events(project, **mapping):
+    GitProjectSettings.objects.create(project=project, state_mapping=mapping)
+
+
+def test_default_mapping(project, states):
+    assert default_mapping(project) == {
+        "opened": str(states["started"].id),
+        "review_requested": None,
+        "approved": None,
+        "merged": None,
+        "staging": None,
+        "production": str(states["completed"].id),
+    }
+
+
+def test_default_mapping_takes_lowest_sequence(project, states):
+    earlier = make_state(project, "started", states["started"].sequence - 1)
+    assert default_mapping(project)["opened"] == str(earlier.id)
+
+
+def test_mapping_override(project, states):
+    map_events(project, merged=str(states["completed"].id), opened=None)
+    mapping = effective_mapping(project)
+    assert mapping["merged"] == str(states["completed"].id)
+    assert mapping["opened"] is None
+    assert mapping["production"] == str(states["completed"].id)
+
+
+def test_moves_forward(project, states):
+    issue = make_issue(project, states["backlog"])
+    assert advance([issue.id], "opened") == [issue.id]
+    issue.refresh_from_db()
+    assert issue.state_id == states["started"].id
+
+
+def test_never_backwards(project, states):
+    issue = make_issue(project, states["completed"])
+    assert advance([issue.id], "opened") == []
+    issue.refresh_from_db()
+    assert issue.state_id == states["completed"].id
+
+
+def test_cancelled_untouched(project, states):
+    issue = make_issue(project, states["cancelled"])
+    assert advance([issue.id], "production") == []
+    issue.refresh_from_db()
+    assert issue.state_id == states["cancelled"].id
+
+
+def test_same_group_compares_sequence(project, states):
+    first = make_state(project, "started", 1000)
+    second = make_state(project, "started", 2000)
+    map_events(project, opened=str(first.id))
+    issue = make_issue(project, second)
+    assert advance([issue.id], "opened") == []
+    issue.refresh_from_db()
+    assert issue.state_id == second.id
+
+
+def test_triage_is_earliest(project, states):
+    triage = make_state(project, "triage", 1, is_triage=True)
+    issue = make_issue(project, triage)
+    assert advance([issue.id], "opened") == [issue.id]
+
+
+def test_unmapped_event_moves_nothing(project, states):
+    issue = make_issue(project, states["backlog"])
+    assert advance([issue.id], "merged") == []
+
+
+def test_transition_written_as_bot(project, states, celery_eager):
+    issue = make_issue(project, states["backlog"])
+    advance([issue.id], "production")
+    issue.refresh_from_db()
+    assert issue.state_id == states["completed"].id
+    assert issue.completed_at is not None
+    activity = IssueActivity.objects.get(issue=issue, field="state")
+    assert activity.actor == bot_user()
+    assert activity.new_identifier == states["completed"].id
+
+
+def test_mapped_state_of_other_project_ignored(project, states, other_project):
+    foreign_state = make_state(other_project, "started", 1)
+    map_events(project, opened=str(foreign_state.id))
+    issue = make_issue(project, states["backlog"])
+    assert advance([issue.id], "opened") == []
+    issue.refresh_from_db()
+    assert issue.state_id == states["backlog"].id
+
+
+def test_bot_user_reused():
+    user = bot_user()
+    assert bot_user() == user
+    assert user.is_bot
+    assert user.display_name == "GitHub"
+    assert not user.has_usable_password()

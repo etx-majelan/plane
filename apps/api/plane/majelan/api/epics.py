@@ -56,26 +56,39 @@ def epic_data(data, epic_type):
 
 
 def track(request, slug, project_id, issue_id, data, current_instance):
+    track_as(
+        str(request.user.id),
+        base_host(request=request, is_app=True),
+        slug,
+        project_id,
+        issue_id,
+        data,
+        current_instance,
+    )
+
+
+def track_as(actor_id, origin, slug, project_id, issue_id, data, current_instance):
+    """History rows and outgoing webhooks for a change, without a request (the GitHub integration's bot)"""
     activity_type = "issue.activity.updated" if current_instance else "issue.activity.created"
     issue_activity.delay(
         type=activity_type,
         requested_data=json.dumps(data, cls=DjangoJSONEncoder),
-        actor_id=str(request.user.id),
+        actor_id=actor_id,
         issue_id=str(issue_id),
         project_id=str(project_id),
         current_instance=current_instance,
         epoch=int(timezone.now().timestamp()),
         notification=True,
-        origin=base_host(request=request, is_app=True),
+        origin=origin,
     )
     model_activity.delay(
         model_name="issue",
         model_id=str(issue_id),
         requested_data=data,
         current_instance=current_instance,
-        actor_id=request.user.id,
+        actor_id=actor_id,
         slug=slug,
-        origin=base_host(request=request, is_app=True),
+        origin=origin,
     )
 
 
