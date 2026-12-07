@@ -2,9 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from collections import defaultdict
+from datetime import timedelta
+
 from celery import shared_task
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from plane.majelan.github import client
 from plane.majelan.github.comment import comment_body
@@ -12,6 +17,12 @@ from plane.majelan.github.config import get_config
 from plane.majelan.github.handlers import HANDLERS
 from plane.majelan.github.models import GithubDelivery, GitPullRequest
 from plane.utils.exception_logger import log_exception
+
+WATERMARK_KEY = "majelan:github:replay_watermark"
+REDELIVERY_WINDOW = timedelta(days=3)  # GitHub redelivers deliveries up to 3 days old
+MAX_ATTEMPTS = 3
+MAX_REDELIVERIES = 500
+DELIVERY_RETENTION = timedelta(days=30)
 
 
 @shared_task
@@ -62,3 +73,46 @@ def sync_bot_comment(pull_request_id: str):
         response = client.gh("POST", f"{comments}/{pr.number}/comments", config=config, json={"body": body})
         pr.bot_comment_id = response.json()["id"]
         pr.save(update_fields=["bot_comment_id", "updated_at"])
+
+
+def _failed(entries: list[dict]) -> bool:
+    """entries: the attempts of one GUID, newest first"""
+    latest = entries[0]["status_code"]
+    return (
+        len(entries) < MAX_ATTEMPTS
+        and not any(200 <= e["status_code"] < 300 for e in entries)
+        and (latest == 0 or latest >= 500)
+    )
+
+
+@shared_task
+def replay_failed_deliveries():
+    """Ask GitHub to redeliver what the webhook missed while the database was stopped"""
+    config = get_config()
+    if config is None:
+        return
+    started = timezone.now()
+    cutoff = started - REDELIVERY_WINDOW
+    watermark = cache.get(WATERMARK_KEY)
+    if watermark is not None:
+        cutoff = max(cutoff, watermark - timedelta(hours=1))
+    attempts = defaultdict(list)
+    for entry in client.paginate("/app/hook/deliveries", config=config, app=True):  # newest first
+        if parse_datetime(entry["delivered_at"]) < cutoff:
+            break
+        attempts[entry["guid"]].append(entry)
+    known = set(GithubDelivery.all_objects.filter(guid__in=list(attempts)).values_list("guid", flat=True))
+    failed = [entries[0]["id"] for guid, entries in attempts.items() if guid not in known and _failed(entries)]
+    for delivery_id in failed[:MAX_REDELIVERIES]:
+        try:
+            client.gh("POST", f"/app/hook/deliveries/{delivery_id}/attempts", config=config, app=True)
+        except client.GithubError as e:
+            log_exception(e)
+    # A capped run keeps the old watermark, so the next run reads the same window again.
+    if len(failed) <= MAX_REDELIVERIES:
+        cache.set(WATERMARK_KEY, started, timeout=None)
+
+
+@shared_task
+def purge_github_deliveries():
+    GithubDelivery.all_objects.filter(created_at__lt=timezone.now() - DELIVERY_RETENTION).delete()

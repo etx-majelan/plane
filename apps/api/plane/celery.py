@@ -57,6 +57,11 @@ app.conf.beat_schedule = {
         "task": "plane.license.bgtasks.telemetry_metrics.push_instance_metrics",
         "schedule": schedule(run_every=timedelta(minutes=METRICS_PUSH_INTERVAL_MINUTES)),
     },
+    # An interval entry: beat loads it at any hour, unlike a crontab entry.
+    "majelan-github-replay-failed-deliveries": {
+        "task": "plane.majelan.github.tasks.replay_failed_deliveries",
+        "schedule": schedule(run_every=timedelta(minutes=15)),
+    },
     # Occurs once every day
     # Daily jobs run in daytime UTC: the shared-services RDS is stopped on weekday nights and weekends.
     "check-every-day-to-delete-hard-delete": {
@@ -98,6 +103,10 @@ app.conf.beat_schedule = {
     "check-every-day-to-delete-exporter-history": {
         "task": "plane.bgtasks.exporter_expired_task.delete_old_s3_link",
         "schedule": crontab(hour=15, minute=45),  # UTC 15:45
+    },
+    "check-every-day-to-purge-github-deliveries": {
+        "task": "plane.majelan.github.tasks.purge_github_deliveries",
+        "schedule": crontab(hour=16, minute=0),  # UTC 16:00
     },
 }
 
