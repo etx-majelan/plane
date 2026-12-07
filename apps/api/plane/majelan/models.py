@@ -124,3 +124,7 @@ class InitiativeLabelAssociation(BaseModel):
         ]
         db_table = "majelan_initiative_label_associations"
         ordering = ("-created_at",)
+
+
+# Registers the GitHub integration models under this app.
+from plane.majelan.github.models import *  # noqa: E402, F401, F403
