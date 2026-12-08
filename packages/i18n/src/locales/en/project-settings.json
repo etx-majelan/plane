@@ -555,7 +555,7 @@
         },
         "changes_requested": {
           "label": "Changes requested",
-          "hint": "A reviewer asks for changes. A new review request then moves the work item back to the Review requested state."
+          "hint": "A reviewer asks for changes, even after an approval. A new review request then moves the work item back to the Review requested state."
         },
         "approved": {
           "label": "Approved",

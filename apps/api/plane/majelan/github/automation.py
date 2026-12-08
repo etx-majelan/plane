@@ -16,8 +16,8 @@ from plane.majelan.api.epics import track_as
 from plane.majelan.github.models import GitProjectSettings
 
 EVENTS = ("opened", "review_requested", "changes_requested", "approved", "merged", "staging", "production")
-# The only backward moves: a re-requested review takes a work item out of the changes-requested state.
-BACK_FROM = {"review_requested": "changes_requested"}
+# The only backward moves, following review rounds: event -> the event whose mapped state it may leave.
+BACK_FROM = {"review_requested": "changes_requested", "changes_requested": "approved"}
 # triage counts as earliest; cancelled is never compared
 GROUP_RANK = {"triage": 0, "backlog": 1, "unstarted": 2, "started": 3, "completed": 4}
 

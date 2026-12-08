@@ -555,7 +555,7 @@
         },
         "changes_requested": {
           "label": "Changements demandés",
-          "hint": "Un relecteur demande des changements. Une nouvelle demande de relecture ramène ensuite l’élément de travail à l’état de « Relecture demandée »."
+          "hint": "Un relecteur demande des changements, même après une approbation. Une nouvelle demande de relecture ramène ensuite l’élément de travail à l’état de « Relecture demandée »."
         },
         "approved": {
           "label": "Approuvée",
