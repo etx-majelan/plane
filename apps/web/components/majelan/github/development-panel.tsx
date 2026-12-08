@@ -15,14 +15,12 @@ import { EntityDetailWidgetSection } from "@plane/blocks/entity-detail";
 import { useTranslation } from "@plane/i18n";
 import type { TIssueServiceType } from "@plane/types";
 // services
-import { GithubService } from "@/services/majelan/github.service";
+import { GithubService, githubDevelopmentKey } from "@/services/majelan/github.service";
 // local imports
+import { CreateBranchModal } from "./create-branch-modal";
 import { DevelopmentLists } from "./development-lists";
 
 const githubService = new GithubService();
-
-/** SWR key of a work item's development data, for `mutate` after a change. */
-export const githubDevelopmentKey = (issueId: string) => ["MX_GITHUB_DEVELOPMENT", issueId];
 
 type Props = {
   workspaceSlug: string;
@@ -34,9 +32,10 @@ type Props = {
 
 /** The work item's GitHub activity; hidden while loading, on any error (a guest gets 403) and when the module is off. */
 export const WorkItemDevelopmentPanel = observer(function WorkItemDevelopmentPanel(props: Props) {
-  const { workspaceSlug, projectId, issueId, disabled } = props;
+  const { workspaceSlug, projectId, issueId, disabled, issueServiceType } = props;
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(true);
+  const [isCreateBranchOpen, setIsCreateBranchOpen] = useState(false);
   const { data, error } = useSWR(
     githubDevelopmentKey(issueId),
     () => githubService.getDevelopment(workspaceSlug, projectId, issueId),
@@ -46,25 +45,37 @@ export const WorkItemDevelopmentPanel = observer(function WorkItemDevelopmentPan
   if (error || !data?.configured) return null;
 
   return (
-    <EntityDetailWidgetSection
-      title={t("development.title")}
-      count={data.pull_requests.length + data.branches.length + data.commits.length}
-      isOpen={isOpen}
-      onToggle={() => setIsOpen((open) => !open)}
-      titleAccessory={<Icon icon={Github} size="sm" tint="tertiary" />}
-      actions={
-        !disabled ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            stretch="auto"
-            icon={<Icon icon={GitBranchOutline} />}
-            label={t("development.create_branch")}
-          />
-        ) : undefined
-      }
-    >
-      <DevelopmentLists development={data} />
-    </EntityDetailWidgetSection>
+    <>
+      <EntityDetailWidgetSection
+        title={t("development.title")}
+        count={data.pull_requests.length + data.branches.length + data.commits.length}
+        isOpen={isOpen}
+        onToggle={() => setIsOpen((open) => !open)}
+        titleAccessory={<Icon icon={Github} size="sm" tint="tertiary" />}
+        actions={
+          !disabled ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              stretch="auto"
+              icon={<Icon icon={GitBranchOutline} />}
+              label={t("development.create_branch.label")}
+              onClick={() => setIsCreateBranchOpen(true)}
+            />
+          ) : undefined
+        }
+      >
+        <DevelopmentLists development={data} />
+      </EntityDetailWidgetSection>
+      <CreateBranchModal
+        isOpen={isCreateBranchOpen}
+        onClose={() => setIsCreateBranchOpen(false)}
+        workspaceSlug={workspaceSlug}
+        projectId={projectId}
+        issueId={issueId}
+        branchSuffix={data.branch_suffix}
+        issueServiceType={issueServiceType}
+      />
+    </>
   );
 });

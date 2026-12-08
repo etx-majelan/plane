@@ -473,7 +473,24 @@
       "requested": "requested"
     },
     "commits_count": "{count, plural, one {# commit} other {# commits}}",
-    "create_branch": "Create branch",
+    "create_branch": {
+      "label": "Create branch",
+      "title": "Create a branch",
+      "repository": "Repository",
+      "repository_placeholder": "Select a repository",
+      "type": "Type",
+      "name": "Name",
+      "create": "Create",
+      "created": "Branch created",
+      "run": "Run in your clone:",
+      "copy": "Copy",
+      "copied": "Copied",
+      "error": {
+        "exists": "This branch already exists in the repository.",
+        "invalid": "Check the branch name and the repository.",
+        "failed": "The branch could not be created. Try again."
+      }
+    },
     "deployment_tooltip": "For services deployed by ArgoCD, a successful job means the release was handed over, not that the pods run it."
   }
 }
