@@ -45,7 +45,7 @@ How links between pages and work items are kept (builder's call):
 ### Status
 
 - Values: `draft`, `in_review`, `approved`, `rejected`. Stored in a fork table, one row per page, written on the first change; a page without a row is in `draft`.
-- `GET` and `PATCH /api/workspaces/<slug>/projects/<project_id>/pages/<page_id>/status/` (`{"status": "in_review"}`). Both answer `{"status": ..., "work_items": [...]}`, where `work_items` are the work items the title designates (`id`, `project_id`, `sequence_id`, `name`, `state_id`).
+- `GET` and `PATCH /api/workspaces/<slug>/projects/<project_id>/pages/<page_id>/status/` (`{"status": "in_review"}`). GET takes an optional `?title=` and PATCH an optional `"title"`: the title on screen, which defaults to the saved name (400 when it is not a string). Both answer `{"status": ..., "work_items": [...]}`, where `work_items` are the work items the title designates (`id`, `project_id`, `sequence_id`, `name`, `state_id`).
 - Who: project admins and members who can see the page (a public page, or a private page they own). Guests get 403, like the Development section.
 - A locked page can change status: the lock protects the content, and approving a page is often the moment it gets locked. An archived page cannot (400).
 
@@ -79,7 +79,7 @@ Moves go through the GitHub integration's `advance`, refactored to take the mapp
 ### When moves happen
 
 - Status change: every work item the title names moves to the state mapped to the new status. Setting the status a page already has moves nothing.
-- Title change, at page creation or rename: moves nothing. The live server saves the title five seconds after the last keystroke, so a title can hold a half-typed key; a key added to the title moves its work item at the page's next status change.
+- Title change, at page creation or rename: moves nothing. The web app saves the title at most every two seconds while it is typed (a MobX reaction throttled to 2000 ms in `apps/web/store/pages/base-page.ts`), so a saved title can hold a half-typed key; a key added to the title moves its work item at the page's next status change.
 - Duplicate: the copy keeps the title's keys ("(Copy)" is appended) and starts in Draft. Duplicating moves nothing; the copy moves its work items when its status changes.
 - Body edits never move anything.
 
