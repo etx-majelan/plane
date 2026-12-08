@@ -6,7 +6,7 @@
 
 from django.db import transaction
 
-from plane.db.models import Issue, ProjectPage
+from plane.db.models import Issue, ProjectMember, ProjectPage
 from plane.majelan.github.automation import _first_state_id, advance
 from plane.majelan.github.keys import find_keys, resolve_keys
 from plane.majelan.pages.models import PageStatus, PageStatusSettings
@@ -32,9 +32,16 @@ def page_status(page) -> str:
     return PageStatus.objects.filter(page=page).values_list("status", flat=True).first() or PageStatus.Status.DRAFT
 
 
-def title_work_items(page) -> list[Issue]:
-    """Work items of the page's projects named in its title, in title order"""
-    project_ids = set(ProjectPage.objects.filter(page=page).values_list("project_id", flat=True))
+def title_work_items(page, user) -> list[Issue]:
+    """Work items named in the page title, of the page's projects where the user is a member or an admin"""
+    project_ids = set(
+        ProjectMember.objects.filter(
+            member=user,
+            is_active=True,
+            role__gte=15,
+            project_id__in=ProjectPage.objects.filter(page=page).values("project_id"),
+        ).values_list("project_id", flat=True)
+    )
     resolved = resolve_keys(page.workspace.slug, find_keys(page.name))
     return [issue for issue in resolved.values() if issue.project_id in project_ids]
 
@@ -47,7 +54,7 @@ def set_status(page, status: str, actor) -> list:
             return []
         PageStatus.objects.update_or_create(page=page, defaults={"status": status})
         return advance(
-            [issue.id for issue in title_work_items(page)],
+            [issue.id for issue in title_work_items(page, actor)],
             status,
             mapping=effective_mapping,
             # The one back move: a page sent back from review takes its work items out of the review state.

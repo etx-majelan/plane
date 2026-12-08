@@ -582,7 +582,7 @@
       "update_failed": "La modification n’a pas pu être enregistrée.",
       "no_change": "Aucun changement",
       "hints": {
-        "draft": "Utilisé quand une page repasse de En relecture à Brouillon. Une nouvelle page démarre en Brouillon et ne déplace rien.",
+        "draft": "L’état appliqué quand une page repasse en Brouillon : les éléments de travail pas encore démarrés y avancent, et une page qui repasse de En relecture à Brouillon fait aussi sortir ses éléments de l’état En relecture. Une nouvelle page démarre en Brouillon et ne déplace rien.",
         "in_review": "La page attend une décision.",
         "approved": "La page est acceptée.",
         "rejected": "La page est refusée : les éléments de travail ouverts sont annulés, ceux terminés le restent."

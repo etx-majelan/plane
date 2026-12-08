@@ -52,7 +52,7 @@ How links between pages and work items are kept (builder's call):
 ### Which work items a page drives
 
 - Keys are read from the title with the GitHub integration's key rule (`find_keys`) and resolved with `resolve_keys`, which also accepts the previous tracker's keys.
-- Only work items of the page's projects count. A key of another project in the title is ignored.
+- Only work items of the page's projects where the person changing the status is a member or an admin count, for the moves and for the header's links. A key of another project in the title is ignored.
 - Several pages can name the same work item; each of them drives it, and the forward-only rule settles the order. The body text is the `description_html` the live server stores on every save.
 
 ### State mapping
@@ -64,7 +64,7 @@ How links between pages and work items are kept (builder's call):
 | Approved  | the first Completed state |
 | Rejected  | the first Cancelled state |
 
-A page starts in Draft without moving anything, so the Draft row only matters as the target of the back move below. "First" is the lowest position in Project settings > States. A project overrides any row, or sets it to "no change", in Project settings > Page status (admins). The mapping is stored in its own fork table, apart from the GitHub settings: it works whether or not the GitHub module is configured. API: `GET` and `PATCH /api/workspaces/<slug>/projects/<project_id>/page-status/`, `PATCH` for admins only, with the GitHub settings' validation (known statuses only, state ids of the project or null).
+A page starts in Draft without moving anything. Setting a page back to Draft moves its work items forward to the Draft row's state, like any other status change, and is the target of the back move below. "First" is the lowest position in Project settings > States. A project overrides any row, or sets it to "no change", in Project settings > Page status (admins). The mapping is stored in its own fork table, apart from the GitHub settings: it works whether or not the GitHub module is configured. API: `GET` and `PATCH /api/workspaces/<slug>/projects/<project_id>/page-status/`, `PATCH` for admins only, with the GitHub settings' validation (known statuses only, state ids of the project or null).
 
 ### Moves
 
@@ -112,7 +112,7 @@ Each gets its line in `docs/fork/upstream-patches.md`:
 ## Testing
 
 - The GitHub automation tests stay green after the `advance` refactor.
-- Page automation, with the database: each status moves the title's work items to its mapped state; In review moves nothing by default; Rejected cancels an open work item and leaves a done one; Draft after In review moves back when In review has a state, and moves nothing with the default mapping; GitHub events mapped to a cancelled state still move nothing; body keys and keys of other projects move nothing; a rename moves nothing; the history row names the user.
+- Page automation, with the database: each status moves the title's work items to its mapped state; In review moves nothing by default; Rejected cancels an open work item and leaves a done one; Draft after In review moves back when In review has a state, and moves only work items not started yet with the default mapping; GitHub events mapped to a cancelled state still move nothing; body keys, keys of other projects and keys of projects where the user is not a member or an admin move nothing; a rename moves nothing; the history row names the user.
 - Routes: guests get 403, another user's private page answers 404, an archived page refuses a status change, the mapping `PATCH` validates like the GitHub one, the Pages section lists body and title citations with `drives`.
 - Web: type check and lint of `apps/web`.
 

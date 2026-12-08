@@ -26,7 +26,7 @@ def visible_pages(user, project_id):
     )
 
 
-def status_detail(page: Page) -> dict:
+def status_detail(page: Page, user) -> dict:
     return {
         "status": page_status(page),
         "work_items": [
@@ -37,7 +37,7 @@ def status_detail(page: Page) -> dict:
                 "name": issue.name,
                 "state_id": str(issue.state_id) if issue.state_id else None,
             }
-            for issue in title_work_items(page)
+            for issue in title_work_items(page, user)
         ],
     }
 
@@ -56,7 +56,7 @@ class PageStatusEndpoint(BaseAPIView):
         page = self.page(request, slug, project_id, page_id)
         if page is None:
             return Response({"error": "Page not found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(status_detail(page))
+        return Response(status_detail(page, request.user))
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     def patch(self, request, slug, project_id, page_id):
@@ -69,7 +69,7 @@ class PageStatusEndpoint(BaseAPIView):
         if page.archived_at:
             return bad_request("An archived page cannot change status")
         set_status(page, new_status, request.user)
-        return Response(status_detail(page))
+        return Response(status_detail(page, request.user))
 
 
 class IssuePagesEndpoint(BaseAPIView):

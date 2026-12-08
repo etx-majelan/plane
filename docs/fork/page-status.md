@@ -11,7 +11,7 @@ A project page has a status: Draft, In review, Approved or Rejected. Put a work 
 
 ## What moves, and when
 
-Only a status change moves work items. It moves every work item the title names, in the page's projects, to the state the project maps to the new status:
+Only a status change moves work items. It moves every work item the title names, in those of the page's projects where you are a member or an admin, to the state the project maps to the new status:
 
 | Status    | Default state             |
 | --------- | ------------------------- |
@@ -21,9 +21,9 @@ Only a status change moves work items. It moves every work item the title names,
 | Rejected  | the first Cancelled state |
 
 - A work item only moves forward: by state group (Triage, Backlog, Unstarted, Started, Completed), then by position in Project settings > States.
-- A page sent back from In review to Draft is the exception: its work items leave the In review state for the Draft state. With the default mapping In review has no state, so nothing moves back.
+- A page sent back from In review to Draft is the exception: its work items leave the In review state for the Draft state. With the default mapping In review has no state, so nothing moves back, but a work item not started yet still moves forward to the first Started state.
 - Rejected cancels a work item that is still open. A completed work item stays completed, so a page approved and then rejected leaves its work item done.
-- Renaming a page, duplicating it or editing its body moves nothing. Plane saves the title five seconds after the last keystroke, and a half-typed key would move the wrong work item. A key added to the title moves its work item at the page's next status change.
+- Renaming a page, duplicating it or editing its body moves nothing. Plane saves the title five seconds after the last keystroke, and a half-typed key would move the wrong work item. A key added to the title moves its work item at the page's next status change, once the title is saved. The header's links follow the saved title and refresh at the next status change or when the page is reloaded.
 - The work item's history names the person who changed the status, and Plane notifies its subscribers as for any state change.
 
 By default Approved closes the work item, which fits a work item that only asks for the plan. When the same work item also covers the implementation, map Approved to No change or to a Started state.

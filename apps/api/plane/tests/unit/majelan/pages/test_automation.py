@@ -5,8 +5,8 @@
 import pytest
 from django.utils import timezone
 
-from plane.db.models import Issue, IssueActivity, Page, ProjectPage, State
-from plane.majelan.pages.automation import default_mapping, page_status, set_status
+from plane.db.models import Issue, IssueActivity, Page, ProjectMember, ProjectPage, State
+from plane.majelan.pages.automation import default_mapping, page_status, set_status, title_work_items
 from plane.majelan.pages.models import PageStatusSettings
 
 pytestmark = pytest.mark.django_db
@@ -119,9 +119,30 @@ def test_title_keys_of_page_projects_only(project, states, other_project, create
     title = f"MJP-{issue.sequence_id} OTH-{other.sequence_id}"
     assert set_status(make_page(title, create_user, project), "rejected", create_user) == [issue.id]
     assert state_of(other) == other_started.id
+    ProjectMember.objects.create(project=other_project, member=create_user, role=15, is_active=True)
     shared = make_page(title, create_user, project, other_project)
     Issue.objects.filter(id=issue.id).update(state=states["started"])
     assert set(set_status(shared, "rejected", create_user)) == {issue.id, other.id}
+
+
+def test_title_keys_of_projects_the_user_cannot_edit(project, states, other_project, create_user):
+    make_state(other_project, "cancelled", 1)
+    other_started = make_state(other_project, "started", 2)
+    other = make_issue(other_project, other_started)
+    shared = make_page(f"OTH-{other.sequence_id}", create_user, project, other_project)
+    assert title_work_items(shared, create_user) == []
+    ProjectMember.objects.create(project=other_project, member=create_user, role=5, is_active=True)
+    assert title_work_items(shared, create_user) == []
+    assert set_status(shared, "rejected", create_user) == []
+    assert state_of(other) == other_started.id
+
+
+def test_draft_moves_unstarted_items_forward(project, states, create_user):
+    issue = make_issue(project, states["backlog"])
+    page = make_page(f"MJP-{issue.sequence_id}", create_user, project)
+    set_status(page, "in_review", create_user)
+    assert set_status(page, "draft", create_user) == [issue.id]
+    assert state_of(issue) == states["started"].id
 
 
 def test_deleted_mapped_state_moves_nothing(project, states, create_user):
