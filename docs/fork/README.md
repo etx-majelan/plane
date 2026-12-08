@@ -65,7 +65,7 @@ Fork code lives in its own places, so upstream merges rarely touch it:
 | Part                                                                                    | Where                                                                                                 |
 | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Django app `plane.majelan` (models, migrations, API and app routes, GitHub integration) | `apps/api/plane/majelan/`                                                                             |
-| API tests                                                                               | `majelan` folders under `apps/api/plane/tests/unit/`, `tests/contract/api/` and `tests/contract/app/` |
+| API tests                                                                               | `majelan` folders under `apps/api/plane/tests/unit/`, `tests/contract/api/` and `tests/contract/app/`, and `tests/contract/api/test_majelan_*.py` |
 | Web components and pages                                                                | `apps/web/components/majelan/`, the fork's routes in `apps/web/app/routes/core.ts`                    |
 | Web store                                                                               | `apps/web/store/majelan/`                                                                             |
 | Shared types                                                                            | `packages/types/src/majelan/`                                                                         |
@@ -74,7 +74,7 @@ Fork code lives in its own places, so upstream merges rarely touch it:
 
 A change goes on a branch from `origin/main` and through a pull request. Before opening it:
 
-- run the API tests in containers (`./setup.sh` creates `apps/api/.env` first): `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest plane/tests/unit/majelan plane/tests/contract/api/majelan plane/tests/contract/app/majelan`, or plain `pytest` for the whole suite;
+- run the API tests in containers (`./setup.sh` creates `apps/api/.env` first): `docker compose -f docker-compose-test.yml run --rm --build api-tests pytest plane/tests/unit/majelan plane/tests/contract/api/majelan plane/tests/contract/api/test_majelan_work_item_subscribers.py plane/tests/contract/app/majelan`, or plain `pytest` for the whole suite;
 - for web changes, run `pnpm turbo run check:types --filter=web` and, in `apps/web`, `pnpm check:lint` (upstream code already carries warnings: add none). The pre-commit hook formats staged files with oxfmt and fails on any oxlint warning in them;
 - when the change patches an upstream file, add or update its line in [upstream-patches.md](upstream-patches.md), and update this folder's documents in the same commit when the change makes them wrong.
 
