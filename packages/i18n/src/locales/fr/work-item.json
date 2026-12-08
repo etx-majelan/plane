@@ -447,5 +447,33 @@
       "label": "Titre de l’Epic",
       "required": "Le titre de l’Epic est requis."
     }
+  },
+  "development": {
+    "title": "Développement",
+    "empty": "Aucune branche, pull request ni commit n’est encore lié à cet élément de travail.",
+    "pull_requests": "Pull requests",
+    "branches": "Branches",
+    "commits": "Commits",
+    "environments": "Environnements",
+    "state": {
+      "draft": "Brouillon",
+      "open": "Ouverte",
+      "merged": "Fusionnée",
+      "closed": "Fermée",
+      "approved": "Approuvée"
+    },
+    "checks": {
+      "success": "Vérifications réussies",
+      "failure": "Vérifications en échec",
+      "pending": "Vérifications en cours"
+    },
+    "review": {
+      "approved": "approuvé",
+      "changes_requested": "modifications demandées",
+      "requested": "relecture demandée"
+    },
+    "commits_count": "{count, plural, one {# commit} many {# commits} other {# commits}}",
+    "create_branch": "Créer une branche",
+    "deployment_tooltip": "Pour les services déployés par ArgoCD, un job réussi signifie que la version a été transmise, pas que les pods l’exécutent."
   }
 }

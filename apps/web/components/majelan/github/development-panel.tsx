@@ -1,0 +1,70 @@
+/**
+ * Copyright (c) 2026-present majelanX and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { useState } from "react";
+import { observer } from "mobx-react";
+import useSWR from "swr";
+// plane imports
+import { Button } from "@makeplane/propel/components/button";
+import { Icon } from "@makeplane/propel/components/icon";
+import { GitBranchOutline, Github } from "@makeplane/propel/icons";
+import { EntityDetailWidgetSection } from "@plane/blocks/entity-detail";
+import { useTranslation } from "@plane/i18n";
+import type { TIssueServiceType } from "@plane/types";
+// services
+import { GithubService } from "@/services/majelan/github.service";
+// local imports
+import { DevelopmentLists } from "./development-lists";
+
+const githubService = new GithubService();
+
+/** SWR key of a work item's development data, for `mutate` after a change. */
+export const githubDevelopmentKey = (issueId: string) => ["MX_GITHUB_DEVELOPMENT", issueId];
+
+type Props = {
+  workspaceSlug: string;
+  projectId: string;
+  issueId: string;
+  disabled: boolean;
+  issueServiceType: TIssueServiceType;
+};
+
+/** The work item's GitHub activity; hidden while loading, on any error (a guest gets 403) and when the module is off. */
+export const WorkItemDevelopmentPanel = observer(function WorkItemDevelopmentPanel(props: Props) {
+  const { workspaceSlug, projectId, issueId, disabled } = props;
+  const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(true);
+  const { data, error } = useSWR(
+    githubDevelopmentKey(issueId),
+    () => githubService.getDevelopment(workspaceSlug, projectId, issueId),
+    { shouldRetryOnError: false, revalidateOnFocus: false }
+  );
+
+  if (error || !data?.configured) return null;
+
+  return (
+    <EntityDetailWidgetSection
+      title={t("development.title")}
+      count={data.pull_requests.length + data.branches.length + data.commits.length}
+      isOpen={isOpen}
+      onToggle={() => setIsOpen((open) => !open)}
+      titleAccessory={<Icon icon={Github} size="sm" tint="tertiary" />}
+      actions={
+        !disabled ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            stretch="auto"
+            icon={<Icon icon={GitBranchOutline} />}
+            label={t("development.create_branch")}
+          />
+        ) : undefined
+      }
+    >
+      <DevelopmentLists development={data} />
+    </EntityDetailWidgetSection>
+  );
+});
