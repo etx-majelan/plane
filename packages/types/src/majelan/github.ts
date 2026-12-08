@@ -6,7 +6,14 @@
 
 // The JSON of the session routes in apps/api/plane/majelan/github/views.py.
 
-export type TGithubAutomationEvent = "opened" | "review_requested" | "approved" | "merged" | "staging" | "production";
+export type TGithubAutomationEvent =
+  | "opened"
+  | "review_requested"
+  | "changes_requested"
+  | "approved"
+  | "merged"
+  | "staging"
+  | "production";
 
 export type TGithubPullRequest = {
   id: string;

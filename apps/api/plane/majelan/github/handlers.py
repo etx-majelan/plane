@@ -214,7 +214,11 @@ def on_pull_request_review(config: GithubConfig, payload: dict):
     if state in REVIEW_STATES:
         stored.reviews = {**stored.reviews, review["user"]["login"]: state}
         stored.save(update_fields=["reviews", "updated_at"])
-    if stored.reviews and all(value == "APPROVED" for value in stored.reviews.values()):
+    # GitHub ignores dismissed reviews; an edited one must not move the work item again.
+    counted = [value for value in stored.reviews.values() if value != "DISMISSED"]
+    if state == "CHANGES_REQUESTED" and payload.get("action") == "submitted":
+        _advance(automation_issue_ids(stored), "changes_requested")
+    elif counted and all(value == "APPROVED" for value in counted):
         _advance(automation_issue_ids(stored), "approved")
 
 

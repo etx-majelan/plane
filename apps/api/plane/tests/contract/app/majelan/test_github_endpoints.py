@@ -233,6 +233,7 @@ def test_settings_defaults(session_client, project, states, github):  # noqa: F8
         "state_mapping": {
             "opened": str(states["started"].id),
             "review_requested": None,
+            "changes_requested": None,
             "approved": None,
             "merged": None,
             "staging": None,
@@ -279,6 +280,7 @@ def test_settings_patch_roundtrip(session_client, project, states, github):  # n
         "state_mapping": {
             "opened": None,
             "review_requested": None,
+            "changes_requested": None,
             "approved": None,
             "merged": str(states["completed"].id),
             "staging": None,

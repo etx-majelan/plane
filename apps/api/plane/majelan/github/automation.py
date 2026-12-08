@@ -15,7 +15,9 @@ from plane.db.models import Issue, State, User
 from plane.majelan.api.epics import track_as
 from plane.majelan.github.models import GitProjectSettings
 
-EVENTS = ("opened", "review_requested", "approved", "merged", "staging", "production")
+EVENTS = ("opened", "review_requested", "changes_requested", "approved", "merged", "staging", "production")
+# The only backward moves, following review rounds: event -> the event whose mapped state it may leave.
+BACK_FROM = {"review_requested": "changes_requested", "changes_requested": "approved"}
 # triage counts as earliest; cancelled is never compared
 GROUP_RANK = {"triage": 0, "backlog": 1, "unstarted": 2, "started": 3, "completed": 4}
 
@@ -64,8 +66,17 @@ def is_forward(current: State, target: State) -> bool:
     return (GROUP_RANK[target.group], target.sequence) > (GROUP_RANK[current.group], current.sequence)
 
 
+def may_move(current: State | None, target: State, back_from_id: str | None) -> bool:
+    if current is None:
+        return True
+    if current == target or "cancelled" in (current.group, target.group):
+        return False
+    return is_forward(current, target) or str(current.id) == back_from_id
+
+
 def advance(issue_ids: Iterable, event: str) -> list:
-    """Move each work item to the event's mapped state when that is later than its own; returns the ids moved"""
+    """Move each work item to the event's mapped state when that is later than its own (or BACK_FROM allows it);
+    returns the ids moved"""
     moved, targets, bot = [], {}, None
     # Locked so that two workers cannot both read the old state and save in the wrong order.
     with transaction.atomic():
@@ -77,9 +88,13 @@ def advance(issue_ids: Iterable, event: str) -> list:
         )
         for issue in issues:
             if issue.project_id not in targets:
-                targets[issue.project_id] = target_state(issue.project, event)
-            target, old = targets[issue.project_id], issue.state
-            if target is None or (old is not None and not is_forward(old, target)):
+                back_from = BACK_FROM.get(event)
+                targets[issue.project_id] = (
+                    target_state(issue.project, event),
+                    back_from and effective_mapping(issue.project).get(back_from),
+                )
+            (target, back_from_id), old = targets[issue.project_id], issue.state
+            if target is None or not may_move(old, target, back_from_id):
                 continue
             bot = bot or bot_user()
             issue.state, issue.updated_by = target, bot
