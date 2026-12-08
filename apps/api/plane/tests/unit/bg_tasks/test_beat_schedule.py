@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from datetime import timedelta
+
 import pytest
+from celery import schedules
 
 from plane.celery import app
 
@@ -14,6 +17,16 @@ def test_daily_beat_entries_run_while_the_database_is_up():
     entries = app.conf.beat_schedule.items()
     daily = {name: entry["schedule"] for name, entry in entries if name.startswith("check-every-day")}
 
-    assert len(daily) == 10
+    assert len(daily) == 11
     for name, schedule in daily.items():
         assert schedule.hour <= set(range(11, 17)), name
+
+
+@pytest.mark.unit
+def test_replay_is_an_interval_entry():
+    # Beat only loads the crontab entries due near the current hour; an interval entry runs at any hour.
+    entry = app.conf.beat_schedule["majelan-github-replay-failed-deliveries"]
+
+    assert entry["task"] == "plane.majelan.github.tasks.replay_failed_deliveries"
+    assert type(entry["schedule"]) is schedules.schedule
+    assert entry["schedule"].run_every == timedelta(minutes=15)

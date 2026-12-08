@@ -5,6 +5,8 @@
 from django.urls import path
 
 from plane.app.urls.issue import urlpatterns as issue_urlpatterns
+from plane.majelan.github import views as github
+from plane.majelan.github.webhook import GithubWebhookEndpoint
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
 from . import epics
@@ -99,4 +101,17 @@ urlpatterns = (
     [session_route(p) for p in v1_urlpatterns if p.name in SESSION_ROUTES]
     + [epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES]
     + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
+    + [path("majelan/github/webhook/", GithubWebhookEndpoint.as_view(), name="majelan-github-webhook")]
+    + [
+        path(
+            P + "issues/<uuid:issue_id>/development/", github.DevelopmentEndpoint.as_view(), name="github-development"
+        ),
+        path(
+            P + "issues/<uuid:issue_id>/development/branches/",
+            github.BranchEndpoint.as_view(),
+            name="github-branches",
+        ),
+        path("workspaces/<str:slug>/github/repositories/", github.RepositoriesEndpoint.as_view(), name="github-repos"),
+        path(P + "github/", github.ProjectSettingsEndpoint.as_view(), name="github-project-settings"),
+    ]
 )
