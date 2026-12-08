@@ -8,7 +8,7 @@ import { API_BASE_URL } from "@plane/constants";
 import type { TPageStatus, TPageStatusDetail, TPageStatusSettings, TWorkItemPage } from "@plane/types";
 // services
 import { APIService } from "@/services/api.service";
-import { rethrow } from "@/services/majelan/github.service";
+import { rethrow } from "@/services/majelan/error";
 
 /** SWR keys shared by the page header, the work item's Pages section and the settings page. */
 export const pageStatusKey = (pageId: string) => ["MX_PAGE_STATUS", pageId];
@@ -20,8 +20,16 @@ export class PageStatusService extends APIService {
     super(API_BASE_URL);
   }
 
-  async getStatus(workspaceSlug: string, projectId: string, pageId: string): Promise<TPageStatusDetail> {
-    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/status/`)
+  /** `title`: the one on screen, which Plane saves a few seconds after typing; the stored one when left out. */
+  async getStatus(
+    workspaceSlug: string,
+    projectId: string,
+    pageId: string,
+    title?: string
+  ): Promise<TPageStatusDetail> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/status/`, {
+      params: { title },
+    })
       .then((res) => res?.data)
       .catch(rethrow);
   }
@@ -30,9 +38,13 @@ export class PageStatusService extends APIService {
     workspaceSlug: string,
     projectId: string,
     pageId: string,
-    status: TPageStatus
+    status: TPageStatus,
+    title?: string
   ): Promise<TPageStatusDetail> {
-    return this.patch(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/status/`, { status })
+    return this.patch(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/status/`, {
+      status,
+      title,
+    })
       .then((res) => res?.data)
       .catch(rethrow);
   }

@@ -3,6 +3,8 @@
 # See the LICENSE file for details.
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
 
@@ -58,6 +60,19 @@ def test_status_get_and_patch(session_client, project, states, issue, create_use
     assert response.status_code == status.HTTP_200_OK
     assert response.data["status"] == "approved"
     assert response.data["work_items"][0]["state_id"] == str(states["completed"].id)
+
+
+def test_status_follows_the_sent_title(session_client, project, states, issue, create_user):
+    page = make_page("Plan", create_user, project)
+    key = f"MJP-{issue.sequence_id}"
+    assert session_client.get(status_url(page, project)).data["work_items"] == []
+    response = session_client.get(status_url(page, project), {"title": f"{key} plan"})
+    assert [item["id"] for item in response.data["work_items"]] == [str(issue.id)]
+    response = session_client.patch(status_url(page, project), {"status": "approved", "title": key}, format="json")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data["work_items"][0]["state_id"] == str(states["completed"].id)
+    response = session_client.patch(status_url(page, project), {"status": "rejected", "title": 42}, format="json")
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
 def test_guest_gets_403(project, states, issue, create_user):
@@ -117,8 +132,11 @@ def test_pages_section_lists_citations(session_client, project, states, issue, c
     driving = make_page(f"{key} plan", create_user, project)
     make_page("Unrelated", create_user, project)
     set_status(driving, "in_review", create_user)
-    response = session_client.get(pages_url(issue))
+    with CaptureQueriesContext(connection) as queries:
+        response = session_client.get(pages_url(issue))
     assert response.status_code == status.HTTP_200_OK
+    scans = [query["sql"] for query in queries.captured_queries if '"pages"."description_html"' in query["sql"]]
+    assert len(scans) == 1 and "DISTINCT" not in scans[0]
     assert response.data == [
         {"id": str(driving.id), "name": f"{key} plan", "status": "in_review", "drives": True},
         {"id": str(cited.id), "name": "Roadmap", "status": "draft", "drives": False},

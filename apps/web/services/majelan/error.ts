@@ -1,0 +1,12 @@
+/**
+ * Copyright (c) 2026-present majelanX and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+/** What a failed call of the fork's services throws: the HTTP status and the body, whose `error` is the server's reason. */
+export type TMajelanServiceError = { status?: number; error?: string };
+
+export const rethrow = (err: { response?: { status?: number; data?: object } }): never => {
+  throw { status: err?.response?.status, ...err?.response?.data } as TMajelanServiceError;
+};
