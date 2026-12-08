@@ -14,20 +14,20 @@ import { StateSelect } from "@/components/dropdowns/state/state-select";
 // hooks
 import { useProjectState } from "@/hooks/store/use-project-state";
 
-type Props = {
+type Props<K extends string> = {
   projectId: string;
-  keys: readonly string[];
+  keys: readonly K[];
   /** key -> state id, or null for no change */
-  mapping: Record<string, string | null>;
+  mapping: Record<K, string | null>;
   /** Gets the whole mapping, so a PATCH that replaces it keeps the other rows. */
-  onChange: (mapping: Record<string, string | null>) => void;
-  label: (key: string) => string;
-  hint: (key: string) => string;
+  onChange: (mapping: Record<K, string | null>) => void;
+  label: (key: K) => string;
+  hint: (key: K) => string;
   noChangeLabel: string;
 };
 
 /** One row per key with a state picker that can be cleared (no change); shared by the fork's settings pages. */
-export const StateMappingList = observer(function StateMappingList(props: Props) {
+export const StateMappingList = observer(function StateMappingList<K extends string>(props: Props<K>) {
   const { projectId, keys, mapping: stored, onChange, label, hint, noChangeLabel } = props;
   const { getProjectStateIds } = useProjectState();
   // A deleted state stays in the stored mapping and the PATCH refuses it: show and send it as no change.
@@ -37,8 +37,8 @@ export const StateMappingList = observer(function StateMappingList(props: Props)
       const stateId = stored[key];
       return [key, stateId && stateIds && !stateIds.includes(stateId) ? null : stateId];
     })
-  );
-  const setState = (key: string, stateId: string | null) => onChange({ ...mapping, [key]: stateId });
+  ) as Record<K, string | null>;
+  const setState = (key: K, stateId: string | null) => onChange({ ...mapping, [key]: stateId });
 
   return (
     <ul className="flex flex-col divide-y divide-subtle">

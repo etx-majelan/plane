@@ -17,7 +17,7 @@ import { StateMappingList } from "@/components/majelan/state-mapping-list";
 import { SettingsHeading } from "@/components/settings/heading";
 // services
 import { GithubService, githubProjectSettingsKey, githubRepositoriesKey } from "@/services/majelan/github.service";
-import type { TGithubServiceError } from "@/services/majelan/github.service";
+import type { TMajelanServiceError } from "@/services/majelan/error";
 
 const githubService = new GithubService();
 const SWR_OPTIONS = { shouldRetryOnError: false, revalidateOnFocus: false };
@@ -45,7 +45,7 @@ export const ProjectGithubSettings = observer(function ProjectGithubSettings(pro
     data: settings,
     error,
     mutate,
-  } = useSWR<TGithubProjectSettings, TGithubServiceError>(
+  } = useSWR<TGithubProjectSettings, TMajelanServiceError>(
     githubProjectSettingsKey(projectId),
     () => githubService.getProjectSettings(workspaceSlug, projectId),
     SWR_OPTIONS
@@ -70,7 +70,7 @@ export const ProjectGithubSettings = observer(function ProjectGithubSettings(pro
       optimisticData: { ...settings, ...data },
       rollbackOnError: true,
       revalidate: true,
-    }).catch((err: TGithubServiceError) =>
+    }).catch((err: TMajelanServiceError) =>
       setToast({
         type: "error",
         title: t("common.error.label"),
@@ -119,7 +119,7 @@ export const ProjectGithubSettings = observer(function ProjectGithubSettings(pro
           projectId={projectId}
           keys={GITHUB_AUTOMATION_EVENTS}
           mapping={settings.state_mapping}
-          onChange={(mapping) => void update({ state_mapping: mapping as TGithubProjectSettings["state_mapping"] })}
+          onChange={(mapping) => void update({ state_mapping: mapping })}
           label={(event) => t(`project_settings.github.events.${event}.label`)}
           hint={(event) => t(`project_settings.github.events.${event}.hint`)}
           noChangeLabel={t("project_settings.github.no_change")}

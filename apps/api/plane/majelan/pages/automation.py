@@ -6,7 +6,7 @@
 
 from django.db import transaction
 
-from plane.db.models import Issue, ProjectMember, ProjectPage
+from plane.db.models import Issue, Page, ProjectMember, ProjectPage
 from plane.majelan.github.automation import _first_state_id, advance
 from plane.majelan.github.keys import find_keys, resolve_keys
 from plane.majelan.pages.models import PageStatus, PageStatusSettings
@@ -32,8 +32,8 @@ def page_status(page) -> str:
     return PageStatus.objects.filter(page=page).values_list("status", flat=True).first() or PageStatus.Status.DRAFT
 
 
-def title_work_items(page, user) -> list[Issue]:
-    """Work items named in the page title, of the page's projects where the user is a member or an admin"""
+def title_work_items(page, user, title: str | None = None) -> list[Issue]:
+    """Work items the title (stored name by default) names, in the page's projects where the user is member or admin"""
     project_ids = set(
         ProjectMember.objects.filter(
             member=user,
@@ -42,19 +42,21 @@ def title_work_items(page, user) -> list[Issue]:
             project_id__in=ProjectPage.objects.filter(page=page).values("project_id"),
         ).values_list("project_id", flat=True)
     )
-    resolved = resolve_keys(page.workspace.slug, find_keys(page.name))
+    resolved = resolve_keys(page.workspace.slug, find_keys(page.name if title is None else title))
     return [issue for issue in resolved.values() if issue.project_id in project_ids]
 
 
-def set_status(page, status: str, actor) -> list:
+def set_status(page, status: str, actor, title: str | None = None) -> list:
     """Store the status and move the title's work items to its mapped state; returns the ids moved"""
     with transaction.atomic():
+        # Two status changes at once queue here, so the second sees the first's status as the old one.
+        locked = Page.objects.select_for_update().only("id", "name").get(pk=page.pk)
         old = page_status(page)
         if status == old:
             return []
         PageStatus.objects.update_or_create(page=page, defaults={"status": status})
         return advance(
-            [issue.id for issue in title_work_items(page, actor)],
+            [issue.id for issue in title_work_items(page, actor, locked.name if title is None else title)],
             status,
             mapping=effective_mapping,
             # The one back move: a page sent back from review takes its work items out of the review state.

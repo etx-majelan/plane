@@ -3,6 +3,8 @@
 # See the LICENSE file for details.
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from plane.db.models import Issue, IssueActivity, Page, ProjectMember, ProjectPage, State
@@ -159,3 +161,12 @@ def test_history_names_the_user(project, states, create_user, celery_eager):
     page = make_page(f"MJP-{issue.sequence_id}", create_user, project)
     set_status(page, "approved", create_user)
     assert IssueActivity.objects.get(issue=issue, field="state").actor == create_user
+
+
+def test_status_locks_the_page_and_moves_the_sent_title(project, states, create_user):
+    stored, sent = make_issue(project, states["backlog"]), make_issue(project, states["backlog"])
+    page = make_page(f"MJP-{stored.sequence_id}", create_user, project)
+    with CaptureQueriesContext(connection) as queries:
+        assert set_status(page, "approved", create_user, f"MJP-{sent.sequence_id}") == [sent.id]
+    assert any("FOR UPDATE" in query["sql"] for query in queries.captured_queries)
+    assert state_of(stored) == states["backlog"].id

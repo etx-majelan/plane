@@ -26,7 +26,7 @@ def visible_pages(user, project_id):
     )
 
 
-def status_detail(page: Page, user) -> dict:
+def status_detail(page: Page, user, title: str | None = None) -> dict:
     return {
         "status": page_status(page),
         "work_items": [
@@ -37,7 +37,7 @@ def status_detail(page: Page, user) -> dict:
                 "name": issue.name,
                 "state_id": str(issue.state_id) if issue.state_id else None,
             }
-            for issue in title_work_items(page, user)
+            for issue in title_work_items(page, user, title)
         ],
     }
 
@@ -56,20 +56,24 @@ class PageStatusEndpoint(BaseAPIView):
         page = self.page(request, slug, project_id, page_id)
         if page is None:
             return Response({"error": "Page not found"}, status=status.HTTP_404_NOT_FOUND)
-        return Response(status_detail(page, request.user))
+        # The web sends the title on screen, which Plane saves a few seconds after typing.
+        return Response(status_detail(page, request.user, request.query_params.get("title")))
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     def patch(self, request, slug, project_id, page_id):
         page = self.page(request, slug, project_id, page_id)
         if page is None:
             return Response({"error": "Page not found"}, status=status.HTTP_404_NOT_FOUND)
-        new_status = request.data.get("status") if isinstance(request.data, dict) else None
+        data = request.data if isinstance(request.data, dict) else {}
+        new_status, title = data.get("status"), data.get("title")
         if new_status not in STATUSES:
             return bad_request(f"status is one of {', '.join(STATUSES)}")
+        if title is not None and not isinstance(title, str):
+            return bad_request("title is a string")
         if page.archived_at:
             return bad_request("An archived page cannot change status")
-        set_status(page, new_status, request.user)
-        return Response(status_detail(page, request.user))
+        set_status(page, new_status, request.user, title)
+        return Response(status_detail(page, request.user, title))
 
 
 class IssuePagesEndpoint(BaseAPIView):
@@ -82,24 +86,26 @@ class IssuePagesEndpoint(BaseAPIView):
         text_match = Q(pk__in=[])
         for key in keys:
             text_match |= Q(name__icontains=key) | Q(description_html__icontains=key)
-        # icontains narrows the search; find_keys drops longer keys (PROJ-123 for PROJ-12).
-        pages = (
-            visible_pages(request.user, project_id).filter(text_match).distinct().only("id", "name", "description_html")
-        )
-        statuses = dict(PageStatus.objects.filter(page__in=pages).values_list("page_id", "status"))
+        # icontains narrows the search; find_keys drops longer keys (PROJ-123 for PROJ-12). No DISTINCT needed: a page
+        # has one live ProjectPage per project.
         cited = []
-        for page in pages:
+        for page in visible_pages(request.user, project_id).filter(text_match).only("id", "name", "description_html"):
             drives = bool(keys & set(find_keys(page.name)))
             if drives or keys & set(find_keys(page.description_html)):
-                cited.append(
-                    {
-                        "id": str(page.id),
-                        "name": page.name,
-                        "status": statuses.get(page.id, PageStatus.Status.DRAFT),
-                        "drives": drives,
-                    }
-                )
-        return Response(sorted(cited, key=lambda page: (not page["drives"], page["name"].lower())))
+                cited.append((page, drives))
+        statuses = dict(
+            PageStatus.objects.filter(page_id__in=[page.id for page, _ in cited]).values_list("page_id", "status")
+        )
+        rows = [
+            {
+                "id": str(page.id),
+                "name": page.name,
+                "status": statuses.get(page.id, PageStatus.Status.DRAFT),
+                "drives": drives,
+            }
+            for page, drives in cited
+        ]
+        return Response(sorted(rows, key=lambda page: (not page["drives"], page["name"].lower())))
 
 
 class PageStatusSettingsEndpoint(BaseAPIView):

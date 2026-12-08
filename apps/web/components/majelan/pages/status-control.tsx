@@ -19,8 +19,9 @@ import type { TPageStatus, TPageStatusDetail } from "@plane/types";
 import { generateWorkItemLink } from "@plane/utils";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
+import useDebounce from "@/hooks/use-debounce";
 // services
-import type { TGithubServiceError } from "@/services/majelan/github.service";
+import type { TMajelanServiceError } from "@/services/majelan/error";
 import { PageStatusService, pageStatusKey, workItemPagesKey } from "@/services/majelan/page-status.service";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
@@ -47,22 +48,24 @@ export const PageStatusControl = observer(function PageStatusControl({ page }: {
   const { t } = useTranslation();
   const { getProjectIdentifierById } = useProject();
   const { mutate: mutateKey } = useSWRConfig();
-  const { data, error, mutate } = useSWR<TPageStatusDetail, TGithubServiceError>(
-    workspaceSlug && projectId && page.id ? pageStatusKey(page.id) : null,
-    () => pageStatusService.getStatus(workspaceSlug!, projectId!, page.id!),
-    { shouldRetryOnError: false, revalidateOnFocus: false }
+  // The title on screen, which Plane saves seconds later: the links follow it once typing pauses.
+  const title = useDebounce(page.name, 1000);
+  const { data, error, mutate } = useSWR<TPageStatusDetail, TMajelanServiceError>(
+    workspaceSlug && projectId && page.id ? [...pageStatusKey(page.id), title] : null,
+    () => pageStatusService.getStatus(workspaceSlug!, projectId!, page.id!, title),
+    { shouldRetryOnError: false, revalidateOnFocus: false, keepPreviousData: true }
   );
 
   if (!workspaceSlug || !projectId || !page.id || error || !data) return null;
 
   const setStatus = (status: TPageStatus) =>
-    mutate(pageStatusService.updateStatus(workspaceSlug, projectId, page.id!, status), {
+    mutate(pageStatusService.updateStatus(workspaceSlug, projectId, page.id!, status, page.name), {
       optimisticData: { ...data, status },
       rollbackOnError: true,
       revalidate: false,
     })
       .then((detail) => detail?.work_items.forEach((workItem) => void mutateKey(workItemPagesKey(workItem.id))))
-      .catch((err: TGithubServiceError) =>
+      .catch((err: TMajelanServiceError) =>
         setToast({
           type: "error",
           title: t("common.error.label"),

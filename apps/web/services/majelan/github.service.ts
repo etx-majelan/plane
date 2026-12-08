@@ -8,18 +8,12 @@ import { API_BASE_URL } from "@plane/constants";
 import type { TGithubDevelopment, TGithubProjectSettings, TGithubRepository } from "@plane/types";
 // services
 import { APIService } from "@/services/api.service";
-
-/** What a failed call throws: the HTTP status and the body, whose `error` is the server's reason. */
-export type TGithubServiceError = { status?: number; error?: string };
+import { rethrow } from "@/services/majelan/error";
 
 /** SWR keys shared by the panel, the branch dialog and the settings page, for `mutate` after a change. */
 export const githubDevelopmentKey = (issueId: string) => ["MX_GITHUB_DEVELOPMENT", issueId];
 export const githubRepositoriesKey = (workspaceSlug: string) => ["MX_GITHUB_REPOSITORIES", workspaceSlug];
 export const githubProjectSettingsKey = (projectId: string) => ["MX_GITHUB_PROJECT_SETTINGS", projectId];
-
-export const rethrow = (err: { response?: { status?: number; data?: object } }): never => {
-  throw { status: err?.response?.status, ...err?.response?.data } as TGithubServiceError;
-};
 
 export class GithubService extends APIService {
   constructor() {

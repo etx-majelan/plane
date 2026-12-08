@@ -35,7 +35,7 @@ import {
   githubProjectSettingsKey,
   githubRepositoriesKey,
 } from "@/services/majelan/github.service";
-import type { TGithubServiceError } from "@/services/majelan/github.service";
+import type { TMajelanServiceError } from "@/services/majelan/error";
 
 const githubService = new GithubService();
 const SWR_OPTIONS = { shouldRetryOnError: false, revalidateOnFocus: false };
@@ -112,7 +112,7 @@ export const CreateBranchModal = observer(function CreateBranchModal(props: Prop
       void mutate(githubDevelopmentKey(issueId));
       void fetchIssue(workspaceSlug, projectId, issueId).catch(() => undefined);
     } catch (err) {
-      const { status, error: reason } = err as TGithubServiceError;
+      const { status, error: reason } = err as TMajelanServiceError;
       const message =
         status === 409
           ? t("development.create_branch.error.exists")

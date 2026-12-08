@@ -13,7 +13,7 @@ import type { TPageStatusSettings } from "@plane/types";
 // components
 import { StateMappingList } from "@/components/majelan/state-mapping-list";
 // services
-import type { TGithubServiceError } from "@/services/majelan/github.service";
+import type { TMajelanServiceError } from "@/services/majelan/error";
 import { PageStatusService, pageStatusSettingsKey } from "@/services/majelan/page-status.service";
 // local imports
 import { PAGE_STATUSES } from "./status-control";
@@ -33,7 +33,7 @@ export const ProjectPageStatusSettings = observer(function ProjectPageStatusSett
     data: settings,
     error,
     mutate,
-  } = useSWR<TPageStatusSettings, TGithubServiceError>(
+  } = useSWR<TPageStatusSettings, TMajelanServiceError>(
     pageStatusSettingsKey(projectId),
     () => pageStatusService.getSettings(workspaceSlug, projectId),
     { shouldRetryOnError: false, revalidateOnFocus: false }
@@ -49,7 +49,7 @@ export const ProjectPageStatusSettings = observer(function ProjectPageStatusSett
       optimisticData: data,
       rollbackOnError: true,
       revalidate: true,
-    }).catch((err: TGithubServiceError) =>
+    }).catch((err: TMajelanServiceError) =>
       setToast({
         type: "error",
         title: t("common.error.label"),
@@ -62,7 +62,7 @@ export const ProjectPageStatusSettings = observer(function ProjectPageStatusSett
       projectId={projectId}
       keys={PAGE_STATUSES}
       mapping={settings.state_mapping}
-      onChange={(mapping) => void update({ state_mapping: mapping as TPageStatusSettings["state_mapping"] })}
+      onChange={(mapping) => void update({ state_mapping: mapping })}
       label={(status) => t(`page_status.${status}`)}
       hint={(status) => t(`project_settings.page_status.hints.${status}`)}
       noChangeLabel={t("project_settings.page_status.no_change")}
