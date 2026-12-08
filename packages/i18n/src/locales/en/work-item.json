@@ -492,5 +492,10 @@
       }
     },
     "deployment_tooltip": "For services deployed by ArgoCD, a successful job means the release was handed over, not that the pods run it."
+  },
+  "work_item_pages": {
+    "title": "Pages",
+    "drives": "Moves this work item",
+    "untitled": "Untitled"
   }
 }

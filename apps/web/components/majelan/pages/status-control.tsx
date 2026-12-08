@@ -1,0 +1,117 @@
+/**
+ * Copyright (c) 2026-present majelanX and contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ */
+
+import { observer } from "mobx-react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import useSWR, { useSWRConfig } from "swr";
+// plane imports
+import { Badge } from "@makeplane/propel/components/badge";
+import type { BadgeVariant } from "@makeplane/propel/components/badge";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@makeplane/propel/components/menu";
+import { Button as ButtonElement } from "@makeplane/propel/elements/button";
+import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
+import type { TPageStatus, TPageStatusDetail } from "@plane/types";
+import { generateWorkItemLink } from "@plane/utils";
+// hooks
+import { useProject } from "@/hooks/store/use-project";
+// services
+import type { TGithubServiceError } from "@/services/majelan/github.service";
+import { PageStatusService, pageStatusKey, workItemPagesKey } from "@/services/majelan/page-status.service";
+// store
+import type { TPageInstance } from "@/store/pages/base-page";
+
+const pageStatusService = new PageStatusService();
+
+export const PAGE_STATUSES: TPageStatus[] = ["draft", "in_review", "approved", "rejected"];
+
+const STATUS_VARIANT: Record<TPageStatus, BadgeVariant> = {
+  draft: "grey",
+  in_review: "warning",
+  approved: "success",
+  rejected: "danger",
+};
+
+export function PageStatusBadge({ status }: { status: TPageStatus }) {
+  const { t } = useTranslation();
+  return <Badge size="sm" variant={STATUS_VARIANT[status]} label={t(`page_status.${status}`)} />;
+}
+
+/** The page's status menu and the work items its title names; hidden outside a project and on any error (guests). */
+export const PageStatusControl = observer(function PageStatusControl({ page }: { page: TPageInstance }) {
+  const { workspaceSlug, projectId } = useParams<{ workspaceSlug?: string; projectId?: string }>();
+  const { t } = useTranslation();
+  const { getProjectIdentifierById } = useProject();
+  const { mutate: mutateKey } = useSWRConfig();
+  const { data, error, mutate } = useSWR<TPageStatusDetail, TGithubServiceError>(
+    workspaceSlug && projectId && page.id ? pageStatusKey(page.id) : null,
+    () => pageStatusService.getStatus(workspaceSlug!, projectId!, page.id!),
+    { shouldRetryOnError: false, revalidateOnFocus: false }
+  );
+
+  if (!workspaceSlug || !projectId || !page.id || error || !data) return null;
+
+  const setStatus = (status: TPageStatus) =>
+    mutate(pageStatusService.updateStatus(workspaceSlug, projectId, page.id!, status), {
+      optimisticData: { ...data, status },
+      rollbackOnError: true,
+      revalidate: false,
+    })
+      .then((detail) => detail?.work_items.forEach((workItem) => void mutateKey(workItemPagesKey(workItem.id))))
+      .catch((err: TGithubServiceError) =>
+        setToast({
+          type: "error",
+          title: t("common.error.label"),
+          message: err?.error ?? t("page_status.update_failed"),
+        })
+      );
+
+  return (
+    <div className="flex items-center gap-1">
+      {page.canCurrentUserEditPage && !page.archived_at ? (
+        <Menu>
+          <MenuTrigger
+            render={<ButtonElement variant="ghost" size="sm" stretch="auto" aria-label={t("page_status.label")} />}
+          >
+            <PageStatusBadge status={data.status} />
+          </MenuTrigger>
+          <MenuContent side="bottom" align="end">
+            {PAGE_STATUSES.map((status) => (
+              <MenuItem
+                key={status}
+                label={t(`page_status.${status}`)}
+                selected={status === data.status}
+                onClick={() => status !== data.status && void setStatus(status)}
+              />
+            ))}
+          </MenuContent>
+        </Menu>
+      ) : (
+        <PageStatusBadge status={data.status} />
+      )}
+      {data.work_items.map((workItem) => {
+        const projectIdentifier = getProjectIdentifierById(workItem.project_id);
+        return (
+          <Link
+            key={workItem.id}
+            href={generateWorkItemLink({
+              workspaceSlug,
+              projectId: workItem.project_id,
+              issueId: workItem.id,
+              projectIdentifier,
+              sequenceId: workItem.sequence_id,
+            })}
+            title={workItem.name}
+            className="text-body-xs-medium text-secondary hover:underline"
+          >
+            {projectIdentifier}-{workItem.sequence_id}
+          </Link>
+        );
+      })}
+    </div>
+  );
+});

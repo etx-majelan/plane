@@ -188,6 +188,21 @@ class RepositoriesEndpoint(BaseAPIView):
         return not_found() if config is None else Response(installation_repositories(config))
 
 
+def validate_state_mapping(project: Project, mapping, keys, label: str) -> str | None:
+    """Why a state_mapping cannot be stored, or None"""
+    if (
+        not isinstance(mapping, dict)
+        or not set(mapping) <= set(keys)
+        or not all(value is None or isinstance(value, str) for value in mapping.values())
+    ):
+        return f"state_mapping maps {label} to state ids or null"
+    state_ids = {value for value in mapping.values() if value is not None}
+    # An invalid id raises a ValidationError, which the base view answers with 400.
+    if State.objects.filter(project=project, id__in=state_ids).count() != len(state_ids):
+        return "A state does not belong to the project"
+    return None
+
+
 def project_settings(project: Project) -> dict:
     stored = GitProjectSettings.objects.filter(project=project).first()
     return {
@@ -212,16 +227,9 @@ class ProjectSettingsEndpoint(BaseAPIView):
         data = request.data if isinstance(request.data, dict) else {}
         mapping, repository_ids = data.get("state_mapping"), data.get("repository_ids")
         if mapping is not None:
-            if (
-                not isinstance(mapping, dict)
-                or not set(mapping) <= set(EVENTS)
-                or not all(value is None or isinstance(value, str) for value in mapping.values())
-            ):
-                return bad_request("state_mapping maps automation events to state ids or null")
-            state_ids = {value for value in mapping.values() if value is not None}
-            # An invalid id raises a ValidationError, which the base view answers with 400.
-            if State.objects.filter(project=project, id__in=state_ids).count() != len(state_ids):
-                return bad_request("A state does not belong to the project")
+            error = validate_state_mapping(project, mapping, EVENTS, "automation events")
+            if error:
+                return bad_request(error)
         if repository_ids is not None:
             if not isinstance(repository_ids, list):
                 return bad_request("repository_ids is a list of GitHub repository ids")

@@ -17,7 +17,7 @@ export const githubDevelopmentKey = (issueId: string) => ["MX_GITHUB_DEVELOPMENT
 export const githubRepositoriesKey = (workspaceSlug: string) => ["MX_GITHUB_REPOSITORIES", workspaceSlug];
 export const githubProjectSettingsKey = (projectId: string) => ["MX_GITHUB_PROJECT_SETTINGS", projectId];
 
-const rethrow = (err: { response?: { status?: number; data?: object } }): never => {
+export const rethrow = (err: { response?: { status?: number; data?: object } }): never => {
   throw { status: err?.response?.status, ...err?.response?.data } as TGithubServiceError;
 };
 

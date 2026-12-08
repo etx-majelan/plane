@@ -12,6 +12,7 @@ import type { TIssueServiceType, TWorkItemWidgets } from "@plane/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useTimeLineRelationOptions } from "@/components/relations";
 import { WorkItemDevelopmentPanel } from "@/components/majelan/github/development-panel";
+import { WorkItemPagesPanel } from "@/components/majelan/pages/work-item-pages-panel";
 // local imports
 import { AttachmentsCollapsible } from "./attachments";
 import { LinksCollapsible } from "./links";
@@ -95,6 +96,7 @@ export const IssueDetailWidgetCollapsibles = observer(function IssueDetailWidget
         disabled={disabled}
         issueServiceType={issueServiceType}
       />
+      <WorkItemPagesPanel workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
     </div>
   );
 });

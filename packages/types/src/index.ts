@@ -35,6 +35,7 @@ export * from "./issues/issue-property-values";
 export * from "./layout";
 export * from "./majelan/initiative";
 export * from "./majelan/github";
+export * from "./majelan/page-status";
 export * from "./module";
 export * from "./navigation-preferences";
 export * from "./page";
