@@ -124,5 +124,13 @@
   },
   "page_content_limit_banner": {
     "message": "Limite de contenu atteinte et la synchronisation en direct est désactivée. Créez une nouvelle page ou utilisez des pages imbriquées pour continuer la synchronisation."
+  },
+  "page_status": {
+    "label": "Statut de la page",
+    "draft": "Brouillon",
+    "in_review": "En relecture",
+    "approved": "Approuvée",
+    "rejected": "Rejetée",
+    "update_failed": "Le statut n’a pas pu être modifié."
   }
 }

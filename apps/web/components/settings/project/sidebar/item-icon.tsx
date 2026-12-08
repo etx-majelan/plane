@@ -35,6 +35,7 @@ export const PROJECT_SETTINGS_ICONS: Record<TProjectSettingsTabs, IconGlyph | Re
   features_intake: IntakeOutline,
   features_epics: EpicOutline,
   github: Github,
+  page_status: PagesOutline,
   states: StateOutline,
   labels: LabelsOutline,
   estimates: EstimateOutline,

@@ -16,6 +16,7 @@ import { PageCopyLinkControl } from "./copy-link-control";
 import { PageFavoriteControl } from "./favorite-control";
 import { PageOfflineBadge } from "./offline-badge";
 import { PageLockControl } from "./lock-control";
+import { PageStatusControl } from "@/components/majelan/pages/status-control";
 
 type Props = {
   page: TPageInstance;
@@ -29,6 +30,7 @@ export const PageHeaderActions = observer(function PageHeaderActions(props: Prop
     <div className="flex items-center gap-1">
       <PageArchivedBadge page={page} />
       <PageOfflineBadge page={page} />
+      <PageStatusControl page={page} />
       <PageLockControl page={page} />
       <PageCopyLinkControl page={page} />
       <PageFavoriteControl page={page} />

@@ -492,5 +492,10 @@
       }
     },
     "deployment_tooltip": "Pour les services déployés par ArgoCD, un job réussi signifie que la version a été transmise, pas que les pods l’exécutent."
+  },
+  "work_item_pages": {
+    "title": "Pages",
+    "drives": "Fait avancer cet élément de travail",
+    "untitled": "Sans titre"
   }
 }
