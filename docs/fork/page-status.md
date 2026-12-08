@@ -1,0 +1,35 @@
+# Page status
+
+A project page has a status: Draft, In review, Approved or Rejected. Put a work item's key in the title of the page that holds its plan or spec, and the page's status moves that work item, as a pull request does with the [GitHub integration](github-integration.md). Plane Community Edition has no link between pages and work items ("Link pages" is a paid feature).
+
+## Using it
+
+- Write the work item's key in the page title, for example "OPS-42 Backup plan for the build cache". The page header then shows the status menu next to the lock, and a link to each work item the title names.
+- Change the status from the menu when the page is ready for review, approved or rejected. Project admins and members can change it on any page they can edit. A locked page can change status; an archived one cannot.
+- A key written in the page body only links the page: it shows in that work item's Pages section and moves nothing, so a plan can cite the work items it plans without moving them.
+- Each work item has a Pages section, after Development, listing the pages of its project that cite its key and that you can open, with their status. Pages whose title names the work item come first, marked "Moves this work item". Guests do not see the section.
+
+## What moves, and when
+
+Only a status change moves work items. It moves every work item the title names, in the page's projects, to the state the project maps to the new status:
+
+| Status    | Default state             |
+| --------- | ------------------------- |
+| Draft     | the first Started state   |
+| In review | no change                 |
+| Approved  | the first Completed state |
+| Rejected  | the first Cancelled state |
+
+- A work item only moves forward: by state group (Triage, Backlog, Unstarted, Started, Completed), then by position in Project settings > States.
+- A page sent back from In review to Draft is the exception: its work items leave the In review state for the Draft state. With the default mapping In review has no state, so nothing moves back.
+- Rejected cancels a work item that is still open. A completed work item stays completed, so a page approved and then rejected leaves its work item done.
+- Renaming a page, duplicating it or editing its body moves nothing. Plane saves the title five seconds after the last keystroke, and a half-typed key would move the wrong work item. A key added to the title moves its work item at the page's next status change.
+- The work item's history names the person who changed the status, and Plane notifies its subscribers as for any state change.
+
+By default Approved closes the work item, which fits a work item that only asks for the plan. When the same work item also covers the implementation, map Approved to No change or to a Started state.
+
+## Project settings
+
+Project admins set the mapping in Project settings > Page status: a state for each status, or No change. These settings are separate from the GitHub ones, and page status works without the GitHub integration.
+
+A project can add a review state, for example "Waiting review" in the Started group after In Progress, and map In review to it. If GitHub's "Review requested" maps to the same state, a page sent back to Draft takes its work item out of review even while the pull request still waits for review.
