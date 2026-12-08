@@ -447,5 +447,50 @@
       "label": "Titre de l’Epic",
       "required": "Le titre de l’Epic est requis."
     }
+  },
+  "development": {
+    "title": "Développement",
+    "empty": "Aucune branche, pull request ni commit n’est encore lié à cet élément de travail.",
+    "pull_requests": "Pull requests",
+    "branches": "Branches",
+    "commits": "Commits",
+    "environments": "Environnements",
+    "state": {
+      "draft": "Brouillon",
+      "open": "Ouverte",
+      "merged": "Fusionnée",
+      "closed": "Fermée",
+      "approved": "Approuvée"
+    },
+    "checks": {
+      "success": "Vérifications réussies",
+      "failure": "Vérifications en échec",
+      "pending": "Vérifications en cours"
+    },
+    "review": {
+      "approved": "approuvé",
+      "changes_requested": "modifications demandées",
+      "requested": "relecture demandée"
+    },
+    "commits_count": "{count, plural, one {# commit} many {# commits} other {# commits}}",
+    "create_branch": {
+      "label": "Créer une branche",
+      "title": "Créer une branche",
+      "repository": "Dépôt",
+      "repository_placeholder": "Choisir un dépôt",
+      "type": "Type",
+      "name": "Nom",
+      "create": "Créer",
+      "created": "Branche créée",
+      "run": "À lancer dans votre clone :",
+      "copy": "Copier",
+      "copied": "Copié",
+      "error": {
+        "exists": "Cette branche existe déjà dans le dépôt.",
+        "invalid": "Vérifiez le nom de la branche et le dépôt.",
+        "failed": "La branche n’a pas pu être créée. Réessayez."
+      }
+    },
+    "deployment_tooltip": "Pour les services déployés par ArgoCD, un job réussi signifie que la version a été transmise, pas que les pods l’exécutent."
   }
 }

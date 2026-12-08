@@ -527,6 +527,49 @@
           }
         }
       }
+    },
+    "github": {
+      "title": "GitHub",
+      "description": "Choisissez les dépôts du projet et l’état vers lequel chaque événement GitHub déplace ses éléments de travail. Un élément de travail ne revient jamais à un état antérieur.",
+      "not_configured": "GitHub n’est pas configuré pour cet espace de travail.",
+      "load_failed": "Les réglages GitHub n’ont pas pu être chargés.",
+      "update_failed": "La modification n’a pas pu être enregistrée.",
+      "repositories": {
+        "title": "Dépôts",
+        "description": "Proposés en premier quand on crée une branche depuis un élément de travail de ce projet.",
+        "placeholder": "Choisir des dépôts"
+      },
+      "state_mapping": {
+        "title": "Correspondance des états",
+        "description": "« Aucun changement » laisse l’élément de travail dans son état."
+      },
+      "no_change": "Aucun changement",
+      "events": {
+        "opened": {
+          "label": "Ouverture",
+          "hint": "Une branche est créée avec la clé de l’élément de travail, ou une pull request est ouverte (brouillons compris)."
+        },
+        "review_requested": {
+          "label": "Relecture demandée",
+          "hint": "Une relecture est demandée, ou un brouillon est marqué prêt pour relecture."
+        },
+        "approved": {
+          "label": "Approuvée",
+          "hint": "Toutes les dernières relectures approuvent la pull request."
+        },
+        "merged": {
+          "label": "Fusionnée",
+          "hint": "La pull request est fusionnée."
+        },
+        "staging": {
+          "label": "Arrivée en staging",
+          "hint": "Un déploiement vers un environnement de staging inclut le changement."
+        },
+        "production": {
+          "label": "Arrivée en production",
+          "hint": "Un déploiement en production inclut le changement."
+        }
+      }
     }
   }
 }

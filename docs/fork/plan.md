@@ -69,7 +69,7 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 
 - [x] Epics: Epics switch in Project settings > Features and the new-project modal, project Epics tab with progress, epic create/edit modal, epic page (the work item page in epic mode, children and progress), Work item / Epic switch with history rows, epics left out of the work item lists, children kept when an epic is deleted.
 - [x] Initiatives: workspace sidebar entry, list filtered by state and label, create/edit modal with labels, initiative page (description, properties, work item and project tabs, progress), Initiatives row in the work item sidebar; the plan comparison drops the Epics and Initiatives upsell rows.
-- [ ] GitHub integration: development panel, create-branch dialog, project settings tab.
+- [x] GitHub integration: development panel, create-branch dialog, project settings tab (click-throughs at go-live, with the GitHub App).
 - [ ] Type picker in issue create/edit (replace the stubbed switcher).
 - [ ] Property panel in the work item sidebar, create modal, inbox, draft.
 - [ ] Worklog: log time modal, list in the work item, total per work item.

@@ -447,5 +447,50 @@
       "label": "Epic Title",
       "required": "Epic title is required."
     }
+  },
+  "development": {
+    "title": "Development",
+    "empty": "No branch, pull request or commit is linked to this work item yet.",
+    "pull_requests": "Pull requests",
+    "branches": "Branches",
+    "commits": "Commits",
+    "environments": "Environments",
+    "state": {
+      "draft": "Draft",
+      "open": "Open",
+      "merged": "Merged",
+      "closed": "Closed",
+      "approved": "Approved"
+    },
+    "checks": {
+      "success": "Checks passed",
+      "failure": "Checks failed",
+      "pending": "Checks running"
+    },
+    "review": {
+      "approved": "approved",
+      "changes_requested": "changes requested",
+      "requested": "requested"
+    },
+    "commits_count": "{count, plural, one {# commit} other {# commits}}",
+    "create_branch": {
+      "label": "Create branch",
+      "title": "Create a branch",
+      "repository": "Repository",
+      "repository_placeholder": "Select a repository",
+      "type": "Type",
+      "name": "Name",
+      "create": "Create",
+      "created": "Branch created",
+      "run": "Run in your clone:",
+      "copy": "Copy",
+      "copied": "Copied",
+      "error": {
+        "exists": "This branch already exists in the repository.",
+        "invalid": "Check the branch name and the repository.",
+        "failed": "The branch could not be created. Try again."
+      }
+    },
+    "deployment_tooltip": "For services deployed by ArgoCD, a successful job means the release was handed over, not that the pods run it."
   }
 }

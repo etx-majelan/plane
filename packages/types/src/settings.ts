@@ -28,6 +28,7 @@ export type TProjectSettingsTabs =
   | "features_pages"
   | "features_intake"
   | "features_epics"
+  | "github"
   | "states"
   | "labels"
   | "estimates"
