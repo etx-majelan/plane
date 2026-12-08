@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 // plane imports
@@ -36,11 +36,14 @@ export const WorkItemDevelopmentPanel = observer(function WorkItemDevelopmentPan
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(true);
   const [isCreateBranchOpen, setIsCreateBranchOpen] = useState(false);
+  // Refetch on focus (back from GitHub) only once it answered configured: guests (403) and module-off stay quiet.
+  const [refreshOnFocus, setRefreshOnFocus] = useState(false);
   const { data, error } = useSWR(
     githubDevelopmentKey(issueId),
     () => githubService.getDevelopment(workspaceSlug, projectId, issueId),
-    { shouldRetryOnError: false, revalidateOnFocus: false }
+    { shouldRetryOnError: false, revalidateOnFocus: refreshOnFocus }
   );
+  useEffect(() => setRefreshOnFocus(!!data?.configured), [data?.configured]);
 
   if (error || !data?.configured) return null;
 

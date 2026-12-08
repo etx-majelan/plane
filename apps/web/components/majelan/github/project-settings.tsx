@@ -18,6 +18,8 @@ import type { TGithubAutomationEvent, TGithubProjectSettings, TGithubRepository 
 // components
 import { StateSelect } from "@/components/dropdowns/state/state-select";
 import { SettingsHeading } from "@/components/settings/heading";
+// hooks
+import { useProjectState } from "@/hooks/store/use-project-state";
 // services
 import { GithubService, githubProjectSettingsKey, githubRepositoriesKey } from "@/services/majelan/github.service";
 import type { TGithubServiceError } from "@/services/majelan/github.service";
@@ -43,6 +45,7 @@ type Props = {
 export const ProjectGithubSettings = observer(function ProjectGithubSettings(props: Props) {
   const { workspaceSlug, projectId } = props;
   const { t } = useTranslation();
+  const { getProjectStateIds } = useProjectState();
   const {
     data: settings,
     error,
@@ -79,8 +82,16 @@ export const ProjectGithubSettings = observer(function ProjectGithubSettings(pro
         message: err?.error ?? t("project_settings.github.update_failed"),
       })
     );
+  // A deleted state stays in the stored mapping and the PATCH refuses it: show and send it as no change.
+  const stateIds = getProjectStateIds(projectId);
+  const mapping = Object.fromEntries(
+    GITHUB_AUTOMATION_EVENTS.map((event) => {
+      const stateId = settings.state_mapping[event];
+      return [event, stateId && stateIds && !stateIds.includes(stateId) ? null : stateId];
+    })
+  ) as TGithubProjectSettings["state_mapping"];
   const setState = (event: TGithubAutomationEvent, stateId: string | null) =>
-    void update({ state_mapping: { ...settings.state_mapping, [event]: stateId } });
+    void update({ state_mapping: { ...mapping, [event]: stateId } });
   const options = sortBy(repositories ?? [], "full_name");
 
   return (
@@ -133,12 +144,12 @@ export const ProjectGithubSettings = observer(function ProjectGithubSettings(pro
               <div className="flex shrink-0 items-center gap-1">
                 <StateSelect
                   projectId={projectId}
-                  value={settings.state_mapping[event]}
+                  value={mapping[event]}
                   onChange={(stateId) => setState(event, stateId)}
                   variant="select-md"
                   placeholder={t("project_settings.github.no_change")}
                 />
-                {settings.state_mapping[event] && (
+                {mapping[event] && (
                   <IconButton
                     variant="ghost"
                     size="sm"
