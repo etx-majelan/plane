@@ -173,3 +173,48 @@ def test_concurrent_moves_do_not_go_back(project, states, mocker):
     b.join()
     issue.refresh_from_db()
     assert issue.state_id == states["completed"].id
+
+
+def test_actor_authors_the_move(project, states, create_user, celery_eager):
+    issue = make_issue(project, states["backlog"])
+    assert advance([issue.id], "opened", actor=create_user) == [issue.id]
+    assert IssueActivity.objects.get(issue=issue, field="state").actor == create_user
+
+
+def test_custom_mapping_and_back_from(project, states):
+    review = make_state(project, "started", states["started"].sequence + 1)
+    issue = make_issue(project, review)
+
+    def mapping(project):
+        return {"draft": str(states["started"].id), "in_review": str(review.id)}
+
+    assert advance([issue.id], "draft", mapping=mapping, back_from={}) == []
+    assert advance([issue.id], "draft", mapping=mapping, back_from={"draft": "in_review"}) == [issue.id]
+    issue.refresh_from_db()
+    assert issue.state_id == states["started"].id
+
+
+def test_cancel_open_closes_open_items_only(project, states):
+    open_issue, done = make_issue(project, states["started"]), make_issue(project, states["completed"])
+
+    def mapping(project):
+        return {"rejected": str(states["cancelled"].id)}
+
+    assert advance([open_issue.id, done.id], "rejected", mapping=mapping, cancel_open=True) == [open_issue.id]
+    open_issue.refresh_from_db()
+    assert open_issue.state_id == states["cancelled"].id
+
+
+def test_cancel_open_keeps_completed_items(project, states):
+    later = make_state(project, "completed", states["completed"].sequence + 1)
+    issue = make_issue(project, states["completed"])
+
+    def mapping(project):
+        return {"approved": str(later.id)}
+
+    assert advance([issue.id], "approved", mapping=mapping, cancel_open=True) == []
+
+
+def test_github_event_mapped_to_cancelled_moves_nothing(project, states):
+    map_events(project, merged=str(states["cancelled"].id))
+    assert advance([make_issue(project, states["started"]).id], "merged") == []

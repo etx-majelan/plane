@@ -55,29 +55,34 @@ def effective_mapping(project) -> dict[str, str | None]:
     return {**default_mapping(project), **{event: stored[event] for event in EVENTS if event in stored}}
 
 
-def target_state(project, event) -> State | None:
-    state_id = effective_mapping(project).get(event)
-    return State.objects.filter(project=project, id=state_id).first() if state_id else None
-
-
 def is_forward(current: State, target: State) -> bool:
     if "cancelled" in (current.group, target.group):
         return False
     return (GROUP_RANK[target.group], target.sequence) > (GROUP_RANK[current.group], current.sequence)
 
 
-def may_move(current: State | None, target: State, back_from_id: str | None) -> bool:
+def may_move(current: State | None, target: State, back_from_id: str | None, cancel_open: bool = False) -> bool:
     if current is None:
         return True
+    if cancel_open and (current.group == "completed" or target.group == "cancelled"):
+        return current.group not in ("completed", "cancelled")
     if current == target or "cancelled" in (current.group, target.group):
         return False
     return is_forward(current, target) or str(current.id) == back_from_id
 
 
-def advance(issue_ids: Iterable, event: str) -> list:
-    """Move each work item to the event's mapped state when that is later than its own (or BACK_FROM allows it);
-    returns the ids moved"""
-    moved, targets, bot = [], {}, None
+def advance(
+    issue_ids: Iterable,
+    event: str,
+    mapping=effective_mapping,
+    back_from: dict[str, str] = BACK_FROM,
+    actor: User | None = None,
+    cancel_open: bool = False,
+) -> list:
+    """Move each work item to the event's mapped state when that is later than its own (or back_from allows it);
+    returns the ids moved. mapping(project) gives the event -> state id map; the moves are written as actor, or as
+    the bot. cancel_open (pages): a cancelled target closes any open work item, and completed ones never move."""
+    moved, targets, author = [], {}, actor
     # Locked so that two workers cannot both read the old state and save in the wrong order.
     with transaction.atomic():
         issues = (
@@ -88,19 +93,20 @@ def advance(issue_ids: Iterable, event: str) -> list:
         )
         for issue in issues:
             if issue.project_id not in targets:
-                back_from = BACK_FROM.get(event)
+                states = mapping(issue.project)
+                state_id = states.get(event)
                 targets[issue.project_id] = (
-                    target_state(issue.project, event),
-                    back_from and effective_mapping(issue.project).get(back_from),
+                    State.objects.filter(project=issue.project, id=state_id).first() if state_id else None,
+                    states.get(back_from[event]) if event in back_from else None,
                 )
             (target, back_from_id), old = targets[issue.project_id], issue.state
-            if target is None or not may_move(old, target, back_from_id):
+            if target is None or not may_move(old, target, back_from_id, cancel_open):
                 continue
-            bot = bot or bot_user()
-            issue.state, issue.updated_by = target, bot
+            author = author or bot_user()
+            issue.state, issue.updated_by = target, author
             issue.save(update_fields=["state", "updated_by", "updated_at"], disable_auto_set_user=True)
             track_as(
-                str(bot.id),
+                str(author.id),
                 settings.WEB_URL,
                 issue.workspace.slug,
                 issue.project_id,
