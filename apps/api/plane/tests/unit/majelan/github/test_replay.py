@@ -148,3 +148,43 @@ def test_purge_keeps_recent():
     purge_github_deliveries()
 
     assert list(GithubDelivery.all_objects.values_list("guid", flat=True)) == [recent.guid]
+
+
+def test_stops_after_two_redeliveries_across_runs(paginate, gh):
+    # Each run only lists the newest attempt: the older ones fall out of the watermark window.
+    paginate.return_value = [entry(1, "g1", 500, age=timedelta(minutes=20))]
+
+    for _ in range(3):
+        replay_failed_deliveries()
+
+    assert posted(gh) == ["/app/hook/deliveries/1/attempts"] * 2
+
+
+def stored(guid, age=timedelta(minutes=20), **fields):
+    delivery = GithubDelivery.objects.create(guid=guid, event="push", payload={})
+    GithubDelivery.objects.filter(pk=delivery.pk).update(created_at=timezone.now() - age, **fields)
+    return str(delivery.id)
+
+
+def test_requeues_stored_deliveries_never_processed(paginate, gh, mocker):
+    delay = mocker.patch("plane.majelan.github.tasks.process_github_delivery.delay")
+    paginate.return_value = []
+    stuck, errored = stored("stuck"), stored("errored", error="GithubError(502)")
+    stored("fresh", age=timedelta(minutes=5))
+    stored("done", processed_at=timezone.now())
+    stored("expired", age=timedelta(days=3, minutes=1))
+
+    replay_failed_deliveries()
+
+    assert sorted(c.args[0] for c in delay.call_args_list) == sorted([stuck, errored])
+
+
+def test_requeues_a_stored_delivery_twice_at_most(paginate, gh, mocker):
+    delay = mocker.patch("plane.majelan.github.tasks.process_github_delivery.delay")
+    paginate.return_value = []
+    stored("stuck")
+
+    for _ in range(3):
+        replay_failed_deliveries()
+
+    assert delay.call_count == 2

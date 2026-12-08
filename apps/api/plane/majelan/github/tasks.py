@@ -22,6 +22,7 @@ from plane.utils.exception_logger import log_exception
 WATERMARK_KEY = "majelan:github:replay_watermark"
 REDELIVERY_WINDOW = timedelta(days=3)  # GitHub redelivers deliveries up to 3 days old
 MAX_ATTEMPTS = 3
+REQUEUE_AFTER = timedelta(minutes=15)
 MAX_REDELIVERIES = 500
 DELIVERY_RETENTION = timedelta(days=30)
 
@@ -76,6 +77,12 @@ def sync_bot_comment(pull_request_id: str):
         pr.save(update_fields=["bot_comment_id", "updated_at"])
 
 
+def _take_retry(key: str) -> bool:
+    """Counts one retry of key for 3 days; False once MAX_ATTEMPTS - 1 retries were taken"""
+    cache.add(key, 0, timeout=int(REDELIVERY_WINDOW.total_seconds()))
+    return cache.incr(key) < MAX_ATTEMPTS
+
+
 def _failed(entries: list[dict]) -> bool:
     """entries: the attempts of one GUID, newest first"""
     latest = entries[0]["status_code"]
@@ -93,6 +100,13 @@ def replay_failed_deliveries():
     if config is None:
         return
     started = timezone.now()
+    # Stored but never processed: a killed worker, the database stopping mid-task, or a handler error.
+    stuck = GithubDelivery.objects.filter(
+        processed_at__isnull=True, created_at__lt=started - REQUEUE_AFTER, created_at__gte=started - REDELIVERY_WINDOW
+    ).values_list("id", flat=True)
+    for delivery_id in stuck:
+        if _take_retry(f"majelan:github:requeue:{delivery_id}"):
+            process_github_delivery.delay(str(delivery_id))
     cutoff = started - REDELIVERY_WINDOW
     watermark = cache.get(WATERMARK_KEY)
     if watermark is not None:
@@ -103,8 +117,10 @@ def replay_failed_deliveries():
             break
         attempts[entry["guid"]].append(entry)
     known = set(GithubDelivery.all_objects.filter(guid__in=list(attempts)).values_list("guid", flat=True))
-    failed = [entries[0]["id"] for guid, entries in attempts.items() if guid not in known and _failed(entries)]
-    for delivery_id in failed[:MAX_REDELIVERIES]:
+    failed = [(guid, entries[0]["id"]) for guid, entries in attempts.items() if guid not in known and _failed(entries)]
+    for guid, delivery_id in failed[:MAX_REDELIVERIES]:
+        if not _take_retry(f"majelan:github:redelivery:{guid}"):
+            continue
         try:
             client.gh("POST", f"/app/hook/deliveries/{delivery_id}/attempts", config=config, app=True)
         except client.GithubError as e:

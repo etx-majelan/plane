@@ -9,6 +9,7 @@ from collections.abc import Iterable
 
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
+from django.db import transaction
 
 from plane.db.models import Issue, State, User
 from plane.majelan.api.epics import track_as
@@ -66,23 +67,31 @@ def is_forward(current: State, target: State) -> bool:
 def advance(issue_ids: Iterable, event: str) -> list:
     """Move each work item to the event's mapped state when that is later than its own; returns the ids moved"""
     moved, targets, bot = [], {}, None
-    for issue in Issue.objects.filter(id__in=list(issue_ids)).select_related("state", "workspace"):
-        if issue.project_id not in targets:
-            targets[issue.project_id] = target_state(issue.project, event)
-        target, old = targets[issue.project_id], issue.state
-        if target is None or (old is not None and not is_forward(old, target)):
-            continue
-        bot = bot or bot_user()
-        issue.state, issue.updated_by = target, bot
-        issue.save(update_fields=["state", "updated_by", "updated_at"], disable_auto_set_user=True)
-        track_as(
-            str(bot.id),
-            settings.WEB_URL,
-            issue.workspace.slug,
-            issue.project_id,
-            issue.id,
-            {"state_id": str(target.id)},
-            json.dumps({"state_id": str(old.id) if old else None}),
+    # Locked so that two workers cannot both read the old state and save in the wrong order.
+    with transaction.atomic():
+        issues = (
+            Issue.objects.filter(id__in=list(issue_ids))
+            .select_related("state", "workspace")
+            .select_for_update(of=("self",))
+            .order_by("id")
         )
-        moved.append(issue.id)
+        for issue in issues:
+            if issue.project_id not in targets:
+                targets[issue.project_id] = target_state(issue.project, event)
+            target, old = targets[issue.project_id], issue.state
+            if target is None or (old is not None and not is_forward(old, target)):
+                continue
+            bot = bot or bot_user()
+            issue.state, issue.updated_by = target, bot
+            issue.save(update_fields=["state", "updated_by", "updated_at"], disable_auto_set_user=True)
+            track_as(
+                str(bot.id),
+                settings.WEB_URL,
+                issue.workspace.slug,
+                issue.project_id,
+                issue.id,
+                {"state_id": str(target.id)},
+                json.dumps({"state_id": str(old.id) if old else None}),
+            )
+            moved.append(issue.id)
     return moved

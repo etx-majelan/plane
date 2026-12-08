@@ -209,3 +209,24 @@ def test_new_repository_enqueues_seed(mocker, django_capture_on_commit_callbacks
         repo, _ = upsert_repository(payloads.repo())
         upsert_repository(payloads.repo())
     delay.assert_called_once_with(str(repo.id))
+
+
+def merge_first_seen():
+    merged = payloads.pull_request(title="MJP-1", state="closed", merged=True, merge_commit_sha="m" * 40)
+    HANDLERS["pull_request"](get_config(), {"action": "closed", "pull_request": merged, "repository": payloads.repo()})
+
+
+def test_first_merge_seeds_before_completing(issues, paginate, spy):
+    paginate.return_value = [deployment("production", "main", 10)]
+    merge_first_seen()
+    assert [c.args[1] for c in spy.call_args_list] == ["merged"]
+    assert state_group(issues[0]) == "backlog"
+    assert GitRepository.objects.get().deployments_seeded
+
+
+def test_first_merge_without_deployments_answer_does_not_complete(issues, paginate, spy):
+    paginate.side_effect = client.GithubError(502, "{}")
+    merge_first_seen()
+    assert [c.args[1] for c in spy.call_args_list] == ["merged"]
+    assert state_group(issues[0]) == "backlog"
+    assert not GitRepository.objects.get().deployments_seeded

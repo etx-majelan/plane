@@ -17,6 +17,7 @@ from plane.majelan.github.automation import advance
 from plane.majelan.github.config import GithubConfig
 from plane.majelan.github.keys import find_keys, resolve_keys
 from plane.majelan.github.models import GitBranch, GitCommit, GitPullRequest, GitRepository, GitWorkItemLink
+from plane.utils.exception_logger import log_exception
 
 # GitHub event -> handler(config, payload)
 HANDLERS: dict[str, Callable[[GithubConfig, dict], None]] = {}
@@ -157,6 +158,21 @@ def has_recent_production(repo: GitRepository) -> bool:
     )
 
 
+def merge_events(repo: GitRepository) -> tuple[str, ...]:
+    """Repositories that do not deploy through GitHub complete their work items at merge"""
+    if not repo.deployments_seeded:
+        from plane.majelan.github.tasks import seed_repository_deployments  # tasks imports this module
+
+        try:
+            seed_repository_deployments(str(repo.id))
+        except client.GithubError as e:
+            # Unknown whether it deploys: completing cannot be undone, so wait for a later merge to seed it.
+            log_exception(e)
+            return ("merged",)
+        repo.refresh_from_db()
+    return ("merged",) if has_recent_production(repo) else ("merged", "production")
+
+
 def _advance(issue_ids, *events):
     issue_ids = list(issue_ids)
     if issue_ids:
@@ -185,9 +201,7 @@ def on_pull_request(config: GithubConfig, payload: dict):
     if action in ("review_requested", "ready_for_review"):
         _advance(issue_ids, "review_requested")
     elif action == "closed" and stored.state == GitPullRequest.State.MERGED:
-        # Repositories that do not deploy through GitHub complete their work items at merge.
-        events = ("merged",) if has_recent_production(stored.repository) else ("merged", "production")
-        _advance(issue_ids, *events)
+        _advance(issue_ids, *merge_events(stored.repository))
 
 
 @handles("pull_request_review")

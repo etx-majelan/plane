@@ -2,9 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import threading
+
 import pytest
+from django.db import connection
 
 from plane.db.models import Issue, IssueActivity, State
+from plane.majelan.github import automation
 from plane.majelan.github.automation import advance, bot_user, default_mapping, effective_mapping
 from plane.majelan.github.models import GitProjectSettings
 
@@ -121,3 +125,39 @@ def test_bot_user_reused():
     assert user.is_bot
     assert user.display_name == "GitHub"
     assert not user.has_usable_password()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_moves_do_not_go_back(project, states, mocker):
+    mocker.patch("plane.majelan.github.automation.track_as")
+    issue = make_issue(project, states["backlog"])
+    bot_user()
+    a_read, b_done = threading.Event(), threading.Event()
+    real_is_forward = automation.is_forward
+
+    def is_forward(current, target):
+        if target.group == "started":
+            # Worker A has read backlog; give worker B the time to complete the work item meanwhile.
+            a_read.set()
+            b_done.wait(timeout=2)
+        return real_is_forward(current, target)
+
+    mocker.patch("plane.majelan.github.automation.is_forward", side_effect=is_forward)
+
+    def worker(event, done=None):
+        try:
+            advance([issue.id], event)
+        finally:
+            connection.close()
+            if done:
+                done.set()
+
+    a = threading.Thread(target=worker, args=("opened",))
+    a.start()
+    assert a_read.wait(timeout=5)
+    b = threading.Thread(target=worker, args=("production", b_done))
+    b.start()
+    a.join()
+    b.join()
+    issue.refresh_from_db()
+    assert issue.state_id == states["completed"].id

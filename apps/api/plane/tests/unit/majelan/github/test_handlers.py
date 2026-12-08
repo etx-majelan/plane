@@ -89,7 +89,7 @@ def test_older_snapshot_ignored(issues):
     assert state_group(issues[0]) == "backlog"
 
 
-def test_merge_without_recent_production_completes(issues, spy):
+def test_merge_without_recent_production_completes(issues, spy, paginate):
     handle("pull_request", pr_event("closed", title="MJP-1", state="closed", merged=True, merge_commit_sha="m" * 40))
     pr = GitPullRequest.objects.get()
     assert (pr.state, pr.merge_commit_sha) == ("merged", "m" * 40)
@@ -97,7 +97,7 @@ def test_merge_without_recent_production_completes(issues, spy):
     assert state_group(issues[0]) == "completed"
 
 
-def test_merge_with_recent_production_only_merged(issues, spy):
+def test_merge_with_recent_production_only_merged(issues, spy, paginate):
     repo = payloads.repo()
     GitRepository.objects.create(
         github_id=repo["id"],
