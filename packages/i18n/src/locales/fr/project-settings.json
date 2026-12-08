@@ -553,6 +553,10 @@
           "label": "Relecture demandée",
           "hint": "Une relecture est demandée, ou un brouillon est marqué prêt pour relecture."
         },
+        "changes_requested": {
+          "label": "Changements demandés",
+          "hint": "Un relecteur demande des changements. Une nouvelle demande de relecture ramène ensuite l’élément de travail à l’état de « Relecture demandée »."
+        },
         "approved": {
           "label": "Approuvée",
           "hint": "Toutes les dernières relectures approuvent la pull request."

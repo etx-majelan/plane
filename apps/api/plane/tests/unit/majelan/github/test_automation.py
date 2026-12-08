@@ -37,6 +37,7 @@ def test_default_mapping(project, states):
     assert default_mapping(project) == {
         "opened": str(states["started"].id),
         "review_requested": None,
+        "changes_requested": None,
         "approved": None,
         "merged": None,
         "staging": None,
@@ -86,6 +87,16 @@ def test_same_group_compares_sequence(project, states):
     assert advance([issue.id], "opened") == []
     issue.refresh_from_db()
     assert issue.state_id == second.id
+
+
+def test_re_requested_review_moves_back_from_changes_requested(project, states):
+    review, changes, approved = (make_state(project, "started", sequence) for sequence in (1000, 1500, 2000))
+    map_events(project, review_requested=str(review.id), changes_requested=str(changes.id), approved=str(approved.id))
+    issue, approved_issue = make_issue(project, review), make_issue(project, approved)
+    assert advance([issue.id], "changes_requested") == [issue.id]
+    assert advance([issue.id, approved_issue.id], "review_requested") == [issue.id]
+    issue.refresh_from_db()
+    assert issue.state_id == review.id
 
 
 def test_triage_is_earliest(project, states):

@@ -134,6 +134,16 @@ def test_review_approved(issues, spy):
     assert "approved" not in [c.args[1] for c in spy.call_args_list]
 
 
+def test_review_changes_requested(issues, spy):
+    handle("pull_request", pr_event("opened", title="MJP-1"))
+    handle("pull_request_review", review_event("alice", "changes_requested", title="MJP-1"))
+    assert spy.call_args.args == ([issues[0].id], "changes_requested")
+    spy.reset_mock()
+    # Only the review that asks for changes moves the work item, not a later comment.
+    handle("pull_request_review", review_event("bob", "commented", title="MJP-1"))
+    spy.assert_not_called()
+
+
 def test_review_requested_moves_branch_links_too(issues, spy):
     handle("create", {"ref": "feat/MJP-2-x", "ref_type": "branch", "repository": payloads.repo()})
     handle("pull_request", pr_event("opened", title="MJP-1", head_ref="feat/MJP-2-x"))

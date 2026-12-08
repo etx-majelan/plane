@@ -30,6 +30,7 @@ const SWR_OPTIONS = { shouldRetryOnError: false, revalidateOnFocus: false };
 export const GITHUB_AUTOMATION_EVENTS: TGithubAutomationEvent[] = [
   "opened",
   "review_requested",
+  "changes_requested",
   "approved",
   "merged",
   "staging",

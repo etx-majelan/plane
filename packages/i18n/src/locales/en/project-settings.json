@@ -553,6 +553,10 @@
           "label": "Review requested",
           "hint": "A review is requested, or a draft is marked ready for review."
         },
+        "changes_requested": {
+          "label": "Changes requested",
+          "hint": "A reviewer asks for changes. A new review request then moves the work item back to the Review requested state."
+        },
         "approved": {
           "label": "Approved",
           "hint": "Every latest review approves the pull request."
