@@ -344,6 +344,10 @@ export const coreRoutes: RouteConfigEntry[] = [
               ":workspaceSlug/settings/projects/:projectId/features/epics",
               "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/features/epics/page.tsx"
             ),
+            route(
+              ":workspaceSlug/settings/projects/:projectId/features/github",
+              "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/features/github/page.tsx"
+            ),
             // Project States
             route(
               ":workspaceSlug/settings/projects/:projectId/states",

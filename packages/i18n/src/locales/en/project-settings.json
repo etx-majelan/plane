@@ -527,6 +527,49 @@
           }
         }
       }
+    },
+    "github": {
+      "title": "GitHub",
+      "description": "Pick this project's repositories and the state each GitHub event moves its work items to. A work item never moves back to an earlier state.",
+      "not_configured": "GitHub is not configured for this workspace.",
+      "load_failed": "The GitHub settings could not be loaded.",
+      "update_failed": "The change could not be saved.",
+      "repositories": {
+        "title": "Repositories",
+        "description": "Listed first when someone creates a branch from a work item of this project.",
+        "placeholder": "Select repositories"
+      },
+      "state_mapping": {
+        "title": "State mapping",
+        "description": "No change leaves the work item in its state."
+      },
+      "no_change": "No change",
+      "events": {
+        "opened": {
+          "label": "Opened",
+          "hint": "A branch is created with the work item's key, or a pull request is opened (drafts included)."
+        },
+        "review_requested": {
+          "label": "Review requested",
+          "hint": "A review is requested, or a draft is marked ready for review."
+        },
+        "approved": {
+          "label": "Approved",
+          "hint": "Every latest review approves the pull request."
+        },
+        "merged": {
+          "label": "Merged",
+          "hint": "The pull request is merged."
+        },
+        "staging": {
+          "label": "Reached staging",
+          "hint": "A deployment to a staging environment includes the change."
+        },
+        "production": {
+          "label": "Reached production",
+          "hint": "A deployment to production includes the change."
+        }
+      }
     }
   }
 }

@@ -29,7 +29,12 @@ import { copyTextToClipboard } from "@plane/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // services
-import { GithubService, githubDevelopmentKey } from "@/services/majelan/github.service";
+import {
+  GithubService,
+  githubDevelopmentKey,
+  githubProjectSettingsKey,
+  githubRepositoriesKey,
+} from "@/services/majelan/github.service";
 import type { TGithubServiceError } from "@/services/majelan/github.service";
 
 const githubService = new GithubService();
@@ -65,12 +70,12 @@ export const CreateBranchModal = observer(function CreateBranchModal(props: Prop
   const inFlight = useRef(false);
 
   const { data: repositories } = useSWR(
-    isOpen ? ["MX_GITHUB_REPOSITORIES", workspaceSlug] : null,
+    isOpen ? githubRepositoriesKey(workspaceSlug) : null,
     () => githubService.getRepositories(workspaceSlug),
     SWR_OPTIONS
   );
   const { data: settings } = useSWR(
-    isOpen ? ["MX_GITHUB_PROJECT_SETTINGS", projectId] : null,
+    isOpen ? githubProjectSettingsKey(projectId) : null,
     () => githubService.getProjectSettings(workspaceSlug, projectId),
     SWR_OPTIONS
   );
