@@ -29,9 +29,9 @@ def pr_event(action, **pr):
     return {"action": action, "pull_request": payloads.pull_request(**pr), "repository": payloads.repo()}
 
 
-def review_event(login, state, **pr):
+def review_event(login, state, action="submitted", **pr):
     return {
-        "action": "submitted",
+        "action": action,
         "review": {"state": state, "user": {"login": login}},
         "pull_request": payloads.pull_request(**pr),
         "repository": payloads.repo(),
@@ -139,9 +139,19 @@ def test_review_changes_requested(issues, spy):
     handle("pull_request_review", review_event("alice", "changes_requested", title="MJP-1"))
     assert spy.call_args.args == ([issues[0].id], "changes_requested")
     spy.reset_mock()
-    # Only the review that asks for changes moves the work item, not a later comment.
+    # Only a submitted review that asks for changes moves the work item: not a comment, not an edit.
     handle("pull_request_review", review_event("bob", "commented", title="MJP-1"))
+    handle("pull_request_review", review_event("alice", "changes_requested", action="edited", title="MJP-1"))
     spy.assert_not_called()
+
+
+def test_dismissed_review_does_not_block_approval(issues, spy):
+    handle("pull_request", pr_event("opened", title="MJP-1"))
+    handle("pull_request_review", review_event("alice", "changes_requested", title="MJP-1"))
+    handle("pull_request_review", review_event("alice", "dismissed", action="dismissed", title="MJP-1"))
+    spy.reset_mock()
+    handle("pull_request_review", review_event("bob", "approved", title="MJP-1"))
+    assert spy.call_args.args[1] == "approved"
 
 
 def test_review_requested_moves_branch_links_too(issues, spy):
