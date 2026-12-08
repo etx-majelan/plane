@@ -24,9 +24,7 @@ class PageStatus(BaseModel):
 
 
 class PageStatusSettings(BaseModel):
-    project = models.OneToOneField(
-        "db.Project", related_name="majelan_page_status_settings", on_delete=models.CASCADE
-    )
+    project = models.OneToOneField("db.Project", related_name="majelan_page_status_settings", on_delete=models.CASCADE)
     # page status -> state id, or None for no change
     state_mapping = models.JSONField(default=dict)
 

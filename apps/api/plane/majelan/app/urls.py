@@ -7,6 +7,7 @@ from django.urls import path
 from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.github import views as github
 from plane.majelan.github.webhook import GithubWebhookEndpoint
+from plane.majelan.pages import views as pages
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
 from . import epics
@@ -113,5 +114,10 @@ urlpatterns = (
         ),
         path("workspaces/<str:slug>/github/repositories/", github.RepositoriesEndpoint.as_view(), name="github-repos"),
         path(P + "github/", github.ProjectSettingsEndpoint.as_view(), name="github-project-settings"),
+    ]
+    + [
+        path(P + "pages/<uuid:page_id>/status/", pages.PageStatusEndpoint.as_view(), name="page-status"),
+        path(P + "issues/<uuid:issue_id>/pages/", pages.IssuePagesEndpoint.as_view(), name="issue-pages"),
+        path(P + "page-status/", pages.PageStatusSettingsEndpoint.as_view(), name="page-status-settings"),
     ]
 )
