@@ -85,6 +85,9 @@ export function usePageCommentEditorBinding(page: TPageInstance): TPageCommentHa
   const docIds = useDocThreadIds(editorRef, 5000);
   const refetched = useRef(new Set<string>());
 
+  // A selection kept in the module-level box must not outlive its page's editor.
+  useEffect(() => () => pendingComment.set(null), [page.id]);
+
   useEffect(() => {
     if (!editorRef || !threads) return;
     editorRef.setCommentHighlights(
