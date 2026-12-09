@@ -12,6 +12,7 @@ Example: the plan page "INFRA-84 Specialized agents plan for Kiln" is In review.
 - Reply to a thread, edit or delete one's own comments, resolve and reopen a thread.
 - @mention users in comments, with the same mention picker and markup as work item comments.
 - Plane in-app notifications for mentions, replies and new threads.
+- A Slack direct message to each person mentioned in a comment.
 - A Comments tab in the page side pane listing the page's threads; clicking a highlight opens its thread, clicking a thread scrolls to its passage.
 - An open thread blocks setting the page to Approved.
 
@@ -20,6 +21,7 @@ Example: the plan page "INFRA-84 Specialized agents plan for Kiln" is In review.
 - Suggested edits (Notion's "suggest" mode).
 - Comments on the whole page without a passage.
 - Email notifications for page comments.
+- Slack messages in channels, and Slack messages for replies or new threads (Plane notifications only).
 - Reactions, attachments or images in comments.
 - Comments on workspace pages or in apps/space (the fork publishes no pages there).
 - Comments in the version history view.
@@ -40,6 +42,8 @@ How a comment is anchored to its passage (chosen by the user):
 3. Comments on the whole page, like work item comments. Quick, but it loses "on this passage", which is the request.
 
 Notifications (chosen by the user): Plane in-app notifications and @mentions, over no notification at all.
+
+Slack (chosen by the user): a direct message to each mentioned person, over a post in a shared channel such as "Plane - notifications". A channel would show quotes to people who cannot open the page and turn personal mentions into noise.
 
 Approval (chosen by the user): an open thread blocks Approved, over only showing a count.
 
@@ -90,6 +94,15 @@ Approval (chosen by the user): an open thread blocks Approved, over only showing
 - API: the notification list (`app/views/notification/base.py`, `entity_name="issue"` filter and its Issue join) and the unread count endpoint accept `page` notifications.
 - Web: the notification card handles `entity_name === "page"` (page name, "mentioned you" / "replied" / "commented on your page", the quote) and opens the page with `?paneTab=comments&thread=<id>` instead of a work item peek. The `data?.issue_activity.field` reads in `item.tsx` and `content.tsx` become optional first, so a page notification never crashes an inbox; the store's `issue_id` stays undefined for pages.
 
+### Slack direct messages
+
+- Sent for mentions only, to the same recipients as the `mentioned` Plane notification (so never to someone who cannot open the page), by the same Celery task, after the Plane notification is created. A Slack failure is logged and never undoes the comment or the Plane notification.
+- Content: "<actor> mentioned you on <page name>", the quote, the comment as plain text (trimmed), and an "Open the thread" button linking to the page with `?paneTab=comments&thread=<id>`. Text from users is escaped for Slack (`&`, `<`, `>`), so a comment cannot tag `@channel` or forge a link.
+- The Slack user is found by the Plane user's email (`users.lookupByEmail`); the answer is cached (a day for a hit, an hour for a miss). No match, no message.
+- A Slack app of our own, bot scopes `chat:write` and `users:read.email`. `chat.postMessage` to the user id opens the direct message with the app.
+- Config: `MX_SLACK_BOT_TOKEN`, read on each call like the GitHub module's settings (`majelan/github/config.py`); unset means Slack is off. The token is a secret in plane-infrastructure. Installing the app needs a Slack workspace admin; the feature ships off until then.
+- Tests: recipients and escaping with the Slack client mocked; no call when the token is unset.
+
 ### Approved gate
 
 - `set_status` refuses `approved` while the page has open threads (not resolved, not deleted, with or without a passage): 400 with `{"error": "...", "open_threads": <n>}`, checked under the page row lock it already takes. Rejected, In review and Draft are not blocked.
@@ -120,7 +133,7 @@ The comment composer is the web's existing `LiteTextEditor`, with mentions searc
 An unknown mark makes y-tiptap drop the whole text node it sits on (`createTextNodesFromYText` deletes the `Y.XmlText`), and that deletion syncs to everyone. A browser tab still on the old bundle that opens a commented page would erase the commented text. So two releases:
 
 1. Release N: the mark in both schemas, no way to create one.
-2. Release N+1, at least a day later: the Comments tab, the button, the API and the notifications.
+2. Release N+1, at least a day later: the Comments tab, the button, the API, the notifications and the Slack messages.
 
 The migration ships with N+1 and is applied only with the user's explicit go.
 
@@ -132,7 +145,7 @@ The migration ships with N+1 and is applied only with the user's explicit go.
 
 ## Docs
 
-- `docs/fork/page-comments.md` (a guide like `page-status.md`), a bullet in `docs/fork/README.md` with this spec's link, `docs/fork/upstream-patches.md` for every upstream file touched (editor extensions, navigation pane, notification views, cards and email task, status menu), and the Approved rule in `docs/fork/page-status.md`.
+- `docs/fork/page-comments.md` (a guide like `page-status.md`), a bullet in `docs/fork/README.md` with this spec's link, `docs/fork/upstream-patches.md` for every upstream file touched (editor extensions, navigation pane, notification views, cards and email task, status menu), the Approved rule in `docs/fork/page-status.md`, and the Slack app setup (scopes, `MX_SLACK_BOT_TOKEN`) in the guide and in plane-infrastructure's docs.
 
 ## Left to the builder
 
