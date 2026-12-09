@@ -18,7 +18,10 @@ QUOTE_MAX = 500
 
 
 def queue_comment_notifications(comment_id: str, verb: str, old_html: str | None):
-    """Implemented with the notifications"""
+    # Imported here: notifications imports views, which imports this module.
+    from plane.majelan.pages.notifications import page_comment_notifications
+
+    page_comment_notifications.delay(comment_id, verb, old_html)
 
 
 def open_thread_count(page):
