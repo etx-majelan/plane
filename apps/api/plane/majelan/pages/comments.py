@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from bs4 import BeautifulSoup
 from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
@@ -22,6 +23,14 @@ def queue_comment_notifications(comment_id: str, verb: str, old_html: str | None
 
 def open_thread_count(page):
     return PageCommentThread.objects.filter(page=page, resolved_at__isnull=True).count()
+
+
+def strip_comment_marks(html: str | None) -> str:
+    """The page HTML without its comment marks, so a save that only adds or removes one is not a content change"""
+    soup = BeautifulSoup(html or "", "html.parser")
+    for span in soup.select("span[data-comment-thread-id]"):
+        span.unwrap()
+    return str(soup)
 
 
 def clean_comment_html(value) -> tuple[str | None, str | None]:
