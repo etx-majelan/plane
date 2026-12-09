@@ -44,8 +44,6 @@ type Props = {
   thread: TPageCommentThread;
   context: TPageCommentContext;
   isActive: boolean;
-  /** The passage is gone from the document, so there is nothing to scroll to. */
-  isRemoved?: boolean;
   onSelect: (threadId: string) => void;
 };
 
@@ -172,7 +170,7 @@ function CommentItem(props: {
 
 /** One thread of the pane: its quote, its comments, a reply box when active, Resolve or Reopen. */
 export const PageCommentThread = observer(function PageCommentThread(props: Props) {
-  const { thread, context, isActive, isRemoved, onSelect } = props;
+  const { thread, context, isActive, onSelect } = props;
   const { t } = useTranslation();
   const isResolved = !!thread.resolved_at;
   const canResolve =
@@ -209,7 +207,6 @@ export const PageCommentThread = observer(function PageCommentThread(props: Prop
     >
       <button
         type="button"
-        disabled={isRemoved}
         onClick={() => onSelect(thread.id)}
         className="line-clamp-2 border-l-2 border-strong pl-2 text-left text-body-xs-regular text-secondary"
       >

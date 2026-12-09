@@ -46,7 +46,7 @@ export const PageCommentsPanel = observer(function PageCommentsPanel({ page }: {
   const { workspaceSlug, projectId, data: threads, error, mutate } = usePageCommentThreads(page, 30000);
   const { isAdmin, canComment } = usePageCommentPermissions(page, workspaceSlug, projectId);
   const editorRef = page.editor.editorRef;
-  const docIds = useDocThreadIds(editorRef, 2000);
+  const { ids: docIds, refresh: refreshDocIds } = useDocThreadIds(editorRef, 2000);
   const [showResolved, setShowResolved] = useState(false);
   const scrolledTo = useRef<string | null>(null);
   const activeId = searchParams.get(THREAD_PARAM);
@@ -91,6 +91,7 @@ export const PageCommentsPanel = observer(function PageCommentsPanel({ page }: {
       await mutate((current) => [...(current ?? []), thread], { revalidate: false });
       if (!editorRef?.setCommentMark(thread.id, { from: range.from, to: range.to }))
         setToast({ type: "error", title: t("common.error.label"), message: t("page_comments.passage_lost") });
+      refreshDocIds();
       pendingComment.set(null);
       select(thread.id);
       return true;
@@ -104,14 +105,13 @@ export const PageCommentsPanel = observer(function PageCommentsPanel({ page }: {
     }
   };
 
-  const renderThreads = (list: typeof open, isRemoved = false) =>
+  const renderThreads = (list: typeof open) =>
     list.map((thread) => (
       <PageCommentThread
         key={thread.id}
         thread={thread}
         context={context}
         isActive={thread.id === activeId}
-        isRemoved={isRemoved}
         onSelect={select}
       />
     ));
@@ -144,7 +144,7 @@ export const PageCommentsPanel = observer(function PageCommentsPanel({ page }: {
           {!!removed.length && (
             <>
               <p className="mt-2 text-body-xs-medium text-tertiary">{t("page_comments.removed_passage")}</p>
-              {renderThreads(removed, true)}
+              {renderThreads(removed)}
             </>
           )}
           {!!resolved.length && (

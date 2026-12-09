@@ -10,10 +10,11 @@ from rest_framework.response import Response
 
 from plane.app.permissions import ROLE, allow_permission
 from plane.app.views.base import BaseAPIView
-from plane.db.models import Page
+from plane.db.models import Page, Project
 from plane.majelan.github.views import bad_request
 from plane.majelan.pages import comments
 from plane.majelan.pages.models import PageComment, PageCommentThread
+from plane.majelan.pages.notifications import can_open
 from plane.majelan.pages.views import visible_pages
 
 READ = [ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST]
@@ -30,7 +31,9 @@ def forbidden(error: str) -> Response:
 
 class CommentBase(BaseAPIView):
     def page(self, request, slug, project_id, page_id) -> Page | None:
-        return visible_pages(request.user, project_id).filter(pk=page_id, workspace__slug=slug).first()
+        page = visible_pages(request.user, project_id).filter(pk=page_id, workspace__slug=slug).first()
+        project = Project.objects.get(pk=project_id)
+        return page if page and can_open(page, project, request.user.id) else None
 
     def thread(self, page, thread_id) -> PageCommentThread | None:
         return comments.threads_with_comments(PageCommentThread.objects.filter(pk=thread_id, page=page)).first()

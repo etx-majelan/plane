@@ -43,7 +43,8 @@ def clean_comment_html(value) -> tuple[str | None, str | None]:
     ok, error, clean = validate_html_content(value)
     if not ok:
         return None, error
-    if not clean or not strip_tags(clean).strip():
+    # A comment made only of a mention has no text but is not empty
+    if not clean or not (strip_tags(clean).strip() or BeautifulSoup(clean, "html.parser").find("mention-component")):
         return None, "comment_html cannot be empty"
     return clean, None
 

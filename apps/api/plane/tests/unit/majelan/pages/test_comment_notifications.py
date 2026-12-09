@@ -165,3 +165,9 @@ def test_only_mentioned_recipients_get_a_slack_dm(project, page, actor):
         run(comment, "created")
     dms.assert_called_once()
     assert dms.call_args.args[1] == [str(bob.id)]
+
+
+def test_invalid_mention_ids_are_dropped(project, page, owner, actor):
+    bad = '<mention-component entity_name="user_mention" entity_identifier="not-a-uuid"></mention-component>'
+    _, comment = thread_of(page, project, actor, f"<p>{bad}</p>" + mention(owner))
+    assert recipients(comment, "created", None) == {str(owner.id): "mentioned"}

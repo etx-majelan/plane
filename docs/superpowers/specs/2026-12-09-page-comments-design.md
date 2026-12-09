@@ -53,7 +53,7 @@ Approval (chosen by the user): an open thread blocks Approved, over only showing
 
 - See threads and comments: anyone who can see the page (`ProjectPagePermission`, GET).
 - Open a thread, reply, edit or delete one's own comment: project admins and members who can see the page. Guests only read. Opening a thread writes the mark into the Yjs document, and the live server opens pages read-only for guests (`live-access`, `read_only` is true only for a guest who is not the owner). Replies go through the API only, but they follow the same rule so a guest is never half able to comment.
-- A locked page still accepts new threads from admins and members: the lock is enforced by the editor, not by live, and the mark is applied by a command, not by typing. The mark changes no text.
+- A locked page shows no Comment button, because its editor is read-only. Its existing threads can still be answered and resolved; a new thread can only be opened through the API.
 - An archived page: threads are read-only (no new thread, reply, edit, delete, resolve).
 - Resolve and reopen: the thread's author, the page owner and project admins.
 - Delete a comment: its author, and project admins. Deleting the first comment of a thread deletes the thread (soft delete), and its mark becomes plain text.

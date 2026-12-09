@@ -99,3 +99,12 @@ def test_empty_body_has_no_empty_section_and_is_still_sent(client):
     kwargs = client.chat_postMessage.call_args.kwargs
     sections = [b["text"]["text"] for b in kwargs["blocks"] if b["type"] == "section"]
     assert len(sections) == 2 and all(sections) and kwargs["text"]
+
+
+def test_whitespace_only_body_has_no_section(client):
+    client.users_lookupByEmail.return_value = {"user": {"id": "U42"}}
+    with patch("plane.majelan.slack.User") as user_model:
+        user_model.objects.filter.return_value.values_list.return_value = ["bob@x.io"]
+        slack.send_mention_dms(make_comment("  \n "), ["u1"])
+    sections = [b for b in client.chat_postMessage.call_args.kwargs["blocks"] if b["type"] == "section"]
+    assert len(sections) == 2

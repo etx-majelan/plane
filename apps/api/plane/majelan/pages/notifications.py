@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from uuid import UUID
+
 from celery import shared_task
 
 from plane.app.permissions import ROLE
@@ -20,10 +22,18 @@ def can_open(page, project, user_id) -> bool:
     return visible_pages(member.member, project.id).filter(pk=page.pk).exists()
 
 
+def is_uuid(value) -> bool:
+    try:
+        UUID(str(value))
+        return True
+    except ValueError:
+        return False
+
+
 def recipients(comment, verb: str, old_html: str | None = None) -> dict:
     """{user_id: reason} for a comment: mentions, then earlier authors on a reply, then the owner on a new thread"""
     thread = comment.thread
-    reasons = {m: "mentioned" for m in get_new_comment_mentions(comment.comment_html, old_html)}
+    reasons = {m: "mentioned" for m in get_new_comment_mentions(comment.comment_html, old_html) if is_uuid(m)}
     if verb == "replied":
         for author in thread.comments.exclude(pk=comment.pk).values_list("created_by_id", flat=True):
             reasons.setdefault(str(author), "replied")

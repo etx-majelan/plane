@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { observable } from "mobx";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
@@ -61,17 +61,17 @@ export function usePageCommentPermissions(page: TPageInstance, workspaceSlug?: s
 /** Thread ids carried by marks in the document, polled: the editor offers no change event for them. */
 export function useDocThreadIds(editorRef: EditorRefApi | null, intervalMs: number) {
   const [ids, setIds] = useState<string[]>([]);
-  useEffect(() => {
+  const read = useCallback(() => {
     if (!editorRef) return;
-    const read = () => {
-      const next = editorRef.getCommentThreadIds();
-      setIds((prev) => (prev.join() === next.join() ? prev : next));
-    };
+    const next = editorRef.getCommentThreadIds();
+    setIds((prev) => (prev.join() === next.join() ? prev : next));
+  }, [editorRef]);
+  useEffect(() => {
     read();
     const timer = setInterval(read, intervalMs);
     return () => clearInterval(timer);
-  }, [editorRef, intervalMs]);
-  return ids;
+  }, [read, intervalMs]);
+  return { ids, refresh: read };
 }
 
 /** Editor side of the comments: the handler for the editor, highlights and refetch on unknown thread ids. */
@@ -82,7 +82,7 @@ export function usePageCommentEditorBinding(page: TPageInstance): TPageCommentHa
   const { data: threads, mutate } = usePageCommentThreads(page);
   const editorRef = page.editor.editorRef;
   const activeId = searchParams.get(THREAD_PARAM);
-  const docIds = useDocThreadIds(editorRef, 5000);
+  const { ids: docIds } = useDocThreadIds(editorRef, 5000);
   const refetched = useRef(new Set<string>());
 
   // A selection kept in the module-level box must not outlive its page's editor.

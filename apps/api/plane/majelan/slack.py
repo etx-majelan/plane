@@ -57,7 +57,7 @@ def message_blocks(comment) -> tuple[str, list]:
     page = thread.page
     actor = escape(getattr(comment.created_by, "display_name", None) or "Someone")
     page_name = escape(page.name or "Untitled")
-    body = comment.comment_stripped or ""
+    body = (comment.comment_stripped or "").strip()
     body = escape(body if len(body) <= MAX_COMMENT else body[:MAX_COMMENT] + "…")
     web_url = (settings.WEB_URL or "").rstrip("/")
     url = (

@@ -8,7 +8,7 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 
-from plane.db.models import Page
+from plane.db.models import Page, Project
 from plane.majelan.pages.comments import QUOTE_MAX
 from plane.majelan.pages.models import PageComment, PageCommentThread
 from plane.tests.contract.app.majelan.test_github_endpoints import client_for
@@ -57,11 +57,19 @@ def test_quote_is_truncated(member, project, page):
 
 
 def test_guest_reads_but_cannot_write(member, project, page):
+    Project.objects.filter(pk=project.pk).update(guest_view_all_features=True)
     guest = client_for(project, 5, "guest")
     start(member, page, project)
     assert len(guest.get(threads_url(page, project)).data) == 1
     response = guest.post(threads_url(page, project), {"quote": "q", "comment_html": HTML}, format="json")
     assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+def test_guest_without_guest_view_all_features_cannot_read(member, project, page):
+    Project.objects.filter(pk=project.pk).update(guest_view_all_features=False)
+    guest = client_for(project, 5, "guest")
+    start(member, page, project)
+    assert guest.get(threads_url(page, project)).status_code == status.HTTP_404_NOT_FOUND
 
 
 def test_private_page_of_another_user(member, project, create_user):
@@ -191,3 +199,9 @@ def test_failed_first_comment_leaves_no_thread(member, project, page):
         response = member.post(threads_url(page, project), body, format="json")
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert not PageCommentThread.objects.filter(page=page).exists()
+
+
+def test_mention_only_comment_is_accepted(member, project, page):
+    html = '<p><mention-component entity_name="user_mention" entity_identifier="%s"></mention-component></p>'
+    thread = start(member, page, project, html=html % page.owned_by_id)
+    assert "mention-component" in thread["comments"][0]["comment_html"]

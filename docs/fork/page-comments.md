@@ -24,7 +24,7 @@ Select a passage of a project page and open a thread on it, the way Notion comme
 | Delete a thread                        | Its author, project admins                          |
 
 - Guests only read: opening a thread writes a mark into the page, and guests open pages read-only.
-- A locked page still accepts new threads from admins and members, because a mark changes no text.
+- A locked page shows no Comment button, because its editor is read-only. Its existing threads can still be answered and resolved; a new thread can only be opened through the API.
 - An archived page is read-only for comments: no new thread, reply, edit, delete or resolve.
 
 ## Approving a page
