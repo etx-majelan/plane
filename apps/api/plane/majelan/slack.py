@@ -65,10 +65,12 @@ def message_blocks(comment) -> tuple[str, list]:
         f"?paneTab=comments&thread={thread.id}"
     )
     headline = f"{actor} mentioned you on *{page_name}*"
+    section = lambda text: {"type": "section", "text": {"type": "mrkdwn", "text": text}}  # noqa: E731
+    # Slack rejects a section with empty text, so a missing quote or body gets no block
     blocks = [
-        {"type": "section", "text": {"type": "mrkdwn", "text": headline}},
-        {"type": "section", "text": {"type": "mrkdwn", "text": f"> {escape(thread.quote)}"}},
-        {"type": "section", "text": {"type": "mrkdwn", "text": body}},
+        section(headline),
+        *([section(f"> {escape(thread.quote)}")] if thread.quote else []),
+        *([section(body)] if body else []),
         {
             "type": "actions",
             "elements": [{"type": "button", "text": {"type": "plain_text", "text": "Open the thread"}, "url": url}],
