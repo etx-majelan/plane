@@ -78,7 +78,7 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 
 ### Phase 4: images and CI
 
-- [x] Build only `plane/backend` and `plane/web`; admin, space and live are the upstream images copied to ECR under the fork tag (the chart renders `<image>:<planeVersion>` for every component).
+- [x] Build `plane/backend`, `plane/web` and `plane/live` (the live server must know the fork's editor marks); admin and space are the upstream images copied to ECR under the fork tag (the chart renders `<image>:<planeVersion>` for every component).
 - [x] arm64 images (our cluster runs arm64 nodes), built on native arm64 runners.
 - [x] Tag scheme: `v1.5.1-mx.N` (`.github/workflows/fork-images.yml`, see README "Releases and images").
 - [ ] CI: backend tests + contract tests + web build on PRs.
