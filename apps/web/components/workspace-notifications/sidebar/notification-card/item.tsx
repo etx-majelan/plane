@@ -54,6 +54,7 @@ export const NotificationItem = observer(function NotificationItem(props: TNotif
   const notificationTriggeredBy = notification.triggered_by_details || undefined;
 
   const handleNotificationIssuePeekOverview = async () => {
+    if (isSnoozeStateModalOpen || customSnoozeModal) return;
     if (isPageNotification) {
       const href = getPageCommentNotificationHref(workspaceSlug, notification);
       if (!href) return;
