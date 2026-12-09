@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from plane.app.permissions import ROLE
-from plane.db.models import ProjectMember
+from plane.db.models import Page, ProjectMember
 from plane.majelan.pages.models import PageComment, PageCommentThread
 from plane.utils.content_validator import validate_html_content
 from plane.utils.html_processor import strip_tags
@@ -60,6 +60,8 @@ def add_comment(thread, user, html: str, verb: str) -> PageComment:
 
 @transaction.atomic
 def create_thread(page, project_id, user, quote: str, html: str) -> PageCommentThread:
+    # Same row lock as set_status, so an Approve counting open threads cannot race a new one.
+    Page.objects.select_for_update().get(pk=page.pk)
     thread = PageCommentThread(
         page=page, project_id=project_id, workspace_id=page.workspace_id, quote=quote[:QUOTE_MAX]
     )
