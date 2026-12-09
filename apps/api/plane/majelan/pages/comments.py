@@ -49,6 +49,7 @@ def add_comment(thread, user, html: str, verb: str) -> PageComment:
     return comment
 
 
+@transaction.atomic
 def create_thread(page, project_id, user, quote: str, html: str) -> PageCommentThread:
     thread = PageCommentThread(
         page=page, project_id=project_id, workspace_id=page.workspace_id, quote=quote[:QUOTE_MAX]

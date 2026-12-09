@@ -10,6 +10,7 @@ from rest_framework import status
 
 from plane.db.models import Page
 from plane.majelan.pages.comments import QUOTE_MAX
+from plane.majelan.pages.models import PageComment, PageCommentThread
 from plane.tests.contract.app.majelan.test_github_endpoints import client_for
 from plane.tests.contract.app.majelan.test_page_status_endpoints import P, make_page
 
@@ -182,3 +183,11 @@ def test_list_queries_do_not_grow_with_threads(member, project, page, django_ass
         start(member, page, project)
     with django_assert_max_num_queries(8):
         assert len(member.get(threads_url(page, project)).data) == 3
+
+
+def test_failed_first_comment_leaves_no_thread(member, project, page):
+    body = {"quote": "q", "comment_html": HTML}
+    with patch.object(PageComment, "save", side_effect=RuntimeError):
+        response = member.post(threads_url(page, project), body, format="json")
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert not PageCommentThread.objects.filter(page=page).exists()
