@@ -131,7 +131,8 @@
     "in_review": "In review",
     "approved": "Approved",
     "rejected": "Rejected",
-    "update_failed": "The status could not be changed."
+    "update_failed": "The status could not be changed.",
+    "open_threads": "Resolve the {count} open {count, plural, one {discussion} other {discussions}} before approving"
   },
   "page_comments": {
     "reply_placeholder": "Reply…",

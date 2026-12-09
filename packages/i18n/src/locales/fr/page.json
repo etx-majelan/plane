@@ -131,7 +131,8 @@
     "in_review": "En relecture",
     "approved": "Approuvée",
     "rejected": "Rejetée",
-    "update_failed": "Le statut n’a pas pu être modifié."
+    "update_failed": "Le statut n’a pas pu être modifié.",
+    "open_threads": "Résolvez {count, plural, one {la discussion ouverte} other {les # discussions ouvertes}} avant d’approuver"
   },
   "page_comments": {
     "reply_placeholder": "Répondre…",

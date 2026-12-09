@@ -25,7 +25,7 @@ import type { TPageInstance } from "@/store/pages/base-page";
 export const pageCommentService = new PageCommentService();
 
 // Same names as PAGE_NAVIGATION_PANE_TABS_QUERY_PARAM / ..._VERSION_QUERY_PARAM; importing them would loop.
-const PANE_TAB_PARAM = "paneTab";
+export const PANE_TAB_PARAM = "paneTab";
 const VERSION_PARAM = "version";
 export const THREAD_PARAM = "thread";
 

@@ -5,7 +5,7 @@
  */
 
 /** What a failed call of the fork's services throws: the HTTP status and the body, whose `error` is the server's reason. */
-export type TMajelanServiceError = { status?: number; error?: string };
+export type TMajelanServiceError = { status?: number; error?: string; open_threads?: number };
 
 export const rethrow = (err: { response?: { status?: number; data?: object } }): never => {
   throw { status: err?.response?.status, ...err?.response?.data } as TMajelanServiceError;
