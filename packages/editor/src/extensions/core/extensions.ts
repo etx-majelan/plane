@@ -14,6 +14,6 @@ export type TCoreAdditionalExtensionsProps = Pick<
   "disabledExtensions" | "flaggedExtensions" | "fileHandler" | "extendedEditorProps"
 >;
 
-export const CoreEditorAdditionalExtensions = (_props: TCoreAdditionalExtensionsProps): Extensions => {
-  return [PageCommentMark];
+export const CoreEditorAdditionalExtensions = (props: TCoreAdditionalExtensionsProps): Extensions => {
+  return [PageCommentMark.configure({ commentHandler: props.extendedEditorProps?.commentHandler })];
 };

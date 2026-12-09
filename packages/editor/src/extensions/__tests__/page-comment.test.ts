@@ -6,11 +6,12 @@
 
 import { Editor } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getAllDocumentFormatsFromDocumentEditorBinaryData,
   getBinaryDataFromDocumentEditorHTMLString,
 } from "../../server";
+import { getEditorRefHelpers } from "@/helpers/editor-ref";
 import { PageCommentMark } from "../page-comment";
 
 describe("PageCommentMark", () => {
@@ -72,5 +73,80 @@ describe("PageCommentMark", () => {
     const typed = editor.state.doc.nodeAt(4);
     expect(typed?.text).toContain("x");
     expect(typed?.marks.some((mark) => mark.type.name === "pageComment")).toBe(false);
+  });
+});
+
+describe("page comment editor API", () => {
+  let editor: Editor;
+  const onAddComment = vi.fn();
+  const onThreadClick = vi.fn();
+  const create = (content: string, editable = true) => {
+    editor = new Editor({
+      element: document.createElement("div"),
+      content,
+      editable,
+      extensions: [StarterKit, PageCommentMark.configure({ commentHandler: { onAddComment, onThreadClick } })],
+    });
+    return getEditorRefHelpers({ editor, getEditorMetaData: () => ({}) as never, provider: undefined });
+  };
+  afterEach(() => {
+    editor.destroy();
+    vi.clearAllMocks();
+  });
+
+  it("sets the mark on a non-editable editor", () => {
+    const api = create("<p>hello world</p>", false);
+    expect(api.setCommentMark("t1", { from: 1, to: 6 })).toBe(true);
+    expect(editor.getHTML()).toContain('<span data-comment-thread-id="t1">hello</span>');
+  });
+
+  it("maps the pending range through later edits", () => {
+    const api = create("<p>hello world</p>");
+    editor.commands.setTextSelection({ from: 7, to: 12 });
+    expect(editor.commands.startPageComment()).toBe(true);
+    expect(onAddComment).toHaveBeenCalledWith({ from: 7, to: 12, text: "world" });
+    editor.commands.insertContentAt(1, "ab");
+    expect(api.setCommentMark("t1", { from: 7, to: 12 })).toBe(true);
+    expect(editor.getHTML()).toContain('<span data-comment-thread-id="t1">world</span>');
+  });
+
+  it("returns false when the range was deleted", () => {
+    const api = create("<p>hello world</p>");
+    editor.commands.setTextSelection({ from: 7, to: 12 });
+    editor.commands.startPageComment();
+    editor.commands.deleteRange({ from: 6, to: 12 });
+    expect(api.setCommentMark("t1", { from: 7, to: 12 })).toBe(false);
+    expect(editor.getHTML()).not.toContain("data-comment-thread-id");
+  });
+
+  it("does not start a comment in a code block", () => {
+    create("<pre><code>code</code></pre>");
+    editor.commands.setTextSelection({ from: 1, to: 4 });
+    expect(editor.commands.startPageComment()).toBe(false);
+    expect(onAddComment).not.toHaveBeenCalled();
+  });
+
+  it("lists thread ids once, in document order", () => {
+    const api = create(
+      '<p><span data-comment-thread-id="b">x</span> <span data-comment-thread-id="a">y</span> <span data-comment-thread-id="b">z</span></p>'
+    );
+    expect(api.getCommentThreadIds()).toEqual(["b", "a"]);
+  });
+
+  it("ignores foreign thread ids when highlighting", () => {
+    const api = create('<p><span data-comment-thread-id="t1">x</span> <span data-comment-thread-id="t9">y</span></p>');
+    api.setCommentHighlights(["t1"], "t1");
+    const marked = editor.view.dom.querySelectorAll(".page-comment");
+    expect(marked).toHaveLength(1);
+    expect(marked[0].textContent).toBe("x");
+    expect(marked[0].classList.contains("page-comment--active")).toBe(true);
+  });
+
+  it("reports a click on a highlighted thread", () => {
+    const api = create('<p><span data-comment-thread-id="t1">x</span></p>');
+    api.setCommentHighlights(["t1"], null);
+    const target = editor.view.dom.querySelector(".page-comment") as HTMLElement;
+    editor.view.someProp("handleClick", (f) => f(editor.view, 1, { target } as unknown as MouseEvent));
+    expect(onThreadClick).toHaveBeenCalledWith("t1");
   });
 });
