@@ -5,7 +5,9 @@
  */
 
 import { Editor } from "@tiptap/core";
+import { Collaboration } from "@tiptap/extension-collaboration";
 import { StarterKit } from "@tiptap/starter-kit";
+import * as Y from "yjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getAllDocumentFormatsFromDocumentEditorBinaryData,
@@ -85,8 +87,9 @@ describe("page comment editor API", () => {
       element: document.createElement("div"),
       content,
       editable,
-      extensions: [StarterKit, PageCommentMark.configure({ commentHandler: { onAddComment, onThreadClick } })],
+      extensions: [StarterKit, PageCommentMark],
     });
+    editor.storage.pageComment.commentHandler = { onAddComment, onThreadClick };
     return getEditorRefHelpers({ editor, getEditorMetaData: () => ({}) as never, provider: undefined });
   };
   afterEach(() => {
@@ -148,5 +151,40 @@ describe("page comment editor API", () => {
     const target = editor.view.dom.querySelector(".page-comment") as HTMLElement;
     editor.view.someProp("handleClick", (f) => f(editor.view, 1, { target } as unknown as MouseEvent));
     expect(onThreadClick).toHaveBeenCalledWith("t1");
+  });
+});
+
+describe("page comment range in a collaborative editor", () => {
+  it("survives a remote edit and gives up on deleted text", () => {
+    const ydoc = new Y.Doc();
+    const make = () =>
+      new Editor({
+        element: document.createElement("div"),
+        extensions: [
+          StarterKit.configure({ undoRedo: false }),
+          PageCommentMark,
+          Collaboration.configure({ document: ydoc }),
+        ],
+      });
+    const editor = make();
+    const onAddComment = vi.fn();
+    editor.storage.pageComment.commentHandler = { onAddComment, onThreadClick: vi.fn() };
+    editor.commands.setContent("<p>hello world</p>");
+    const api = getEditorRefHelpers({ editor, getEditorMetaData: () => ({}) as never, provider: undefined });
+
+    editor.commands.setTextSelection({ from: 7, to: 12 });
+    editor.commands.startPageComment();
+    // remote-style edit: another origin inserts at the start; the view gets a whole-document replace
+    const paragraph = ydoc.getXmlFragment("default").get(0) as Y.XmlElement;
+    const text = paragraph.get(0) as Y.XmlText;
+    ydoc.transact(() => text.insert(0, "ab"), "remote");
+    expect(api.setCommentMark("t1", { from: 7, to: 12 })).toBe(true);
+    expect(editor.getHTML()).toContain('<span data-comment-thread-id="t1">world</span>');
+
+    editor.commands.setTextSelection({ from: 3, to: 8 });
+    editor.commands.startPageComment();
+    ydoc.transact(() => text.delete(0, 12), "remote");
+    expect(api.setCommentMark("t2", { from: 3, to: 8 })).toBe(false);
+    editor.destroy();
   });
 });
