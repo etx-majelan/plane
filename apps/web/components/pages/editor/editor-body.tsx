@@ -38,6 +38,7 @@ import { useRealtimePageEvents } from "@/hooks/use-realtime-page-events";
 import type { TExtendedEditorExtensionsConfig } from "@/hooks/pages";
 import type { EPageStoreType } from "@/hooks/store";
 import { useEditorFlagging } from "@/hooks/use-editor-flagging";
+import { usePageCommentEditorBinding } from "@/components/majelan/pages/comments/use-page-comments";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 // local imports
@@ -165,6 +166,8 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
     }),
     [fontSize, fontStyle, isFullWidth]
   );
+
+  const commentHandler = usePageCommentEditorBinding(page);
 
   // Use the new hook to handle page events
   const { updatePageProperties } = useRealtimePageEvents({
@@ -304,7 +307,7 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
               menu: getAIMenu,
             }}
             onAssetChange={updateAssetsList}
-            extendedEditorProps={extendedEditorProps}
+            extendedEditorProps={{ ...extendedEditorProps, commentHandler }}
             isFetchingFallbackBinary={isFetchingFallbackBinary}
           />
         </div>

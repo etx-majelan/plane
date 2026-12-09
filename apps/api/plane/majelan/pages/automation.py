@@ -9,6 +9,7 @@ from django.db import transaction
 from plane.db.models import Issue, Page, ProjectMember, ProjectPage
 from plane.majelan.github.automation import _first_state_id, advance
 from plane.majelan.github.keys import find_keys, resolve_keys
+from plane.majelan.pages.comments import open_thread_count
 from plane.majelan.pages.models import PageStatus, PageStatusSettings
 
 STATUSES = tuple(PageStatus.Status.values)
@@ -46,14 +47,24 @@ def title_work_items(page, user, title: str | None = None) -> list[Issue]:
     return [issue for issue in resolved.values() if issue.project_id in project_ids]
 
 
+class OpenThreads(Exception):
+    def __init__(self, count: int):
+        super().__init__(count)
+        self.count = count
+
+
 def set_status(page, status: str, actor, title: str | None = None) -> list:
-    """Store the status and move the title's work items to its mapped state; returns the ids moved"""
+    """Store the status and move the title's work items to its mapped state; returns the ids moved.
+
+    Raises OpenThreads when approving a page that still has open comment threads."""
     with transaction.atomic():
         # Two status changes at once queue here, so the second sees the first's status as the old one.
         locked = Page.objects.select_for_update().only("id", "name").get(pk=page.pk)
         old = page_status(page)
         if status == old:
             return []
+        if status == PageStatus.Status.APPROVED and (open_threads := open_thread_count(page)):
+            raise OpenThreads(open_threads)
         PageStatus.objects.update_or_create(page=page, defaults={"status": status})
         return advance(
             [issue.id for issue in title_work_items(page, actor, locked.name if title is None else title)],

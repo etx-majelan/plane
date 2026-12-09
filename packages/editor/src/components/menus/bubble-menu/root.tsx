@@ -13,6 +13,7 @@ import type { BubbleMenuProps } from "@tiptap/react/menus";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 // plane imports
 import { Icon } from "@makeplane/propel/components/icon";
+import { ChatOutline } from "@makeplane/propel/icons";
 import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarSeparator } from "@makeplane/propel/elements/toolbar";
 // components
 import type { EditorMenuItem } from "@/components/menus";
@@ -79,7 +80,7 @@ type Props = {
 };
 
 export function EditorBubbleMenu(props: Props) {
-  const { editor } = props;
+  const { editor, extendedEditorProps } = props;
   // states
   const [isSelecting, setIsSelecting] = useState(false);
   // refs
@@ -114,6 +115,15 @@ export function EditorBubbleMenu(props: Props) {
       color: COLORS_LIST.find((c) => TextColorItem(currentEditor).isActive({ color: c.key })),
       backgroundColor: COLORS_LIST.find((c) => BackgroundColorItem(currentEditor).isActive({ color: c.key })),
     }),
+  });
+
+  const canComment = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) =>
+      !!extendedEditorProps?.commentHandler &&
+      !currentEditor.state.selection.empty &&
+      !currentEditor.isActive(CORE_EXTENSIONS.CODE_BLOCK) &&
+      !currentEditor.isActive(CORE_EXTENSIONS.CODE_INLINE),
   });
 
   const basicFormattingOptions = editorState.code
@@ -265,6 +275,23 @@ export function EditorBubbleMenu(props: Props) {
               ))}
             </ToolbarGroup>
             {!editorState.code && <ToolbarSeparator aria-hidden="true" />}
+            {canComment && (
+              <>
+                <ToolbarButton
+                  type="button"
+                  size="sm"
+                  labeled={false}
+                  aria-label="Comment"
+                  onClick={(e) => {
+                    editor.commands.startPageComment();
+                    e.stopPropagation();
+                  }}
+                >
+                  <Icon icon={ChatOutline} />
+                </ToolbarButton>
+                <ToolbarSeparator aria-hidden="true" />
+              </>
+            )}
             <TextAlignmentSelector editor={editor} editorState={editorState} />
           </Toolbar>
         </div>

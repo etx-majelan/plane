@@ -13,7 +13,14 @@ from plane.app.views.base import BaseAPIView
 from plane.db.models import Issue, Page, Project
 from plane.majelan.github.keys import find_keys
 from plane.majelan.github.views import bad_request, validate_state_mapping
-from plane.majelan.pages.automation import STATUSES, effective_mapping, page_status, set_status, title_work_items
+from plane.majelan.pages.automation import (
+    STATUSES,
+    OpenThreads,
+    effective_mapping,
+    page_status,
+    set_status,
+    title_work_items,
+)
 from plane.majelan.pages.models import PageStatus, PageStatusSettings
 
 
@@ -72,7 +79,13 @@ class PageStatusEndpoint(BaseAPIView):
             return bad_request("title is a string")
         if page.archived_at:
             return bad_request("An archived page cannot change status")
-        set_status(page, new_status, request.user, title)
+        try:
+            set_status(page, new_status, request.user, title)
+        except OpenThreads as error:
+            return Response(
+                {"error": "Resolve the page's open discussions first", "open_threads": error.count},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(status_detail(page, request.user, title))
 
 

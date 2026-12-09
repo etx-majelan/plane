@@ -46,7 +46,11 @@ def release_lock(lock_id):
 @shared_task
 def stack_email_notification():
     # get all email notifications
-    email_notifications = EmailNotificationLog.objects.filter(processed_at__isnull=True).order_by("receiver").values()
+    email_notifications = (
+        EmailNotificationLog.objects.filter(processed_at__isnull=True, entity_name="issue")
+        .order_by("receiver")
+        .values()
+    )
 
     # Create the below format for each of the issues
     # {"issue_id" : { "actor_id1": [ { data }, { data } ], "actor_id2": [ { data }, { data } ] }}

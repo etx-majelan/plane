@@ -14,6 +14,7 @@ from django.utils import timezone
 
 # Module imports
 from plane.db.models import Page, PageVersion
+from plane.majelan.pages.comments import strip_comment_marks
 from plane.utils.exception_logger import log_exception
 
 PAGE_VERSION_TASK_TIMEOUT = 600
@@ -30,7 +31,8 @@ def track_page_version(page_id, existing_instance, user_id):
 
 
         # Create a version if description_html is updated
-        if current_instance.get("description_html") != page.description_html:
+        # Comment marks are not content: a save that only adds or removes one makes no version.
+        if strip_comment_marks(current_instance.get("description_html")) != strip_comment_marks(page.description_html):
             # Fetch the latest page version
             page_version = PageVersion.objects.filter(page_id=page_id).order_by("-last_saved_at").first()
 
@@ -42,7 +44,7 @@ def track_page_version(page_id, existing_instance, user_id):
             ):
                 page_version.description_html = page.description_html
                 page_version.description_binary = page.description_binary
-                page_version.description_json = page.description
+                page_version.description_json = page.description_json
                 page_version.description_stripped = page.description_stripped
                 page_version.sub_pages_data = sub_pages
                 page_version.save(
@@ -60,7 +62,7 @@ def track_page_version(page_id, existing_instance, user_id):
                 PageVersion.objects.create(
                     page_id=page_id,
                     workspace_id=page.workspace_id,
-                    description_json=page.description,
+                    description_json=page.description_json,
                     description_html=page.description_html,
                     description_binary=page.description_binary,
                     description_stripped=page.description_stripped,

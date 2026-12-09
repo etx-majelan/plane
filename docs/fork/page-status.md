@@ -6,6 +6,7 @@ A project page has a status: Draft, In review, Approved or Rejected. Put a work 
 
 - Write the work item's key in the page title, for example "OPS-42 Backup plan for the build cache". The page header then shows the status menu next to the lock, and a link to each work item the title names.
 - Change the status from the menu when the page is ready for review, approved or rejected. Project admins and members can change it on any page they can edit. A locked page can change status; an archived one cannot.
+- A page with open [comment threads](page-comments.md) cannot be set to Approved: resolve them first. The menu says how many are open and opens the Comments tab.
 - A key written in the page body only links the page: it shows in that work item's Pages section and moves nothing, so a plan can cite the work items it plans without moving them.
 - Each work item has a Pages section, after Development, listing the pages of its project that cite its key and that you can open, with their status. Pages whose title names the work item come first, marked "Moves this work item". Guests do not see the section.
 

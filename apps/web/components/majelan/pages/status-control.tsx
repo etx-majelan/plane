@@ -6,7 +6,7 @@
 
 import { observer } from "mobx-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 // plane imports
 import { Badge } from "@makeplane/propel/components/badge";
@@ -20,6 +20,9 @@ import { generateWorkItemLink } from "@plane/utils";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
 import useDebounce from "@/hooks/use-debounce";
+import { useQueryParams } from "@/hooks/use-query-params";
+// local imports
+import { PANE_TAB_PARAM } from "./comments/use-page-comments";
 // services
 import type { TMajelanServiceError } from "@/services/majelan/error";
 import { PageStatusService, pageStatusKey, workItemPagesKey } from "@/services/majelan/page-status.service";
@@ -47,6 +50,8 @@ export const PageStatusControl = observer(function PageStatusControl({ page }: {
   const { workspaceSlug, projectId } = useParams<{ workspaceSlug?: string; projectId?: string }>();
   const { t } = useTranslation();
   const { getProjectIdentifierById } = useProject();
+  const router = useRouter();
+  const { updateQueryParams } = useQueryParams();
   const { mutate: mutateKey } = useSWRConfig();
   // The title on screen, which Plane saves seconds later: the links follow it once typing pauses.
   const title = useDebounce(page.name, 1000);
@@ -65,13 +70,18 @@ export const PageStatusControl = observer(function PageStatusControl({ page }: {
       revalidate: false,
     })
       .then((detail) => detail?.work_items.forEach((workItem) => void mutateKey(workItemPagesKey(workItem.id))))
-      .catch((err: TMajelanServiceError) =>
+      .catch((err: TMajelanServiceError) => {
+        // Only the approval gate (400 with a count) sends the user to the open threads.
+        const openThreads = err?.status === 400 ? err.open_threads : undefined;
+        if (openThreads) router.push(updateQueryParams({ paramsToAdd: { [PANE_TAB_PARAM]: "comments" } }));
         setToast({
           type: "error",
           title: t("common.error.label"),
-          message: err?.error ?? t("page_status.update_failed"),
-        })
-      );
+          message: openThreads
+            ? t("page_status.open_threads", { count: openThreads })
+            : (err?.error ?? t("page_status.update_failed")),
+        });
+      });
 
   return (
     <div className="flex items-center gap-1">

@@ -28,8 +28,8 @@ export type TNotificationIssueLite = {
 };
 
 export type TNotificationData = {
-  issue: TNotificationIssueLite | undefined;
-  issue_activity: {
+  issue?: TNotificationIssueLite | undefined;
+  issue_activity?: {
     id: string | undefined;
     actor: string | undefined;
     field: string | undefined;
@@ -37,6 +37,14 @@ export type TNotificationData = {
     verb: "created" | "updated" | "deleted";
     new_value: string | undefined;
     old_value: string | undefined;
+  };
+  // page comment notifications (fork) carry these instead of issue/issue_activity
+  page?: { id: string; name: string | undefined; project_id: string | undefined };
+  page_comment?: {
+    thread_id: string;
+    comment_id: string;
+    quote: string | undefined;
+    verb: "mentioned" | "replied" | "created";
   };
 };
 

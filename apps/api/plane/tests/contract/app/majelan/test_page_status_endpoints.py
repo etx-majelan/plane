@@ -10,6 +10,7 @@ from rest_framework import status
 
 from plane.db.models import Issue, Page, ProjectPage, State
 from plane.majelan.pages.automation import set_status
+from plane.majelan.pages.models import PageCommentThread
 from plane.tests.contract.app.majelan.test_github_endpoints import client_for
 
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
@@ -155,3 +156,34 @@ def test_rename_moves_nothing(session_client, project, states, issue, create_use
     assert response.status_code == status.HTTP_200_OK
     issue.refresh_from_db()
     assert issue.state_id == states["backlog"].id
+
+
+def open_threads(page, project, count):
+    for _ in range(count):
+        PageCommentThread.objects.create(page=page, project=project, workspace=project.workspace, quote="q")
+
+
+def test_approved_refused_with_open_threads(session_client, project, states, issue, create_user):
+    page = make_page(f"MJP-{issue.sequence_id} plan", create_user, project)
+    open_threads(page, project, 2)
+    response = session_client.patch(status_url(page, project), {"status": "approved"}, format="json")
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.data == {"error": "Resolve the page's open discussions first", "open_threads": 2}
+    assert session_client.get(status_url(page, project)).data["status"] == "draft"
+    issue.refresh_from_db()
+    assert issue.state_id == states["backlog"].id
+
+
+def test_rejected_allowed_with_open_threads(session_client, project, states, create_user):
+    page = make_page("Plan", create_user, project)
+    open_threads(page, project, 1)
+    response = session_client.patch(status_url(page, project), {"status": "rejected"}, format="json")
+    assert response.status_code == status.HTTP_200_OK
+
+
+def test_approved_after_resolving(session_client, project, states, create_user):
+    page = make_page("Plan", create_user, project)
+    open_threads(page, project, 1)
+    PageCommentThread.objects.filter(page=page).update(resolved_at=timezone.now())
+    response = session_client.patch(status_url(page, project), {"status": "approved"}, format="json")
+    assert response.status_code == status.HTTP_200_OK

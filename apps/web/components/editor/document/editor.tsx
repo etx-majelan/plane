@@ -38,6 +38,8 @@ type DocumentEditorWrapperProps = MakeOptional<
       }
   );
 
+const NO_EXTENDED_PROPS: IEditorPropsExtended = {};
+
 export const DocumentEditor = forwardRef(function DocumentEditor(
   props: DocumentEditorWrapperProps,
   ref: React.ForwardedRef<EditorRefApi>
@@ -45,7 +47,7 @@ export const DocumentEditor = forwardRef(function DocumentEditor(
   const {
     containerClassName,
     editable,
-    extendedEditorProps,
+    extendedEditorProps = NO_EXTENDED_PROPS,
     workspaceSlug,
     workspaceId,
     projectId,

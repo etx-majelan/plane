@@ -120,7 +120,7 @@ export const PageNavigationPaneRoot = observer(function PageNavigationPaneRoot(p
         ) : showNavigationTabs ? (
           <Tabs variant="contained" stretch="full" layout="fill" value={activeTab} onValueChange={handleTabChange}>
             <div className="flex h-full w-full flex-col">
-              <PageNavigationPaneTabsList />
+              <PageNavigationPaneTabsList page={page} />
               <PageNavigationPaneTabPanelsRoot page={page} />
             </div>
           </Tabs>

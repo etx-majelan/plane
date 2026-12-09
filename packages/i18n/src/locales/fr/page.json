@@ -131,6 +131,30 @@
     "in_review": "En relecture",
     "approved": "Approuvée",
     "rejected": "Rejetée",
-    "update_failed": "Le statut n’a pas pu être modifié."
+    "update_failed": "Le statut n’a pas pu être modifié.",
+    "open_threads": "Résolvez {count, plural, one {la discussion ouverte} other {les # discussions ouvertes}} avant d’approuver"
+  },
+  "page_comments": {
+    "reply_placeholder": "Répondre…",
+    "new_placeholder": "Écrire un commentaire…",
+    "resolve": "Résoudre",
+    "reopen": "Rouvrir",
+    "removed_passage": "Passage supprimé",
+    "resolved_section": "Résolus",
+    "empty": "Aucun commentaire. Sélectionnez du texte puis cliquez sur Commenter.",
+    "delete_thread": "Supprimer le fil",
+    "delete_thread_confirm": "Cela supprime le fil et toutes ses réponses.",
+    "delete_comment": "Supprimer le commentaire",
+    "delete_comment_confirm": "Cela supprime le commentaire.",
+    "unknown_author": "Quelqu’un",
+    "failed": "L’action sur le commentaire a échoué.",
+    "passage_lost": "Le passage a été modifié entre-temps : le fil est classé sous « Passage supprimé ».",
+    "load_failed": "Impossible de charger les commentaires.",
+    "actions": "Actions du commentaire",
+    "notification": {
+      "mentioned": "vous a mentionné dans un commentaire",
+      "replied": "a répondu à un fil de commentaires",
+      "created": "a commenté votre page"
+    }
   }
 }

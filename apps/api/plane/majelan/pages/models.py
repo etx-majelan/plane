@@ -30,3 +30,34 @@ class PageStatusSettings(BaseModel):
 
     class Meta:
         db_table = "majelan_page_status_settings"
+
+
+class PageCommentThread(BaseModel):
+    """An inline comment thread anchored to a quoted span of a page"""
+
+    page = models.ForeignKey("db.Page", related_name="majelan_comment_threads", on_delete=models.CASCADE)
+    project = models.ForeignKey("db.Project", related_name="majelan_comment_threads", on_delete=models.CASCADE)
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_comment_threads", on_delete=models.CASCADE)
+    quote = models.TextField(blank=True, default="")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        "db.User", related_name="majelan_resolved_comment_threads", null=True, blank=True, on_delete=models.SET_NULL
+    )
+
+    @property
+    def is_open(self):
+        return self.resolved_at is None
+
+    class Meta:
+        db_table = "majelan_page_comment_threads"
+        indexes = [models.Index(fields=["page", "deleted_at"], name="majelan_thread_page_deleted")]
+
+
+class PageComment(BaseModel):
+    thread = models.ForeignKey(PageCommentThread, related_name="comments", on_delete=models.CASCADE)
+    comment_html = models.TextField(blank=True, default="")
+    comment_stripped = models.TextField(blank=True, default="")
+    edited_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "majelan_page_comments"

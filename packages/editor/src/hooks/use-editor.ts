@@ -122,6 +122,14 @@ export const useEditor = (props: TEditorHookProps) => {
     }
   }, [editor, value, id]);
 
+  // the editor is not rebuilt when the comment handler changes: hand it over to the extension's storage
+  const commentHandler = extendedEditorProps?.commentHandler;
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && editor.storage.pageComment) {
+      editor.storage.pageComment.commentHandler = commentHandler;
+    }
+  }, [editor, commentHandler]);
+
   // update assets upload status
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;

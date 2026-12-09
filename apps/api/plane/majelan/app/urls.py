@@ -7,6 +7,7 @@ from django.urls import path
 from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.github import views as github
 from plane.majelan.github.webhook import GithubWebhookEndpoint
+from plane.majelan.pages import comment_views as comments
 from plane.majelan.pages import views as pages
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
@@ -119,5 +120,21 @@ urlpatterns = (
         path(P + "pages/<uuid:page_id>/status/", pages.PageStatusEndpoint.as_view(), name="page-status"),
         path(P + "issues/<uuid:issue_id>/pages/", pages.IssuePagesEndpoint.as_view(), name="issue-pages"),
         path(P + "page-status/", pages.PageStatusSettingsEndpoint.as_view(), name="page-status-settings"),
+        path(P + "pages/<uuid:page_id>/comment-threads/", comments.PageThreadsEndpoint.as_view(), name="page-threads"),
+        path(
+            P + "pages/<uuid:page_id>/comment-threads/<uuid:thread_id>/",
+            comments.PageThreadEndpoint.as_view(),
+            name="page-thread",
+        ),
+        path(
+            P + "pages/<uuid:page_id>/comment-threads/<uuid:thread_id>/comments/",
+            comments.ThreadCommentsEndpoint.as_view(),
+            name="page-thread-comments",
+        ),
+        path(
+            P + "pages/<uuid:page_id>/comment-threads/<uuid:thread_id>/comments/<uuid:comment_id>/",
+            comments.ThreadCommentEndpoint.as_view(),
+            name="page-thread-comment",
+        ),
     ]
 )
