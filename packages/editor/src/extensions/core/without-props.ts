@@ -5,5 +5,6 @@
  */
 
 import type { Extensions } from "@tiptap/core";
+import { PageCommentMark } from "@/extensions/page-comment";
 
-export const CoreEditorAdditionalExtensionsWithoutProps: Extensions = [];
+export const CoreEditorAdditionalExtensionsWithoutProps: Extensions = [PageCommentMark];
