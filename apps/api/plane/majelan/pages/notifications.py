@@ -4,18 +4,18 @@
 
 from celery import shared_task
 
+from plane.app.permissions import ROLE
 from plane.bgtasks.notification_task import get_new_comment_mentions
 from plane.db.models import Notification, Project, ProjectMember
 from plane.majelan.pages.models import PageComment
 from plane.majelan.pages.views import visible_pages
-
-GUEST_ROLE = 5
+from plane.majelan.slack import send_mention_dms
 
 
 def can_open(page, project, user_id) -> bool:
     """Whether the user may open the page: an active member, a guest only with guest_view_all_features"""
     member = ProjectMember.objects.filter(project=project, member_id=user_id, is_active=True).first()
-    if member is None or (member.role == GUEST_ROLE and not project.guest_view_all_features):
+    if member is None or (member.role == ROLE.GUEST.value and not project.guest_view_all_features):
         return False
     return visible_pages(member.member, project.id).filter(pk=page.pk).exists()
 
@@ -45,6 +45,7 @@ def page_comment_notifications(comment_id: str, verb: str, old_html: str | None 
         "page_comment": {"thread_id": str(thread.id), "comment_id": str(comment.id), "quote": thread.quote},
     }
     # No EmailNotificationLog row: the email task treats every log as a work item.
+    rows = recipients(comment, verb, old_html)
     Notification.objects.bulk_create(
         [
             Notification(
@@ -59,6 +60,7 @@ def page_comment_notifications(comment_id: str, verb: str, old_html: str | None 
                 message_stripped=comment.comment_stripped,
                 data={**data, "page_comment": {**data["page_comment"], "verb": reason}},
             )
-            for user_id, reason in recipients(comment, verb, old_html).items()
+            for user_id, reason in rows.items()
         ]
     )
+    send_mention_dms(comment, [uid for uid, reason in rows.items() if reason == "mentioned"])

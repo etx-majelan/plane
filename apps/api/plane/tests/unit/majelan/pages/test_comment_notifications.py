@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from unittest.mock import patch
+
 import pytest
 from rest_framework import status
 
@@ -137,8 +139,6 @@ def test_edit_notifies_only_new_mentions(project, page, owner, actor):
 
 
 def test_queue_runs_the_task_on_commit(project, page, actor, django_capture_on_commit_callbacks):
-    from unittest.mock import patch
-
     with patch("plane.majelan.pages.notifications.page_comment_notifications.delay") as delay:
         with django_capture_on_commit_callbacks(execute=True):
             thread, comment = thread_of(page, project, actor)
@@ -156,3 +156,12 @@ def test_list_and_unread_count_return_page_rows(project, page, owner, actor):
     assert [n["entity_name"] for n in listed.data] == ["page"]
     count = api.get(f"/api/workspaces/{slug}/users/notifications/unread/")
     assert count.data["total_unread_notifications_count"] == 1
+
+
+def test_only_mentioned_recipients_get_a_slack_dm(project, page, actor):
+    bob = make_user(project, "bob")
+    thread, comment = thread_of(page, project, actor, mention(bob))
+    with patch("plane.majelan.pages.notifications.send_mention_dms") as dms:
+        run(comment, "created")
+    dms.assert_called_once()
+    assert dms.call_args.args[1] == [str(bob.id)]
