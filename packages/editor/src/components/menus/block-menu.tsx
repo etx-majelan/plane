@@ -16,7 +16,7 @@ import {
 } from "@floating-ui/react";
 import type { Editor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CopyOutline, DeleteOutline } from "@makeplane/propel/icons";
+import { ChatOutline, CopyOutline, DeleteOutline } from "@makeplane/propel/icons";
 import { Icon } from "@makeplane/propel/components/icon";
 import { MenuItemContent, MenuItemTitle, MenuPopup } from "@makeplane/propel/elements/menu";
 import type { ISvgIcons } from "@plane/blocks/icons";
@@ -201,6 +201,15 @@ export function BlockMenu(props: Props) {
             console.error(error.message);
           }
         }
+      },
+    },
+    {
+      icon: ChatOutline,
+      key: "comment",
+      label: "Comment",
+      isDisabled: !editor.can().startPageComment(),
+      onClick: (_e) => {
+        editor.commands.startPageComment();
       },
     },
     ...getNodeOptions(editor),

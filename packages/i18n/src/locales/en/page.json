@@ -141,7 +141,7 @@
     "reopen": "Reopen",
     "removed_passage": "Passage removed",
     "resolved_section": "Resolved",
-    "empty": "No comments yet. Select some text and click Comment.",
+    "empty": "No comments yet. Select some text, or open a block's ⠿ menu, and click Comment.",
     "delete_thread": "Delete thread",
     "delete_thread_confirm": "This deletes the thread and all its replies.",
     "delete_comment": "Delete comment",

@@ -141,7 +141,7 @@
     "reopen": "Rouvrir",
     "removed_passage": "Passage supprimé",
     "resolved_section": "Résolus",
-    "empty": "Aucun commentaire. Sélectionnez du texte puis cliquez sur Commenter.",
+    "empty": "Aucun commentaire. Sélectionnez du texte, ou ouvrez le menu ⠿ d'un bloc, puis cliquez sur Comment.",
     "delete_thread": "Supprimer le fil",
     "delete_thread_confirm": "Cela supprime le fil et toutes ses réponses.",
     "delete_comment": "Supprimer le commentaire",
