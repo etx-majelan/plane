@@ -9,6 +9,7 @@ import { TabsPanel } from "@makeplane/propel/components/tabs";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 // local imports
+import { PageCommentsPanel } from "@/components/majelan/pages/comments/root";
 import { PageNavigationPaneAssetsTabPanel } from "./assets";
 import { PageNavigationPaneInfoTabPanel } from "./info/root";
 import { PageNavigationPaneOutlineTabPanel } from "./outline";
@@ -30,6 +31,7 @@ export function PageNavigationPaneTabPanelsRoot(props: Props) {
           {tab.key === "outline" && <PageNavigationPaneOutlineTabPanel page={page} />}
           {tab.key === "info" && <PageNavigationPaneInfoTabPanel page={page} />}
           {tab.key === "assets" && <PageNavigationPaneAssetsTabPanel page={page} />}
+          {tab.key === "comments" && <PageCommentsPanel page={page} />}
         </TabsPanel>
       ))}
     </div>

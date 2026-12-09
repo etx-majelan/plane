@@ -132,5 +132,23 @@
     "approved": "Approved",
     "rejected": "Rejected",
     "update_failed": "The status could not be changed."
+  },
+  "page_comments": {
+    "reply_placeholder": "Reply…",
+    "new_placeholder": "Write a comment…",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "removed_passage": "Passage removed",
+    "resolved_section": "Resolved",
+    "empty": "No comments yet. Select some text and click Comment.",
+    "delete_thread": "Delete thread",
+    "delete_thread_confirm": "This deletes the thread and all its replies.",
+    "delete_comment": "Delete comment",
+    "delete_comment_confirm": "This deletes the comment.",
+    "unknown_author": "Someone",
+    "failed": "The comment action failed.",
+    "passage_lost": "The passage was changed meanwhile: the thread is listed under \"Passage removed\".",
+    "load_failed": "Comments could not be loaded.",
+    "actions": "Comment actions"
   }
 }

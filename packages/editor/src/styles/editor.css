@@ -110,6 +110,18 @@ ul[data-type="taskList"] li > label input[type="checkbox"] {
   border-radius: 2px;
 }
 
+/* Open page comment threads; the active one is stronger. */
+.ProseMirror .page-comment {
+  background-color: color-mix(in srgb, var(--background-color-accent-primary) 18%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--background-color-accent-primary) 40%, transparent);
+  cursor: pointer;
+}
+
+.ProseMirror .page-comment--active {
+  background-color: color-mix(in srgb, var(--background-color-accent-primary) 35%, transparent);
+  border-bottom-color: var(--background-color-accent-primary);
+}
+
 /* Tiptap owns the native input markup; keep its keyboard focus visible. */
 .ProseMirror[contenteditable="true"] input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--border-color-accent-strong);
