@@ -5,6 +5,7 @@
  */
 
 import type { Extensions } from "@tiptap/core";
+import { PageCommentMark } from "@/extensions/page-comment";
 // types
 import type { IEditorProps } from "@/types";
 
@@ -13,7 +14,6 @@ export type TCoreAdditionalExtensionsProps = Pick<
   "disabledExtensions" | "flaggedExtensions" | "fileHandler" | "extendedEditorProps"
 >;
 
-export const CoreEditorAdditionalExtensions = (props: TCoreAdditionalExtensionsProps): Extensions => {
-  const {} = props;
-  return [];
+export const CoreEditorAdditionalExtensions = (_props: TCoreAdditionalExtensionsProps): Extensions => {
+  return [PageCommentMark];
 };

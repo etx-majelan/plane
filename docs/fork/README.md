@@ -85,8 +85,10 @@ A merged change reaches production through a release (below), then a deployment 
 
 A tag `vX.Y.Z-mx.N` on `main` (`X.Y.Z` = the upstream tag `main` is based on, `N` = the fork release) runs `.github/workflows/fork-images.yml`, which pushes to ECR in shared-services (`822365211807.dkr.ecr.eu-west-3.amazonaws.com`):
 
-- `plane/backend` and `plane/web`, built from the fork (arm64, GitHub-hosted runners: the organisation's self-hosted runners do not take public repositories);
-- `plane/admin`, `plane/space` and `plane/live`, the upstream `vX.Y.Z` images copied under the fork tag, because the plane-ce chart uses one `planeVersion` for every component.
+- `plane/backend`, `plane/web` and `plane/live`, built from the fork (arm64, GitHub-hosted runners: the organisation's self-hosted runners do not take public repositories);
+- `plane/admin` and `plane/space`, the upstream `vX.Y.Z` images copied under the fork tag, because the plane-ce chart uses one `planeVersion` for every component.
+
+`plane/live` stays a fork build as long as the fork has its own editor marks (`pageComment`): the upstream live server's schema does not know them and would delete the marked text from the stored document, so an upstream sync must not move it back to the mirror.
 
 The CI credentials come from security-iam-management (`configs/projects/plane`), the repositories from plane-infrastructure (`ecr.tf`). Deploying a release means setting `planeVersion` to the new tag in plane-infrastructure and syncing `plane-app` (see its README).
 

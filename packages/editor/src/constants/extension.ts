@@ -30,6 +30,7 @@ export enum CORE_EXTENSIONS {
   MARKDOWN_CLIPBOARD = "markdownClipboard",
   MENTION = "mention",
   ORDERED_LIST = "orderedList",
+  PAGE_COMMENT = "pageComment",
   PARAGRAPH = "paragraph",
   PLACEHOLDER = "placeholder",
   SIDE_MENU = "editorSideMenu",
