@@ -150,6 +150,11 @@
     "failed": "L’action sur le commentaire a échoué.",
     "passage_lost": "Le passage a été modifié entre-temps : le fil est classé sous « Passage supprimé ».",
     "load_failed": "Impossible de charger les commentaires.",
-    "actions": "Actions du commentaire"
+    "actions": "Actions du commentaire",
+    "notification": {
+      "mentioned": "vous a mentionné dans un commentaire",
+      "replied": "a répondu à un fil de commentaires",
+      "created": "a commenté votre page"
+    }
   }
 }

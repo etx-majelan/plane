@@ -150,6 +150,11 @@
     "failed": "The comment action failed.",
     "passage_lost": "The passage was changed meanwhile: the thread is listed under \"Passage removed\".",
     "load_failed": "Comments could not be loaded.",
-    "actions": "Comment actions"
+    "actions": "Comment actions",
+    "notification": {
+      "mentioned": "mentioned you in a comment",
+      "replied": "replied to a comment thread",
+      "created": "commented on your page"
+    }
   }
 }
