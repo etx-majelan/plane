@@ -4,6 +4,7 @@
 
 """Session routes of a page's inline comment threads"""
 
+from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -32,7 +33,7 @@ class CommentBase(BaseAPIView):
         return visible_pages(request.user, project_id).filter(pk=page_id, workspace__slug=slug).first()
 
     def thread(self, page, thread_id) -> PageCommentThread | None:
-        return PageCommentThread.objects.filter(pk=thread_id, page=page).first()
+        return comments.threads_with_comments(PageCommentThread.objects.filter(pk=thread_id, page=page)).first()
 
     def body(self, request) -> dict:
         return request.data if isinstance(request.data, dict) else {}
@@ -44,7 +45,7 @@ class PageThreadsEndpoint(CommentBase):
         page = self.page(request, slug, project_id, page_id)
         if page is None:
             return not_found("Page")
-        threads = PageCommentThread.objects.filter(page=page).order_by("created_at")
+        threads = comments.threads_with_comments(PageCommentThread.objects.filter(page=page))
         return Response([comments.serialize_thread(thread) for thread in threads])
 
     @allow_permission(WRITE)
@@ -143,8 +144,9 @@ class ThreadCommentEndpoint(CommentBase):
             return bad_request("An archived page is read-only")
         if request.user.id != comment.created_by_id and not comments.is_project_admin(request.user, project_id):
             return forbidden("Only the author or a project admin can delete a comment")
-        first = thread.comments.order_by("created_at").first()
-        if first and first.id == comment.id:
-            thread.delete()
-        comment.delete()
+        first = thread.comments.all()[0]
+        with transaction.atomic():
+            if first.id == comment.id:
+                thread.delete()
+            comment.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

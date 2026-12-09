@@ -3,8 +3,10 @@
 # See the LICENSE file for details.
 
 from django.db import transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 
+from plane.app.permissions import ROLE
 from plane.db.models import ProjectMember
 from plane.majelan.pages.models import PageComment, PageCommentThread
 from plane.utils.content_validator import validate_html_content
@@ -35,7 +37,9 @@ def clean_comment_html(value) -> tuple[str | None, str | None]:
 
 
 def is_project_admin(user, project_id) -> bool:
-    return ProjectMember.objects.filter(project_id=project_id, member=user, role=20, is_active=True).exists()
+    return ProjectMember.objects.filter(
+        project_id=project_id, member=user, role=ROLE.ADMIN.value, is_active=True
+    ).exists()
 
 
 def add_comment(thread, user, html: str, verb: str) -> PageComment:
@@ -85,5 +89,12 @@ def serialize_thread(thread) -> dict:
         "created_at": thread.created_at,
         "resolved_at": thread.resolved_at,
         "resolved_by": str(thread.resolved_by_id) if thread.resolved_by_id else None,
-        "comments": [serialize_comment(c) for c in thread.comments.order_by("created_at")],
+        "comments": [serialize_comment(c) for c in thread.comments.all()],
     }
+
+
+def threads_with_comments(queryset):
+    """Threads with their live comments in creation order, in two queries"""
+    return queryset.order_by("created_at").prefetch_related(
+        Prefetch("comments", queryset=PageComment.objects.order_by("created_at"))
+    )

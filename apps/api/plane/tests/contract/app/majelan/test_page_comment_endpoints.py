@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from unittest.mock import patch
+
 import pytest
 from django.utils import timezone
 from rest_framework import status
@@ -155,3 +157,28 @@ def test_thread_of_another_page(member, project, page, create_user):
     assert member.delete(threads_url(page, project, thread["id"])).status_code == status.HTTP_404_NOT_FOUND
     url = threads_url(page, project, thread["id"], thread["comments"][0]["id"])
     assert member.delete(url).status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_notifications_are_queued_on_commit(member, project, page, django_capture_on_commit_callbacks):
+    with patch("plane.majelan.pages.comments.queue_comment_notifications") as queue:
+        with django_capture_on_commit_callbacks(execute=True):
+            thread = start(member, page, project)
+        first = thread["comments"][0]["id"]
+        queue.assert_called_once_with(first, "created", None)
+        queue.reset_mock()
+        with django_capture_on_commit_callbacks(execute=True):
+            reply = member.post(
+                threads_url(page, project, thread["id"], "all"), {"comment_html": "<p>Re</p>"}, format="json"
+            )
+        queue.assert_called_once_with(reply.data["id"], "replied", None)
+        queue.reset_mock()
+        with django_capture_on_commit_callbacks(execute=True):
+            member.patch(threads_url(page, project, thread["id"], first), {"comment_html": "<p>New</p>"}, format="json")
+        queue.assert_called_once_with(first, "edited", HTML)
+
+
+def test_list_queries_do_not_grow_with_threads(member, project, page, django_assert_max_num_queries):
+    for _ in range(3):
+        start(member, page, project)
+    with django_assert_max_num_queries(8):
+        assert len(member.get(threads_url(page, project)).data) == 3
