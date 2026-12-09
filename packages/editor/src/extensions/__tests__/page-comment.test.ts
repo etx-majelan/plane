@@ -48,6 +48,17 @@ describe("PageCommentMark", () => {
     expect(contentHTML).toContain('data-comment-thread-id="t1"');
   });
 
+  it("starts a thread on a whole block, but not on one without text", () => {
+    createEditor("<p>first block</p><hr><p>x</p>");
+    const onAddComment = vi.fn();
+    editor.storage.pageComment.commentHandler = { onAddComment, onThreadClick: vi.fn() };
+    editor.commands.setNodeSelection(0);
+    expect(editor.commands.startPageComment()).toBe(true);
+    expect(onAddComment).toHaveBeenCalledWith({ from: 0, to: 13, text: "first block" });
+    editor.commands.setNodeSelection(13);
+    expect(editor.can().startPageComment()).toBe(false);
+  });
+
   it("keeps the colour and the thread of one span in the full schema", () => {
     const html = '<p>a <span data-text-color="red" data-comment-thread-id="t1">b</span> c</p>';
     const { contentHTML } = getAllDocumentFormatsFromDocumentEditorBinaryData(

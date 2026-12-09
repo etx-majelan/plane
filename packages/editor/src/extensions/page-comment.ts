@@ -147,7 +147,9 @@ export const PageCommentMark = Mark.create<unknown, { commentHandler?: TPageComm
             )
               blocked = true;
           });
-          if (blocked) return false;
+          const text = state.doc.textBetween(from, to, "\n");
+          // a block picked from the block menu may hold no text (an image, a divider)
+          if (blocked || !text.trim()) return false;
           if (dispatch) {
             const range = { from, to };
             const sync = ySyncPluginKey.getState(state);
@@ -156,7 +158,7 @@ export const PageCommentMark = Mark.create<unknown, { commentHandler?: TPageComm
               to: absolutePositionToRelativePosition(to, sync.type, sync.binding.mapping),
             };
             dispatch(state.tr.setMeta(pendingKey, { orig: range, cur: range, rel }));
-            commentHandler.onAddComment({ ...range, text: state.doc.textBetween(from, to, "\n") });
+            commentHandler.onAddComment({ ...range, text });
           }
           return true;
         },

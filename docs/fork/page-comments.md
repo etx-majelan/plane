@@ -5,6 +5,7 @@ Select a passage of a project page and open a thread on it, the way Notion comme
 ## Using it
 
 - Select some text. The bubble menu shows a Comment button (`Mod-Alt-M` does the same). Empty selections and code blocks offer none.
+- Or comment a whole block: its ⠿ menu has a Comment entry, absent for blocks without text (an image, a divider) and code blocks.
 - The page side pane opens on the Comments tab with the quote and a composer. Submitting creates the thread and highlights the passage.
 - Reply, resolve and reopen from the thread. Edit or delete your own comments from the comment's menu. Deleting a thread's first comment deletes the thread, and its passage becomes plain text.
 - Mention people with `@`, as in work item comments. The picker lists the project's members.
