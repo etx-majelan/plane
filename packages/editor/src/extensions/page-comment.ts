@@ -27,7 +27,7 @@ export const PageCommentMark = Mark.create({
 
   parseHTML() {
     // customColor's getAttrs never returns false, so it claims every span: outrank it.
-    return [{ tag: "span[data-comment-thread-id]", priority: 100 }];
+    return [{ tag: "span[data-comment-thread-id]", priority: 100, consuming: false }];
   },
 
   renderHTML({ HTMLAttributes }) {
