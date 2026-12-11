@@ -55,5 +55,5 @@ def create_work_item(project, user, title: str, description_html: str, permalink
             is_creating=True,
         )
 
-    transaction.on_commit(dispatch)
+    transaction.on_commit(dispatch, robust=True)
     return issue

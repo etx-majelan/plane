@@ -42,8 +42,12 @@ def fetch_message(client, channel: str, ts: str) -> dict:
     messages = client.conversations_history(channel=channel, latest=ts, inclusive=True, limit=1)["messages"]
     if messages and messages[0]["ts"] == ts:
         return messages[0]
-    replies = client.conversations_replies(channel=channel, ts=ts, latest=ts, inclusive=True, limit=1)["messages"]
-    return next(m for m in replies if m["ts"] == ts)
+    # Slack puts the thread parent first even for a reply's ts, so no limit: the target is picked by ts
+    replies = client.conversations_replies(channel=channel, ts=ts, oldest=ts, latest=ts, inclusive=True)["messages"]
+    found = next((m for m in replies if m["ts"] == ts), None)
+    if found is None:
+        raise LookupError(f"message {ts} not found in {channel}")
+    return found
 
 
 def live_issue(source: SlackWorkItemSource) -> Issue | None:
@@ -104,7 +108,11 @@ def handle(config, envelope: dict) -> None:
         thread = [m for m in replies if not m.get("bot_id") and float(m["ts"]) < mention_ts]
 
     link = SlackChannelLink.objects.filter(workspace__slug=config.workspace_slug, channel_id=channel).first()
-    project = projects.filter(identifier=forced).first() if forced else (link and link.project)
+    project = (
+        projects.filter(identifier=forced).first()
+        if forced
+        else (link and projects.filter(pk=link.project_id).first())
+    )
     if project is None:
         return say("This channel is not linked to a Plane project; use `@Plane PROJECT-KEY` in a thread.")
 

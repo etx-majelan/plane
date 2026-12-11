@@ -65,8 +65,11 @@ def test_reaction_creates_item_in_linked_project(slack, linked, run, create_user
 
 def test_reaction_on_thread_reply(slack, linked, run):
     slack.conversations_history.return_value = {"messages": [message("90.000", "parent")]}
-    slack.conversations_replies.return_value = {"messages": [message("100.000", "the reply", thread_ts="90.000")]}
+    slack.conversations_replies.return_value = {
+        "messages": [message("90.000", "parent"), message("100.000", "the reply", thread_ts="90.000")]
+    }
     run(reaction(ts="100.000"))
+    assert "limit" not in slack.conversations_replies.call_args.kwargs
     assert Issue.objects.get().name == "the reply"
     assert SlackWorkItemSource.objects.get().message_ts == "100.000"
     assert slack.chat_postMessage.call_args.kwargs["thread_ts"] == "90.000"
@@ -159,11 +162,22 @@ def test_reply_failure_keeps_item(slack, linked, run):
     assert row.processed_at and row.error == ""
 
 
-def test_processing_twice_posts_once(slack, linked, run):
+def test_processing_twice_posts_once(slack, linked, run, django_capture_on_commit_callbacks):
     row = run(reaction())
-    process_slack_event(str(row.pk))
+    with django_capture_on_commit_callbacks(execute=True):
+        process_slack_event(str(row.pk))
     assert Issue.objects.count() == 1
+    assert slack.conversations_history.call_count == 1
     assert slack.chat_postMessage.call_count == 1
+    assert not slack.chat_postEphemeral.called
+
+
+def test_channel_linked_to_archived_project_creates_nothing(slack, linked, run, project):
+    project.archived_at = timezone.now()
+    project.save()
+    run(reaction())
+    assert not Issue.objects.exists()
+    assert "not linked" in ephemerals(slack)[0]
 
 
 def test_error_is_stored_and_reported(slack, linked, run):
