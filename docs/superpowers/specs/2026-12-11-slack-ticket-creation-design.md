@@ -1,6 +1,6 @@
 # Design: create work items from Slack messages
 
-Status: draft, 2026-12-11, waiting for the user's review.
+Status: approved, 2026-12-11.
 
 **Decision asked:** approve this design. People create a Plane work item from a Slack message with an emoji or an `@Plane` reply in its thread; the item lands in the project linked to the channel, or in the project named after `@Plane`. Slack reaches Plane on one more public path next to the GitHub webhook (chosen by the user over Socket Mode). Before release, a Slack admin adds two scopes and the event subscription, then reinstalls the app; the migration `majelan/0006_slack` needs the user's go.
 
@@ -104,8 +104,8 @@ One work item per source message and project, keyed on `(team_id, channel_id, me
 
 ## Settings and infrastructure
 
-- `MX_SLACK_SIGNING_SECRET` and `MX_SLACK_WORKSPACE_SLUG`, next to `MX_SLACK_BOT_TOKEN`, in the same Secrets Manager secret (`plane-infrastructure/slack`, keys `slack_signing_secret` and `slack_workspace_slug`) and ExternalSecret.
-- One more `Exact` path, `/api/majelan/slack/events/`, on the public Ingress, on its own host (proposed `plane-slack.majelanx.com`) or the GitHub one (builder's call, a host per integration keeps the ALB rules readable).
+- `MX_SLACK_SIGNING_SECRET` next to `MX_SLACK_BOT_TOKEN`, in the same Secrets Manager secret (`plane-infrastructure/slack`, key `slack_signing_secret`) and ExternalSecret. `MX_SLACK_WORKSPACE_SLUG` is a literal chart value, like `MX_GITHUB_WORKSPACE_SLUG` (decided in the plan).
+- One more `Exact` path, `/api/majelan/slack/events/`, on the public Ingress, on the GitHub webhook's host: no new DNS name or certificate (decided in the plan).
 - Slack app changes, by a workspace admin: add `channels:history` and `groups:history`, enable Event Subscriptions with the public URL and the bot events `reaction_added` and `app_mention`, reinstall, copy the signing secret into the secret. Then invite the app to each linked channel (`/invite @Plane`).
 
 ## Web
@@ -122,7 +122,6 @@ Project settings > Slack, visible to project admins: the linked channels with a 
 
 - How to strip Slack markup and convert it to description HTML (mrkdwn subset only).
 - Whether the processing task reuses the issue create serializer or calls the model plus `issue_activity` directly, as long as activity and webhooks match an item created in the app.
-- The shared host or a new host for the public path.
 - Rate-limit handling for `users.info` and `conversations.*` (cache users a day, as the DM code does).
 
 ## Release
