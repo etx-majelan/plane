@@ -108,6 +108,10 @@ app.conf.beat_schedule = {
         "task": "plane.majelan.github.tasks.purge_github_deliveries",
         "schedule": crontab(hour=16, minute=0),  # UTC 16:00
     },
+    "check-every-day-to-purge-slack-events": {
+        "task": "plane.majelan.slack.tasks.purge_slack_events",
+        "schedule": crontab(hour=16, minute=5),  # UTC 16:05
+    },
 }
 
 

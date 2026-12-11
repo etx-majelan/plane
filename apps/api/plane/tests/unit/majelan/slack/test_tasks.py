@@ -1,0 +1,181 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+import pytest
+from django.utils import timezone
+from slack_sdk.errors import SlackApiError
+
+from plane.db.models import Issue, IssueLink, ProjectMember
+from plane.majelan.slack.models import SlackChannelLink, SlackEvent, SlackWorkItemSource
+from plane.majelan.slack.tasks import process_slack_event, purge_slack_events
+from plane.tests.unit.majelan.slack.payloads import CHANNEL, mention, message, reaction, slack_user
+
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("celery_eager")]
+PERMALINK = "https://slack.example/archives/C1/p100"
+
+
+@pytest.fixture
+def slack(mocker, create_user):
+    client = mocker.patch("plane.majelan.slack.tasks.WebClient").return_value
+    client.users_info.side_effect = lambda user: slack_user(create_user.email, name=f"Name {user}")
+    client.chat_getPermalink.return_value = {"permalink": PERMALINK}
+    client.conversations_history.return_value = {"messages": [message("100.000", "Fix the login\nmore detail")]}
+    return client
+
+
+@pytest.fixture
+def linked(project):
+    return SlackChannelLink.objects.create(
+        workspace=project.workspace, project=project, channel_id=CHANNEL, channel_name="general"
+    )
+
+
+@pytest.fixture
+def run(django_capture_on_commit_callbacks):
+    def _run(envelope):
+        row, _ = SlackEvent.objects.get_or_create(
+            event_id=envelope["event_id"], defaults={"type": envelope["event"]["type"], "payload": envelope}
+        )
+        with django_capture_on_commit_callbacks(execute=True):
+            process_slack_event(str(row.pk))
+        row.refresh_from_db()
+        return row
+
+    return _run
+
+
+def ephemerals(slack):
+    return [c.kwargs["text"] for c in slack.chat_postEphemeral.call_args_list]
+
+
+def test_reaction_creates_item_in_linked_project(slack, linked, run, create_user, states):
+    row = run(reaction())
+    issue = Issue.objects.get()
+    assert issue.name == "Fix the login"
+    assert issue.created_by == create_user
+    assert issue.state.default
+    link = IssueLink.objects.get(issue=issue)
+    assert (link.title, link.url) == ("Slack thread", PERMALINK)
+    (post,) = slack.chat_postMessage.call_args_list
+    assert "MJP-" in post.kwargs["text"] and post.kwargs["thread_ts"] == "100.000"
+    assert row.processed_at and row.error == ""
+    assert SlackWorkItemSource.objects.get().issue == issue
+
+
+def test_reaction_on_thread_reply(slack, linked, run):
+    slack.conversations_history.return_value = {"messages": [message("90.000", "parent")]}
+    slack.conversations_replies.return_value = {"messages": [message("100.000", "the reply", thread_ts="90.000")]}
+    run(reaction(ts="100.000"))
+    assert Issue.objects.get().name == "the reply"
+    assert SlackWorkItemSource.objects.get().message_ts == "100.000"
+    assert slack.chat_postMessage.call_args.kwargs["thread_ts"] == "90.000"
+
+
+def test_mention_builds_description_from_thread(slack, linked, run):
+    slack.conversations_replies.return_value = {
+        "messages": [
+            message("100.000", "first"),
+            message("110.000", "bot noise", bot_id="B1"),
+            message("120.000", "second"),
+            message("200.000", "<@UBOT> do it"),
+        ]
+    }
+    run(mention("<@UBOT> do it"))
+    issue = Issue.objects.get()
+    assert issue.name == "do it"
+    assert issue.description_html.count("<p>") == 2
+    assert "first" in issue.description_html and "second" in issue.description_html
+    assert "bot noise" not in issue.description_html and "do it" not in issue.description_html
+
+
+def test_mention_identifier_targets_other_project(slack, linked, run, create_user, other_project):
+    ProjectMember.objects.create(project=other_project, member=create_user, role=15, is_active=True)
+    slack.conversations_replies.return_value = {"messages": [message("100.000", "root")]}
+    run(mention("<@UBOT> oth Elsewhere"))
+    issue = Issue.objects.get()
+    assert issue.project == other_project and issue.name == "Elsewhere"
+    assert len(ephemerals(slack)) == 1 and "OTH-" in ephemerals(slack)[0]
+    assert slack.reactions_add.call_args.kwargs["name"] == "white_check_mark"
+    slack.chat_postMessage.assert_not_called()
+
+
+def test_mention_word_not_identifier(slack, linked, run, project):
+    slack.conversations_replies.return_value = {"messages": [message("100.000", "root")]}
+    run(mention("<@UBOT> Bug in the login"))
+    issue = Issue.objects.get()
+    assert issue.project == project and issue.name == "Bug in the login"
+
+
+def test_second_trigger_replies_existing(slack, linked, run):
+    run(reaction(event_id="Ev1"))
+    run(reaction(event_id="Ev9"))
+    issue = Issue.objects.get()
+    (text,) = ephemerals(slack)
+    assert f"MJP-{issue.sequence_id}" in text and "already" in text
+    assert slack.chat_postMessage.call_count == 1
+
+
+def test_deleted_item_allows_new_one(slack, linked, run):
+    run(reaction(event_id="Ev1"))
+    Issue.objects.get().delete()
+    run(reaction(event_id="Ev9"))
+    assert Issue.objects.count() == 1
+    assert Issue.all_objects.count() == 2
+    source = SlackWorkItemSource.objects.get()
+    assert source.issue == Issue.objects.get()
+
+
+def test_guest_creates_nothing(slack, linked, run, create_user, project):
+    ProjectMember.objects.filter(member=create_user).update(role=5)
+    run(reaction())
+    assert not Issue.objects.exists()
+    assert len(ephemerals(slack)) == 1
+
+
+def test_unknown_email_creates_nothing(slack, linked, run):
+    slack.users_info.side_effect = lambda user: slack_user("nobody@example.com")
+    run(reaction())
+    assert not Issue.objects.exists()
+    assert "No Plane account" in ephemerals(slack)[0]
+
+
+def test_unlinked_channel_creates_nothing(slack, run):
+    run(reaction())
+    assert not Issue.objects.exists()
+    assert "not linked" in ephemerals(slack)[0]
+
+
+def test_mention_outside_thread_usage_hint(slack, linked, run):
+    run(mention("<@UBOT> hello", thread_ts=None))
+    assert not Issue.objects.exists()
+    assert len(ephemerals(slack)) == 1
+
+
+def test_reply_failure_keeps_item(slack, linked, run):
+    slack.chat_postMessage.side_effect = SlackApiError("boom", {"error": "channel_not_found"})
+    row = run(reaction())
+    assert Issue.objects.count() == 1
+    assert row.processed_at and row.error == ""
+
+
+def test_processing_twice_posts_once(slack, linked, run):
+    row = run(reaction())
+    process_slack_event(str(row.pk))
+    assert Issue.objects.count() == 1
+    assert slack.chat_postMessage.call_count == 1
+
+
+def test_error_is_stored_and_reported(slack, linked, run):
+    slack.conversations_history.side_effect = RuntimeError("down")
+    row = run(reaction())
+    assert row.processed_at and "down" in row.error
+    assert len(ephemerals(slack)) == 1
+
+
+def test_purge_slack_events():
+    old = SlackEvent.objects.create(event_id="old", type="app_mention", payload={})
+    SlackEvent.objects.create(event_id="new", type="app_mention", payload={})
+    SlackEvent.objects.filter(pk=old.pk).update(created_at=timezone.now() - timezone.timedelta(days=31))
+    purge_slack_events()
+    assert list(SlackEvent.objects.values_list("event_id", flat=True)) == ["new"]
