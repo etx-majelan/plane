@@ -15,6 +15,7 @@ from plane.db.models import Page, ProjectMember
 from plane.majelan.pages.automation import OpenThreads, page_status, set_status, title_work_items
 from plane.majelan.pages.comments import is_project_admin
 from plane.majelan.pages.models import PageReviewer, PageStatus
+from plane.majelan.pages.review_notifications import queue_review_notifications  # noqa: F401 (re-exported)
 
 Status = PageStatus.Status
 # Approved and Rejected are final for reviews: only back to Draft leaves them.
@@ -34,10 +35,6 @@ class ReviewError(Exception):
     def __init__(self, message: str, code: str):
         super().__init__(message)
         self.message, self.code = message, code
-
-
-def queue_review_notifications(page, actor, notify) -> None:
-    """No-op until Task 5 replaces it with the in-app notifications task"""
 
 
 def content_hash(page) -> str:

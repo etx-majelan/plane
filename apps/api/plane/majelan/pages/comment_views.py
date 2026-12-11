@@ -88,7 +88,7 @@ class PageThreadEndpoint(CommentBase):
         if resolved:
             # Resolving the last open thread can complete the approval of a reviewed page.
             result = reviews.recompute(page, project_id, user)
-            reviews.queue_review_notifications(page, user, result.notify)
+            reviews.queue_review_notifications(page, project_id, user, result.notify)
         return Response(comments.serialize_thread(thread))
 
     @allow_permission(WRITE)

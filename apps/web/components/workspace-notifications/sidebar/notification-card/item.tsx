@@ -20,7 +20,9 @@ import { useAppRouter } from "@/hooks/use-app-router";
 // fork
 import {
   getPageCommentNotificationHref,
+  getPageReviewNotificationHref,
   PageCommentNotificationContent,
+  PageReviewNotificationContent,
 } from "@/components/majelan/pages/comments/notification";
 // local imports
 import { NotificationContent } from "./content";
@@ -56,7 +58,9 @@ export const NotificationItem = observer(function NotificationItem(props: TNotif
   const handleNotificationIssuePeekOverview = async () => {
     if (isSnoozeStateModalOpen || customSnoozeModal) return;
     if (isPageNotification) {
-      const href = getPageCommentNotificationHref(workspaceSlug, notification);
+      const href = notification.data?.page_review
+        ? getPageReviewNotificationHref(workspaceSlug, notification)
+        : getPageCommentNotificationHref(workspaceSlug, notification);
       if (!href) return;
       if (notification.read_at === null) {
         try {
@@ -135,7 +139,11 @@ export const NotificationItem = observer(function NotificationItem(props: TNotif
               )}
             >
               {isPageNotification ? (
-                <PageCommentNotificationContent notification={notification} isUnread={isUnread} />
+                notification.data?.page_review ? (
+                  <PageReviewNotificationContent notification={notification} isUnread={isUnread} />
+                ) : (
+                  <PageCommentNotificationContent notification={notification} isUnread={isUnread} />
+                )
               ) : (
                 <NotificationContent
                   notification={notification}

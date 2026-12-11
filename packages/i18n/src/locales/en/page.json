@@ -157,5 +157,13 @@
       "replied": "replied to a comment thread",
       "created": "commented on your page"
     }
+  },
+  "page_reviews": {
+    "notification": {
+      "review_requested": "asked you to review a page",
+      "approved": "approved your page",
+      "changes_requested": "requested changes on your page",
+      "page_approved": "gave the last approval: your page is approved"
+    }
   }
 }
