@@ -17,7 +17,7 @@ def test_daily_beat_entries_run_while_the_database_is_up():
     entries = app.conf.beat_schedule.items()
     daily = {name: entry["schedule"] for name, entry in entries if name.startswith("check-every-day")}
 
-    assert len(daily) == 11
+    assert len(daily) == 12
     for name, schedule in daily.items():
         assert schedule.hour <= set(range(11, 17)), name
 
@@ -28,5 +28,14 @@ def test_replay_is_an_interval_entry():
     entry = app.conf.beat_schedule["majelan-github-replay-failed-deliveries"]
 
     assert entry["task"] == "plane.majelan.github.tasks.replay_failed_deliveries"
+    assert type(entry["schedule"]) is schedules.schedule
+    assert entry["schedule"].run_every == timedelta(minutes=15)
+
+
+@pytest.mark.unit
+def test_slack_sweeper_is_an_interval_entry():
+    entry = app.conf.beat_schedule["majelan-slack-requeue-unprocessed-events"]
+
+    assert entry["task"] == "plane.majelan.slack.tasks.requeue_unprocessed_events"
     assert type(entry["schedule"]) is schedules.schedule
     assert entry["schedule"].run_every == timedelta(minutes=15)

@@ -29,6 +29,7 @@ export type TProjectSettingsTabs =
   | "features_intake"
   | "features_epics"
   | "github"
+  | "slack"
   | "page_status"
   | "states"
   | "labels"

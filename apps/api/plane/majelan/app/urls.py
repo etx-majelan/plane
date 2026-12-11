@@ -7,6 +7,8 @@ from django.urls import path
 from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.github import views as github
 from plane.majelan.github.webhook import GithubWebhookEndpoint
+from plane.majelan.slack import views as slack
+from plane.majelan.slack.events import SlackEventsEndpoint
 from plane.majelan.pages import comment_views as comments
 from plane.majelan.pages import views as pages
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
@@ -104,6 +106,7 @@ urlpatterns = (
     + [epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES]
     + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
     + [path("majelan/github/webhook/", GithubWebhookEndpoint.as_view(), name="majelan-github-webhook")]
+    + [path("majelan/slack/events/", SlackEventsEndpoint.as_view(), name="majelan-slack-events")]
     + [
         path(
             P + "issues/<uuid:issue_id>/development/", github.DevelopmentEndpoint.as_view(), name="github-development"
@@ -115,6 +118,9 @@ urlpatterns = (
         ),
         path("workspaces/<str:slug>/github/repositories/", github.RepositoriesEndpoint.as_view(), name="github-repos"),
         path(P + "github/", github.ProjectSettingsEndpoint.as_view(), name="github-project-settings"),
+        path(P + "slack/channels/", slack.ChannelsEndpoint.as_view(), name="slack-channels"),
+        path(P + "slack/channels/<uuid:link_id>/", slack.ChannelEndpoint.as_view(), name="slack-channel"),
+        path(P + "slack/available-channels/", slack.AvailableChannelsEndpoint.as_view(), name="slack-available"),
     ]
     + [
         path(P + "pages/<uuid:page_id>/status/", pages.PageStatusEndpoint.as_view(), name="page-status"),

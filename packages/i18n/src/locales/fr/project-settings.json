@@ -575,6 +575,25 @@
         }
       }
     },
+    "slack": {
+      "title": "Slack",
+      "description": "Liez des canaux Slack à ce projet. Dans un canal lié, une réaction :ticket: sur un message, ou @Plane suivi d’un identifiant et d’un titre dans un fil, crée un élément de travail ici.",
+      "not_configured": "Slack n’est pas configuré pour cet espace de travail.",
+      "load_failed": "Les réglages Slack n’ont pas pu être chargés.",
+      "update_failed": "La modification n’a pas pu être enregistrée.",
+      "channels": {
+        "title": "Canaux",
+        "description": "Un canal appartient à un seul projet. Invitez d’abord l’application dans chaque canal avec /invite @Plane ; les canaux privés apparaissent une fois qu’elle en est membre.",
+        "empty": "Aucun canal lié pour l’instant.",
+        "add": "Ajouter un canal",
+        "remove": "Retirer le canal {name}",
+        "taken": "Ce canal est déjà lié au projet {identifier}."
+      },
+      "usage": {
+        "title": "Utilisation",
+        "description": "Réagissez avec :ticket: à un message pour en faire un élément de travail, titré avec sa première ligne. Ou répondez dans un fil avec @Plane IDENTIFIANT titre, où IDENTIFIANT est l’identifiant de ce projet. Il faut être membre du projet, pas invité. L’élément de travail renvoie vers le fil Slack."
+      }
+    },
     "page_status": {
       "title": "Statut des pages",
       "description": "Choisissez l’état vers lequel chaque statut de page déplace les éléments de travail cités dans le titre de la page. Une clé citée dans le corps de la page ne fait que lister la page sur son élément de travail. Un élément de travail ne revient jamais à un état antérieur, sauf quand une page repasse de En relecture à Brouillon.",

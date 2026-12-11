@@ -4,3 +4,4 @@
 
 # Celery autodiscovery imports <app>.tasks only.
 from plane.majelan.github.tasks import *  # noqa: F401, F403
+from plane.majelan.slack.tasks import *  # noqa: F401, F403

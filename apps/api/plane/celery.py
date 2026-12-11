@@ -62,6 +62,10 @@ app.conf.beat_schedule = {
         "task": "plane.majelan.github.tasks.replay_failed_deliveries",
         "schedule": schedule(run_every=timedelta(minutes=15)),
     },
+    "majelan-slack-requeue-unprocessed-events": {
+        "task": "plane.majelan.slack.tasks.requeue_unprocessed_events",
+        "schedule": schedule(run_every=timedelta(minutes=15)),
+    },
     # Occurs once every day
     # Daily jobs run in daytime UTC: the shared-services RDS is stopped on weekday nights and weekends.
     "check-every-day-to-delete-hard-delete": {
@@ -107,6 +111,10 @@ app.conf.beat_schedule = {
     "check-every-day-to-purge-github-deliveries": {
         "task": "plane.majelan.github.tasks.purge_github_deliveries",
         "schedule": crontab(hour=16, minute=0),  # UTC 16:00
+    },
+    "check-every-day-to-purge-slack-events": {
+        "task": "plane.majelan.slack.tasks.purge_slack_events",
+        "schedule": crontab(hour=16, minute=5),  # UTC 16:05
     },
 }
 
