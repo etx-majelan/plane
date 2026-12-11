@@ -126,6 +126,7 @@ class InitiativeLabelAssociation(BaseModel):
         ordering = ("-created_at",)
 
 
-# Registers the GitHub integration and page status models under this app.
+# Registers the GitHub integration, page status and Slack models under this app.
 from plane.majelan.github.models import *  # noqa: E402, F401, F403
 from plane.majelan.pages.models import *  # noqa: E402, F401, F403
+from plane.majelan.slack.models import *  # noqa: E402, F401, F403
