@@ -67,7 +67,8 @@ export function MermaidDiagram({ source }: Props) {
 
           const theme = getMermaidTheme(themeAttribute);
           if (initializedTheme !== theme) {
-            mermaid.initialize({ startOnLoad: false, theme });
+            // without suppressErrorRendering, a failed render leaves its error SVG under <body>
+            mermaid.initialize({ startOnLoad: false, theme, suppressErrorRendering: true });
             initializedTheme = theme;
           }
 

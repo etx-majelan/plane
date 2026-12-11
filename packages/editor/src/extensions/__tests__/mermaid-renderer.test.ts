@@ -34,6 +34,10 @@ describe("mermaid diagram component", () => {
     expect(src).not.toMatch(/securityLevel/);
   });
 
+  it("leaves no error SVG under <body> when a render fails", () => {
+    expect(code("mermaid-diagram.tsx")).toMatch(/mermaid\.initialize\(\{[^}]*suppressErrorRendering: true/);
+  });
+
   it("follows data-theme and reports errors through the helpers", () => {
     const src = code("mermaid-diagram.tsx");
     expect(src).toContain("getMermaidTheme");
