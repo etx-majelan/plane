@@ -54,7 +54,7 @@ It is served by the same public Ingress as the GitHub webhook, on the same host 
 
 A Slack workspace admin does this, on the app that already sends the comment mention messages.
 
-1. Bot token scopes: `chat:write`, `users:read.email`, plus `users:read`, `reactions:write`, `channels:history`, `groups:history`, `channels:read` and `groups:read`. Add whichever the app lacks.
+1. Bot token scopes: `chat:write`, `users:read`, `users:read.email`, `reactions:read`, `reactions:write`, `channels:read`, `groups:read`, `app_mentions:read`, `channels:history` and `groups:history`. Add whichever the app lacks.
 2. Event Subscriptions: enable them, set the Request URL to `https://plane-github.majelanx.com/api/majelan/slack/events/` and subscribe to the bot events `reaction_added` and `app_mention`. Slack verifies the URL, which works only once the release is live and the signing secret is set.
 3. Reinstall the app to apply the new scopes. The bot token stays the same.
 4. Copy the signing secret (Basic Information) into the `slack_signing_secret` key of the secret that plane-infrastructure maps (see its README), then restart the api and worker pods.
