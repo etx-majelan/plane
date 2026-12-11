@@ -33,7 +33,12 @@ import { useQueryParams } from "@/hooks/use-query-params";
 import { PANE_TAB_PARAM } from "./comments/use-page-comments";
 // services
 import type { TMajelanServiceError } from "@/services/majelan/error";
-import { PageStatusService, isPageReviewKey, pageReviewersKey } from "@/services/majelan/page-status.service";
+import {
+  PageStatusService,
+  isPageReviewKey,
+  pageReviewersKey,
+  workItemPagesKey,
+} from "@/services/majelan/page-status.service";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 
@@ -72,6 +77,7 @@ export const PageReviewersControl = observer(function PageReviewersControl({ pag
     call
       .then((detail) => {
         void mutate(detail, { revalidate: false });
+        detail.work_items.forEach((workItem) => void mutateKey(workItemPagesKey(workItem.id)));
         // the badge in the status control follows
         return mutateKey(isPageReviewKey(page.id!));
       })
@@ -150,7 +156,7 @@ export const PageReviewersControl = observer(function PageReviewersControl({ pag
                   <button
                     type="button"
                     aria-label={t("page_reviews.remove")}
-                    className="hidden shrink-0 text-tertiary group-hover:block hover:text-primary"
+                    className="shrink-0 text-tertiary opacity-0 group-hover:opacity-100 hover:text-primary focus:opacity-100"
                     onClick={() =>
                       void run(
                         pageStatusService.removeReviewer(workspaceSlug, projectId, page.id!, reviewer.id, page.name)
