@@ -52,6 +52,21 @@ describe("mermaid diagram component", () => {
     expect(src).toContain("MermaidDiagram");
   });
 
+  it("shows a mermaid block as its diagram or its code, switched from the block's toolbar", () => {
+    const src = code("code-block-node-view.tsx");
+    expect(src).toContain('aria-label="Show diagram"');
+    expect(src).toContain('aria-label="Show code"');
+    expect(src).toMatch(/hidden: !showCode/);
+    expect(src).toContain('editor.on("selectionUpdate"');
+  });
+
+  it("draws the diagram at its natural width", () => {
+    expect(code("mermaid-diagram.tsx")).toContain("viewBox.baseVal.width");
+    expect(read("packages/editor/src/styles/mermaid-diagram.css")).toMatch(
+      /\.mermaid-diagram-canvas \{[^}]*width: max-content/
+    );
+  });
+
   it("stays out of the server-side code block extension", () => {
     expect(code("without-props.tsx")).not.toMatch(/mermaid/i);
     expect(code("code-block.ts")).not.toMatch(/mermaid/i);

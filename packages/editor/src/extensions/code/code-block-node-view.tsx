@@ -5,15 +5,16 @@
  */
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { Editor } from "@tiptap/core";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
-import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
-import { useState } from "react";
+import { CodeOutline, CopyOutline, TickOutline, WorkflowsOutline } from "@makeplane/propel/icons";
+import { useEffect, useState } from "react";
 // ui
 import { IconButton } from "@makeplane/propel/components/icon-button";
 // plane utils
-import { isMermaidLanguage } from "@plane/utils";
+import { cn, isMermaidLanguage } from "@plane/utils";
 // types
 import type { TCodeBlockAttributes } from "./types";
 import { ECodeBlockAttributeNames } from "./types";
@@ -26,12 +27,32 @@ lowlight.register("ts", ts);
 
 type Props = {
   node: ProseMirrorNode;
+  editor: Editor;
+  getPos: () => number | undefined;
 };
 
-export function CodeBlockComponent({ node }: Props) {
+export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const [copied, setCopied] = useState(false);
   // derived values
   const attrs = node.attrs as TCodeBlockAttributes;
+  const isMermaid = isMermaidLanguage(attrs[ECodeBlockAttributeNames.LANGUAGE]);
+  // a mermaid block shows its diagram or its code; an empty one (just inserted) starts on the code
+  const [showMermaidCode, setShowMermaidCode] = useState(() => !node.textContent.trim());
+  const showCode = !isMermaid || showMermaidCode;
+
+  // show the code once the selection enters the block, so edits (a Backspace join included) stay visible
+  useEffect(() => {
+    if (!isMermaid || !editor.isEditable) return;
+    const onSelectionUpdate = () => {
+      const pos = getPos();
+      const { from } = editor.state.selection;
+      if (pos !== undefined && from > pos && from < pos + node.nodeSize) setShowMermaidCode(true);
+    };
+    editor.on("selectionUpdate", onSelectionUpdate);
+    return () => {
+      editor.off("selectionUpdate", onSelectionUpdate);
+    };
+  }, [editor, getPos, isMermaid, node.nodeSize]);
 
   const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     try {
@@ -47,21 +68,49 @@ export function CodeBlockComponent({ node }: Props) {
 
   return (
     <NodeViewWrapper key={attrs[ECodeBlockAttributeNames.ID]} className="code-block group/code relative">
-      <div className="pointer-events-none absolute top-2 right-2 z-10 opacity-0 transition-opacity group-focus-within/code:pointer-events-auto group-focus-within/code:opacity-100 group-hover/code:pointer-events-auto group-hover/code:opacity-100">
-        <IconButton
-          aria-label={copied ? "Copied code" : "Copy code"}
-          variant="secondary"
-          size="lg"
-          icon={copied ? <TickOutline className="text-success-primary" /> : <CopyOutline />}
-          onClick={(e) => void copyToClipboard(e)}
-        />
+      <div contentEditable={false} className="absolute top-2 right-2 z-10 flex gap-1">
+        {showCode && (
+          <div className="pointer-events-none opacity-0 transition-opacity group-focus-within/code:pointer-events-auto group-focus-within/code:opacity-100 group-hover/code:pointer-events-auto group-hover/code:opacity-100">
+            <IconButton
+              aria-label={copied ? "Copied code" : "Copy code"}
+              variant="secondary"
+              size="lg"
+              icon={copied ? <TickOutline className="text-success-primary" /> : <CopyOutline />}
+              onClick={(e) => void copyToClipboard(e)}
+            />
+          </div>
+        )}
+        {isMermaid && (
+          <>
+            <IconButton
+              aria-label="Show diagram"
+              aria-pressed={!showCode}
+              variant={showCode ? "ghost" : "secondary"}
+              size="lg"
+              icon={<WorkflowsOutline />}
+              onClick={() => setShowMermaidCode(false)}
+            />
+            <IconButton
+              aria-label="Show code"
+              aria-pressed={showCode}
+              variant={showCode ? "secondary" : "ghost"}
+              size="lg"
+              icon={<CodeOutline />}
+              onClick={() => setShowMermaidCode(true)}
+            />
+          </>
+        )}
       </div>
 
-      <pre className="my-2 rounded-lg bg-layer-3 p-4 text-primary">
+      <pre className={cn("my-2 rounded-lg bg-layer-3 p-4 text-primary", { hidden: !showCode, "pt-12": isMermaid })}>
         <NodeViewContent<"code"> as="code" className="whitespace-pre-wrap" />
       </pre>
 
-      {isMermaidLanguage(attrs[ECodeBlockAttributeNames.LANGUAGE]) && <MermaidDiagram source={node.textContent} />}
+      {isMermaid && (
+        <div contentEditable={false} hidden={showCode}>
+          <MermaidDiagram source={node.textContent} />
+        </div>
+      )}
     </NodeViewWrapper>
   );
 }
