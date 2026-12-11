@@ -586,7 +586,7 @@
         "description": "A channel belongs to one project. Invite the app to each channel first with /invite @Plane; private channels appear once it is a member.",
         "empty": "No channel linked yet.",
         "add": "Add channel",
-        "remove": "Remove channel",
+        "remove": "Remove channel {name}",
         "taken": "This channel is already linked to project {identifier}."
       },
       "usage": {

@@ -102,7 +102,7 @@ export const ProjectSlackSettings = observer(function ProjectSlackSettings(props
               <IconButton
                 variant="ghost"
                 size="sm"
-                aria-label={t("project_settings.slack.channels.remove")}
+                aria-label={t("project_settings.slack.channels.remove", { name: link.channel_name })}
                 icon={<Icon icon={CloseOutline} />}
                 onClick={() => handleRemove(link.id)}
               />

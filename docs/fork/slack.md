@@ -23,14 +23,14 @@ Reactions on files and in direct messages are ignored, and so are events sent by
 
 - **Project.** The project linked to the channel. `@Plane KEY ...` targets project `KEY` instead, from any channel the app is in. The key is the first word after the mention, matched case-insensitively against the project identifiers of the workspace. With no link and no key, nothing is created.
 - **Creator.** Plane looks up the Slack user's email and finds the active Plane account with that email, case ignored. That account must be an active member or admin of the target project; guests and non-members create nothing. Slack never widens access in Plane.
-- **Title.** The text after the key in the mention, else the first non-empty line of the source with Slack markup removed, cut at 255 characters. The description holds the source messages with their authors.
+- **Title.** The text after the key in the mention, else the first non-empty line of the source with Slack markup removed, cut at 255 characters. The description holds the source messages with their authors, then a footer: `From Slack: #channel, posted by Name` with the message permalink.
 - **Link.** The work item gets a link titled `Slack thread` to the message in Slack.
 - **Duplicates.** A message gives one work item per project. A second trigger replies with the existing key and link. If that work item was deleted, a new one can be created.
 - **Replies.** In a linked channel the app answers in the thread with the key, title and link. Elsewhere only the person sees the answer, and the message gets a `:white_check_mark:` reaction.
 - **Refusals.** No linked project, no matching account, no access to the project, a usage mistake or an error: the person gets a reply visible only to them. A work item already created is never undone because a Slack call failed.
-- **Night.** Plane's database is stopped on weekday nights and weekends. The endpoint still answers Slack in time and tells the person that Plane is offline; the trigger is not queued, so they add the reaction again later. Slack retries are ignored once the first delivery is stored.
+- **Night.** Plane's database is stopped on weekday nights and weekends. The endpoint still answers Slack in time and tells the person that Plane is offline; the trigger is not stored, so they add the reaction again later. Once a delivery is stored, Slack's retries re-enqueue it if it was never processed, and a sweeper (every 15 minutes) re-enqueues stored events left unprocessed for over 5 minutes, for up to 30 days, so a broker outage or a killed worker loses nothing. If the broker is unreachable the endpoint answers 503 and Slack retries.
 
-Admins link channels in Project settings > Slack. The app must be a member of each linked channel (`/invite @Plane`).
+Admins link channels in Project settings > Slack; they can only link channels Slack lists for them (public ones, and private ones both they and the app are in), and the name shown is Slack's. The app must be a member of each linked channel (`/invite @Plane`).
 
 ## Settings
 

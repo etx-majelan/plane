@@ -586,7 +586,7 @@
         "description": "Un canal appartient à un seul projet. Invitez d’abord l’application dans chaque canal avec /invite @Plane ; les canaux privés apparaissent une fois qu’elle en est membre.",
         "empty": "Aucun canal lié pour l’instant.",
         "add": "Ajouter un canal",
-        "remove": "Retirer le canal",
+        "remove": "Retirer le canal {name}",
         "taken": "Ce canal est déjà lié au projet {identifier}."
       },
       "usage": {
