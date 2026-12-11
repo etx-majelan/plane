@@ -30,3 +30,12 @@ def test_replay_is_an_interval_entry():
     assert entry["task"] == "plane.majelan.github.tasks.replay_failed_deliveries"
     assert type(entry["schedule"]) is schedules.schedule
     assert entry["schedule"].run_every == timedelta(minutes=15)
+
+
+@pytest.mark.unit
+def test_slack_sweeper_is_an_interval_entry():
+    entry = app.conf.beat_schedule["majelan-slack-requeue-unprocessed-events"]
+
+    assert entry["task"] == "plane.majelan.slack.tasks.requeue_unprocessed_events"
+    assert type(entry["schedule"]) is schedules.schedule
+    assert entry["schedule"].run_every == timedelta(minutes=15)

@@ -15,11 +15,12 @@ from plane.db.models import Issue, Project, ProjectMember, User
 from plane.majelan.slack import escape
 from plane.majelan.slack.config import get_config
 from plane.majelan.slack.models import SlackChannelLink, SlackEvent, SlackWorkItemSource
-from plane.majelan.slack.text import parse_mention, title_from, to_html, user_ids
+from plane.majelan.slack.text import footer, parse_mention, title_from, to_html, user_ids
 from plane.majelan.slack.workitems import create_work_item
 from plane.utils.exception_logger import log_exception
 
 EVENT_RETENTION = timedelta(days=30)
+REQUEUE_AFTER = timedelta(minutes=5)
 NAME_TTL = 86400
 MIN_ROLE = 15
 USAGE = "Mention me inside a thread, optionally followed by a project key and a title: `@Plane KEY title`."
@@ -50,8 +51,18 @@ def fetch_message(client, channel: str, ts: str) -> dict:
     return found
 
 
+def channel_name(client, channel: str, link: SlackChannelLink | None) -> str | None:
+    if link:
+        return link.channel_name
+    try:
+        return client.conversations_info(channel=channel)["channel"]["name"]
+    except Exception as e:
+        log_exception(e)
+        return None
+
+
 def live_issue(source: SlackWorkItemSource) -> Issue | None:
-    # Issues are soft-deleted, so the SET_NULL of the foreign key never fires
+    # Soft delete nulls the foreign key through the cascade, but keep the deleted_at check for stale rows
     if source.issue_id is None:
         return None
     return Issue.all_objects.filter(pk=source.issue_id, deleted_at__isnull=True).select_related("project").first()
@@ -139,6 +150,8 @@ def handle(config, envelope: dict) -> None:
         return say(USAGE)
     description = to_html([(names.get(m.get("user")), m["text"]) for m in thread], names)
     permalink = client.chat_getPermalink(channel=channel, message_ts=message_ts)["permalink"]
+    author = names.get(thread[0].get("user")) if thread else None
+    description += footer(channel_name(client, channel, link), author, permalink)
 
     source, _ = SlackWorkItemSource.objects.get_or_create(
         team_id=team_id, channel_id=channel, message_ts=message_ts, project=project
@@ -188,6 +201,19 @@ def _tell_failed(config, event: dict):
         WebClient(token=config.bot_token).chat_postEphemeral(channel=channel, user=event["user"], text=FAILED, **kwargs)
     except Exception as e:
         log_exception(e)
+
+
+@shared_task
+def requeue_unprocessed_events():
+    """Re-enqueue events stored but never processed (broker down, worker killed); processing is idempotent"""
+    if get_config() is None:
+        return
+    now = timezone.now()
+    stuck = SlackEvent.objects.filter(
+        processed_at__isnull=True, created_at__lt=now - REQUEUE_AFTER, created_at__gte=now - EVENT_RETENTION
+    ).values_list("id", flat=True)
+    for event_id in stuck:
+        process_slack_event.delay(str(event_id))
 
 
 @shared_task

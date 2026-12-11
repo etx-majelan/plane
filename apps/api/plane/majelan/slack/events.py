@@ -9,7 +9,7 @@ import logging
 import threading
 import time
 
-from django.db import InterfaceError, OperationalError, transaction
+from django.db import InterfaceError, OperationalError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -45,7 +45,10 @@ def is_trigger(event: dict) -> bool:
     if event.get("bot_id"):
         return False
     if event.get("type") == "reaction_added":
-        return event.get("reaction") == "ticket" and (event.get("item") or {}).get("type") == "message"
+        item = event.get("item") or {}
+        # Direct messages (channel ids starting with D) are out of scope.
+        in_channel = not item.get("channel", "").startswith("D")
+        return event.get("reaction") == "ticket" and item.get("type") == "message" and in_channel
     return event.get("type") == "app_mention"
 
 
@@ -67,13 +70,6 @@ class SlackEventsEndpoint(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = []
-
-    @staticmethod
-    def _enqueue(row):
-        try:
-            process_slack_event.delay(str(row.id))
-        except Exception as e:
-            log_exception(e)
 
     def post(self, request):
         config = get_config()
@@ -109,5 +105,10 @@ class SlackEventsEndpoint(APIView):
             return Response(status=200)
         # A retry re-enqueues a row that was stored but never processed (broker was down).
         if created or row.processed_at is None:
-            transaction.on_commit(lambda: self._enqueue(row))
+            try:
+                process_slack_event.delay(str(row.id))
+            except Exception as e:
+                # 5xx makes Slack retry; the beat sweeper covers it if the retries fail too.
+                log_exception(e)
+                return Response(status=503)
         return Response(status=200)

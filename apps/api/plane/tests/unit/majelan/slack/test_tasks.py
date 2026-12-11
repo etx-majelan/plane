@@ -2,13 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from datetime import timedelta
+
 import pytest
 from django.utils import timezone
 from slack_sdk.errors import SlackApiError
 
 from plane.db.models import Issue, IssueLink, ProjectMember
 from plane.majelan.slack.models import SlackChannelLink, SlackEvent, SlackWorkItemSource
-from plane.majelan.slack.tasks import process_slack_event, purge_slack_events
+from plane.majelan.slack.tasks import process_slack_event, purge_slack_events, requeue_unprocessed_events
 from plane.tests.unit.majelan.slack.payloads import CHANNEL, mention, message, reaction, slack_user
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("celery_eager")]
@@ -19,6 +21,7 @@ PERMALINK = "https://slack.example/archives/C1/p100"
 def slack(mocker, create_user):
     client = mocker.patch("plane.majelan.slack.tasks.WebClient").return_value
     client.users_info.side_effect = lambda user: slack_user(create_user.email, name=f"Name {user}")
+    client.conversations_info.return_value = {"channel": {"name": "general"}}
     client.chat_getPermalink.return_value = {"permalink": PERMALINK}
     client.conversations_history.return_value = {"messages": [message("100.000", "Fix the login\nmore detail")]}
     return client
@@ -63,6 +66,21 @@ def test_reaction_creates_item_in_linked_project(slack, linked, run, create_user
     assert SlackWorkItemSource.objects.get().issue == issue
 
 
+def test_description_ends_with_the_slack_footer(slack, linked, run):
+    run(reaction())
+    html = Issue.objects.get().description_html
+    # Plane's sanitizer adds rel attributes to links.
+    assert "<p>From Slack: #general, posted by Name U2. <a" in html and html.endswith(f"{PERMALINK}</a></p>")
+
+
+def test_footer_survives_a_failed_channel_lookup(slack, run, create_user, other_project):
+    ProjectMember.objects.create(project=other_project, member=create_user, role=15, is_active=True)
+    slack.conversations_info.side_effect = SlackApiError("nope", {"error": "channel_not_found"})
+    slack.conversations_replies.return_value = {"messages": [message("100.000", "root")]}
+    run(mention("<@UBOT> oth Elsewhere"))
+    assert "<p>From Slack, posted by Name U2. " in Issue.objects.get().description_html
+
+
 def test_reaction_on_thread_reply(slack, linked, run):
     slack.conversations_history.return_value = {"messages": [message("90.000", "parent")]}
     slack.conversations_replies.return_value = {
@@ -87,7 +105,7 @@ def test_mention_builds_description_from_thread(slack, linked, run):
     run(mention("<@UBOT> do it"))
     issue = Issue.objects.get()
     assert issue.name == "do it"
-    assert issue.description_html.count("<p>") == 2
+    assert issue.description_html.count("<p>") == 3  # two messages and the footer
     assert "first" in issue.description_html and "second" in issue.description_html
     assert "bot noise" not in issue.description_html and "do it" not in issue.description_html
 
@@ -193,3 +211,29 @@ def test_purge_slack_events():
     SlackEvent.objects.filter(pk=old.pk).update(created_at=timezone.now() - timezone.timedelta(days=31))
     purge_slack_events()
     assert list(SlackEvent.objects.values_list("event_id", flat=True)) == ["new"]
+
+
+def test_sweeper_requeues_only_old_unprocessed_events(mocker):
+    delay = mocker.patch("plane.majelan.slack.tasks.process_slack_event.delay")
+    now = timezone.now()
+    ids = {}
+    for name, age, done in [
+        ("stuck", 10, False),
+        ("fresh", 1, False),
+        ("done", 10, True),
+        ("ancient", 60 * 24 * 40, False),
+    ]:
+        row = SlackEvent.objects.create(
+            event_id=name, type="reaction_added", payload={}, processed_at=now if done else None
+        )
+        SlackEvent.objects.filter(pk=row.pk).update(created_at=now - timedelta(minutes=age))
+        ids[name] = str(row.pk)
+    requeue_unprocessed_events()
+    delay.assert_called_once_with(ids["stuck"])
+
+
+def test_sweeper_does_nothing_when_off(mocker, monkeypatch):
+    monkeypatch.delenv("MX_SLACK_BOT_TOKEN")
+    delay = mocker.patch("plane.majelan.slack.tasks.process_slack_event.delay")
+    requeue_unprocessed_events()
+    delay.assert_not_called()

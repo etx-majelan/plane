@@ -152,6 +152,14 @@ def test_retry_of_unprocessed_event_reenqueues(client, delay, django_capture_on_
 
 
 @pytest.mark.django_db
+def test_dm_reaction_is_ignored(client, delay):
+    dm = {**REACTION, "item": {"type": "message", "channel": "D1"}}
+    assert post(client, callback(dm)).status_code == 200
+    assert SlackEvent.objects.count() == 0
+    delay.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_retry_of_processed_event_does_not_enqueue(client, delay, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         post(client, callback(REACTION))
@@ -163,10 +171,9 @@ def test_retry_of_processed_event_does_not_enqueue(client, delay, django_capture
 
 
 @pytest.mark.django_db
-def test_broker_error_still_acks_200(client, delay, django_capture_on_commit_callbacks):
+def test_broker_error_answers_503_so_slack_retries(client, delay):
     delay.side_effect = RuntimeError("broker down")
-    with django_capture_on_commit_callbacks(execute=True):
-        assert post(client, callback(REACTION)).status_code == 200
+    assert post(client, callback(REACTION)).status_code == 503
     assert SlackEvent.objects.count() == 1
 
 

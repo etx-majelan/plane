@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-from plane.majelan.slack.text import parse_mention, plain, title_from, to_html, user_ids
+from plane.majelan.slack.text import footer, parse_mention, plain, title_from, to_html, user_ids
 
 
 def test_parse_mention():
@@ -33,6 +33,15 @@ def test_to_html():
     assert "&lt;script&gt;<br>x" in out and "<strong>Ann</strong>" in out
     assert '<a href="https://x.io">doc</a>' in to_html([(None, "<https://x.io|doc>")], {})
     assert "<a" not in to_html([(None, "<javascript:alert(1)|x>")], {})
+
+
+def test_footer():
+    out = footer("gen<eral>", "A&B", "https://x.io/p?a=1&b=2")
+    assert out == (
+        "<p>From Slack: #gen&lt;eral&gt;, posted by A&amp;B. "
+        '<a href="https://x.io/p?a=1&amp;b=2">https://x.io/p?a=1&amp;b=2</a></p>'
+    )
+    assert footer(None, None, "https://x.io").startswith("<p>From Slack. <a")
 
 
 def test_user_ids():

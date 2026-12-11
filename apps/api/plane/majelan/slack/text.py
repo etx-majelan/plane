@@ -73,5 +73,13 @@ def to_html(messages: list[tuple[str | None, str]], names: dict[str, str]) -> st
     return "".join(render_message(a, t) for a, t in messages)
 
 
+def footer(channel_name: str | None, author: str | None, permalink: str) -> str:
+    """The closing paragraph of the description: where the text came from, with its permalink"""
+    where = f"From Slack: #{html.escape(channel_name)}" if channel_name else "From Slack"
+    by = f", posted by {html.escape(author)}" if author else ""
+    url = html.escape(permalink)
+    return f'<p>{where}{by}. <a href="{url}">{url}</a></p>'
+
+
 def user_ids(text: str) -> set[str]:
     return set(_MENTION.findall(text))
