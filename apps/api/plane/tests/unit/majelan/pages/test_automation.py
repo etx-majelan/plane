@@ -8,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from plane.db.models import Issue, IssueActivity, Page, ProjectMember, ProjectPage, State
-from plane.majelan.pages.automation import default_mapping, page_status, set_status, title_work_items
+from plane.majelan.pages.automation import STATUSES, default_mapping, page_status, set_status, title_work_items
 from plane.majelan.pages.models import PageStatusSettings
 
 pytestmark = pytest.mark.django_db
@@ -44,9 +44,15 @@ def test_default_mapping(project, states):
     assert default_mapping(project) == {
         "draft": str(states["started"].id),
         "in_review": None,
+        "changes_requested": None,
         "approved": str(states["completed"].id),
         "rejected": str(states["cancelled"].id),
     }
+
+
+def test_default_mapping_has_changes_requested(project, states):
+    assert default_mapping(project)["changes_requested"] is None
+    assert list(STATUSES) == ["draft", "in_review", "changes_requested", "approved", "rejected"]
 
 
 def test_status_moves_title_items(project, states, create_user):

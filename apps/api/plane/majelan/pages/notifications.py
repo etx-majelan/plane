@@ -22,6 +22,10 @@ def can_open(page, project, user_id) -> bool:
     return visible_pages(member.member, project.id).filter(pk=page.pk).exists()
 
 
+def page_payload(page, project_id) -> dict:
+    return {"id": str(page.id), "name": page.name, "project_id": str(project_id)}
+
+
 def is_uuid(value) -> bool:
     try:
         UUID(str(value))
@@ -51,7 +55,7 @@ def page_comment_notifications(comment_id: str, verb: str, old_html: str | None 
         return
     thread, page = comment.thread, comment.thread.page
     data = {
-        "page": {"id": str(page.id), "name": page.name, "project_id": str(thread.project_id)},
+        "page": page_payload(page, thread.project_id),
         "page_comment": {"thread_id": str(thread.id), "comment_id": str(comment.id), "quote": thread.quote},
     }
     # No EmailNotificationLog row: the email task treats every log as a work item.

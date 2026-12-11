@@ -129,6 +129,7 @@
     "label": "Page status",
     "draft": "Draft",
     "in_review": "In review",
+    "changes_requested": "Changes requested",
     "approved": "Approved",
     "rejected": "Rejected",
     "update_failed": "The status could not be changed.",
@@ -155,6 +156,31 @@
       "mentioned": "mentioned you in a comment",
       "replied": "replied to a comment thread",
       "created": "commented on your page"
+    }
+  },
+  "page_reviews": {
+    "label": "Reviewers",
+    "add": "Add reviewer",
+    "remove": "Remove reviewer",
+    "add_first": "Add a reviewer first, or name a work item in the title: its creator counts",
+    "left_project": "left the project",
+    "edited_since_approval": "Edited since approval",
+    "held_by_threads": "Every reviewer approved: resolve the open discussions to finish.",
+    "failed": "The review action failed.",
+    "ready": "Ready for review",
+    "approve": "Approve",
+    "request_changes": "Request changes",
+    "re_request": "Re-request review",
+    "state": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "changes_requested": "Changes requested"
+    },
+    "notification": {
+      "review_requested": "asked you to review a page",
+      "approved": "approved your page",
+      "changes_requested": "requested changes on your page",
+      "page_approved": "completed the review: your page is now approved"
     }
   }
 }

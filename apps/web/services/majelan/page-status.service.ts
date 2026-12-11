@@ -5,13 +5,24 @@
  */
 
 import { API_BASE_URL } from "@plane/constants";
-import type { TPageStatus, TPageStatusDetail, TPageStatusSettings, TWorkItemPage } from "@plane/types";
+import type {
+  TPageReviewAction,
+  TPageReviewersDetail,
+  TPageStatus,
+  TPageStatusDetail,
+  TPageStatusSettings,
+  TWorkItemPage,
+} from "@plane/types";
 // services
 import { APIService } from "@/services/api.service";
 import { rethrow } from "@/services/majelan/error";
 
 /** SWR keys shared by the page header, the work item's Pages section and the settings page. */
 export const pageStatusKey = (pageId: string) => ["MX_PAGE_STATUS", pageId];
+export const pageReviewersKey = (pageId: string) => ["MX_PAGE_REVIEWERS", pageId];
+/** SWR matcher for a page's status and reviewers entries, whatever title they were fetched with. */
+export const isPageReviewKey = (pageId: string) => (key: unknown) =>
+  Array.isArray(key) && (key[0] === "MX_PAGE_STATUS" || key[0] === "MX_PAGE_REVIEWERS") && key[1] === pageId;
 export const workItemPagesKey = (issueId: string) => ["MX_WORK_ITEM_PAGES", issueId];
 export const pageStatusSettingsKey = (projectId: string) => ["MX_PAGE_STATUS_SETTINGS", projectId];
 
@@ -43,6 +54,64 @@ export class PageStatusService extends APIService {
   ): Promise<TPageStatusDetail> {
     return this.patch(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/status/`, {
       status,
+      title,
+    })
+      .then((res) => res?.data)
+      .catch(rethrow);
+  }
+
+  async getReviewers(
+    workspaceSlug: string,
+    projectId: string,
+    pageId: string,
+    title?: string
+  ): Promise<TPageReviewersDetail> {
+    return this.get(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/reviewers/`, {
+      params: { title },
+    })
+      .then((res) => res?.data)
+      .catch(rethrow);
+  }
+
+  async addReviewer(
+    workspaceSlug: string,
+    projectId: string,
+    pageId: string,
+    reviewerId: string,
+    title?: string
+  ): Promise<TPageReviewersDetail> {
+    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/reviewers/`, {
+      reviewer_id: reviewerId,
+      title,
+    })
+      .then((res) => res?.data)
+      .catch(rethrow);
+  }
+
+  async removeReviewer(
+    workspaceSlug: string,
+    projectId: string,
+    pageId: string,
+    reviewerId: string,
+    title?: string
+  ): Promise<TPageReviewersDetail> {
+    return this.delete(
+      `/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/reviewers/${reviewerId}/`,
+      { title }
+    )
+      .then((res) => res?.data)
+      .catch(rethrow);
+  }
+
+  async reviewAction(
+    workspaceSlug: string,
+    projectId: string,
+    pageId: string,
+    action: TPageReviewAction,
+    title?: string
+  ): Promise<TPageReviewersDetail> {
+    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/pages/${pageId}/review/`, {
+      action,
       title,
     })
       .then((res) => res?.data)

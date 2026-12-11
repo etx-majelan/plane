@@ -19,6 +19,7 @@ def default_mapping(project) -> dict[str, str | None]:
     return {
         "draft": _first_state_id(project, "started"),
         "in_review": None,
+        "changes_requested": None,
         "approved": _first_state_id(project, "completed"),
         "rejected": _first_state_id(project, "cancelled"),
     }
@@ -66,12 +67,16 @@ def set_status(page, status: str, actor, title: str | None = None) -> list:
         if status == PageStatus.Status.APPROVED and (open_threads := open_thread_count(page)):
             raise OpenThreads(open_threads)
         PageStatus.objects.update_or_create(page=page, defaults={"status": status})
+        # Back moves: a page sent back from review leaves the review state, a re-request leaves changes requested.
+        back_from = {
+            PageStatus.Status.IN_REVIEW: {"draft": "in_review"},
+            PageStatus.Status.CHANGES_REQUESTED: {"draft": "in_review", "in_review": "changes_requested"},
+        }.get(old, {})
         return advance(
             [issue.id for issue in title_work_items(page, actor, locked.name if title is None else title)],
             status,
             mapping=effective_mapping,
-            # The one back move: a page sent back from review takes its work items out of the review state.
-            back_from={"draft": "in_review"} if old == PageStatus.Status.IN_REVIEW else {},
+            back_from=back_from,
             actor=actor,
             cancel_open=True,
         )

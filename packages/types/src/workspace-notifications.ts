@@ -46,6 +46,7 @@ export type TNotificationData = {
     quote: string | undefined;
     verb: "mentioned" | "replied" | "created";
   };
+  page_review?: { verb: "review_requested" | "approved" | "changes_requested" | "page_approved" };
 };
 
 export type TNotification = {
