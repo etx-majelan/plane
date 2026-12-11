@@ -6,6 +6,7 @@ An independent fork of [makeplane/plane](https://github.com/makeplane/plane) tha
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | Work item types, epics, initiatives                                                                                                                                  | [spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md) |
 | GitHub integration through our own GitHub App                                                                                                                        | [github-integration.md](github-integration.md)                      |
+| Work items created from Slack messages, with a `:ticket:` reaction or an `@Plane` mention                                                                            | [slack.md](slack.md)                                                |
 | Page status, with reviewers, that moves the work item named in the title                                                                                             | [page-status.md](page-status.md)                                    |
 | Inline comment threads on pages                                                                                                                                      | [page-comments.md](page-comments.md)                                |
 | Mermaid diagrams in the editor, and smaller fixes: SSO joins pre-created members, membership webhooks, Celery on SQS, the nightly database stop, no Caddy rate limit | [upstream-patches.md](upstream-patches.md)                          |
@@ -79,6 +80,6 @@ Upstream workflows stay in `.github/workflows` (deleting them would conflict at 
 
 ## Documents
 
-- Guides: [github-integration.md](github-integration.md), [page-status.md](page-status.md), [page-comments.md](page-comments.md). Design specs, one per feature: `docs/superpowers/specs/`.
+- Guides: [github-integration.md](github-integration.md), [slack.md](slack.md), [page-status.md](page-status.md), [page-comments.md](page-comments.md). Design specs, one per feature: `docs/superpowers/specs/`.
 - Reference: [upstream-patches.md](upstream-patches.md) (every patch to an upstream file, and why), [api-contract.md](api-contract.md) (what the official SDK and MCP server expect).
 - Working notes for agents, not meant for reading: [plan.md](plan.md), [findings.md](findings.md), and the implementation plans in `docs/superpowers/plans/`.

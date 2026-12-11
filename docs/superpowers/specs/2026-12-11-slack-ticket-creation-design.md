@@ -44,7 +44,7 @@ Requests and bug reports arrive in Slack threads and get lost there. The team wa
 
 ## Approaches considered
 
-1. **Events API on one more public path (chosen by the user).** Slack posts events to `/api/majelan/slack/events/`, served by the same public Ingress as the GitHub webhook and verified the same way (signing secret, HMAC). It reuses a pattern that already runs, and Plane keeps one public entry point.
+1. **Events API on one more public path (chosen by the user).** Slack posts events to `/api/majelan/slack/events/`, served by the same public Ingress and host as the GitHub webhook and verified the same way (signing secret, HMAC). It reuses a pattern that already runs, and Plane keeps one public entry point.
 2. **Socket Mode.** A long-running pod holds a WebSocket to Slack; nothing is exposed. Costs a new Deployment always running, an app-level token, and events silently lost while the pod is down.
 3. Polling channels for reactions was ruled out: rate limits, delay, and the app would need history access to every linked channel all the time.
 
@@ -104,8 +104,8 @@ One work item per source message and project, keyed on `(team_id, channel_id, me
 
 ## Settings and infrastructure
 
-- `MX_SLACK_SIGNING_SECRET` next to `MX_SLACK_BOT_TOKEN`, in the same Secrets Manager secret (`plane-infrastructure/slack`, key `slack_signing_secret`) and ExternalSecret. `MX_SLACK_WORKSPACE_SLUG` is a literal chart value, like `MX_GITHUB_WORKSPACE_SLUG` (decided in the plan).
-- One more `Exact` path, `/api/majelan/slack/events/`, on the public Ingress, on the GitHub webhook's host: no new DNS name or certificate (decided in the plan).
+- `MX_SLACK_SIGNING_SECRET` next to `MX_SLACK_BOT_TOKEN`, in the same Secrets Manager secret (`plane-infrastructure/slack`, key `slack_signing_secret`, beside `slack_bot_token`) and ExternalSecret. `MX_SLACK_WORKSPACE_SLUG` is a literal chart value, like `MX_GITHUB_WORKSPACE_SLUG`, not a secret key (decided 2026-12-11).
+- One more `Exact` path, `/api/majelan/slack/events/`, on the public Ingress, on the GitHub webhook's host: no new DNS name or certificate (decided 2026-12-11).
 - Slack app changes, by a workspace admin: add `channels:history` and `groups:history`, enable Event Subscriptions with the public URL and the bot events `reaction_added` and `app_mention`, reinstall, copy the signing secret into the secret. Then invite the app to each linked channel (`/invite @Plane`).
 
 ## Web

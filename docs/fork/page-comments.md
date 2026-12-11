@@ -50,11 +50,7 @@ Plane finds the Slack user by the Plane account's email (`users.lookupByEmail`),
 
 ### Setting up the Slack app
 
-Slack is off until a token is set. A Slack workspace admin does the install:
-
-1. Create a Slack app in the workspace with the bot scopes `chat:write` and `users:read.email`.
-2. Install it and copy the bot token (`xoxb-...`).
-3. Store it as the secret that plane-infrastructure maps to `MX_SLACK_BOT_TOKEN` on the api and worker pods (see its README), then restart them. The code reads the variable on each call, and a pod that has no token sends nothing.
+The direct messages need the bot token (`MX_SLACK_BOT_TOKEN`) and the scopes `chat:write` and `users:read.email`. [slack.md](slack.md#setting-up-the-slack-app) describes the whole app setup, shared with the work items created from Slack. Without a token the code sends nothing.
 
 ## How it works
 
