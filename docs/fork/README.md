@@ -10,7 +10,7 @@ Plane Community Edition lacks features we need, and the fork adds them:
 - epics: a per-project `Epic` work item type (`is_epic`), turned on with the project `epics` feature or by creating a type named `Epic` (project admins only), with child work items and progress;
 - initiatives: workspace-level groups of projects, work items and epics, with their own labels and progress;
 - a GitHub integration through a GitHub App of our own (Plane's integration runs in `silo`, which only the paid edition ships): a work item key in a branch name, a pull request or a commit message links them to the work item, and pull request reviews, merges and deployments move the work item through the project's states. See [github-integration.md](github-integration.md);
-- a status on project pages (Draft, In review, Approved, Rejected) that moves the work items named in the page title, and a Pages section on each work item listing the pages that cite it. See [page-status.md](page-status.md);
+- a status on project pages (Draft, In review, Changes requested, Approved, Rejected) that moves the work items named in the page title, with reviewers who approve or request changes like a pull request, and a Pages section on each work item listing the pages that cite it. See [page-status.md](page-status.md);
 - inline comments on project pages: select a passage and open a thread, mention people (Plane notification and Slack direct message), and a page with open threads cannot be approved. See [page-comments.md](page-comments.md);
 - custom work item properties, with options and per-item values (planned, not built yet);
 - worklogs (time tracking) (planned, not built yet).
@@ -24,7 +24,7 @@ Smaller changes, each described in [upstream-patches.md](upstream-patches.md):
 - the daily beat tasks run in the afternoon (UTC), and the API waits for the database at start, for deployments whose database stops at night;
 - the web and admin apps serve without Caddy's per-IP rate limit, and the admin URL works behind a plain ingress.
 
-The design of epics and initiatives is in [the spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md), the GitHub integration's in [its spec](../superpowers/specs/2026-12-07-github-integration-design.md), the page status's in [its spec](../superpowers/specs/2026-12-08-page-status-design.md), and the page comments' in [its spec](../superpowers/specs/2026-12-09-page-comments-design.md).
+The design of epics and initiatives is in [the spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md), the GitHub integration's in [its spec](../superpowers/specs/2026-12-07-github-integration-design.md), the page status's in [its spec](../superpowers/specs/2026-12-08-page-status-design.md), the page reviewers' in [its spec](../superpowers/specs/2026-12-11-page-reviewers-design.md), and the page comments' in [its spec](../superpowers/specs/2026-12-09-page-comments-design.md).
 
 The API follows the paths and payloads of the official [plane-python-sdk](https://github.com/makeplane/plane-python-sdk) v0.3.3 and [plane-mcp-server](https://github.com/makeplane/plane-mcp-server) v0.3.7, so both work against this server without changes. See [api-contract.md](api-contract.md).
 
