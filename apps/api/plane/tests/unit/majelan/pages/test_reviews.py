@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+import threading
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -146,12 +148,13 @@ def test_re_request_keeps_approvals(project, owner, r1, r2):
     page = ready_page(project, owner, r1, r2)
     review(page, project.id, r1, approve=True)
     review(page, project.id, r2, approve=False)
-    approved = row(page, r1)
+    approved, requested = row(page, r1), row(page, r2)
     result = re_request(page, project.id, owner)
     assert result.status == "in_review"
     assert result.notify == [("review_requested", str(r2.id))]
     assert row(page, r1).state == "approved" and row(page, r1).reviewed_at == approved.reviewed_at
     assert (row(page, r2).state, row(page, r2).reviewed_at) == ("pending", None)
+    assert row(page, r2).updated_at > requested.updated_at
 
 
 def test_all_approved_moves_page_and_items(project, states, owner, r1, r2):
@@ -182,12 +185,16 @@ def test_open_thread_after_changes_requested_goes_in_review(project, owner, r1):
     assert review(page, project.id, r1, approve=True).status == page_status(page) == "in_review"
 
 
-def test_mark_ready_with_kept_approvals_and_open_thread_goes_in_review(project, owner, r1):
+def test_mark_ready_with_kept_approvals_and_open_thread_goes_in_review(project, owner, r1, r2):
     page = make_page("Plan", owner, project)
     add_reviewer(page, project.id, owner, r1.id)
     PageReviewer.objects.filter(page=page).update(state="approved")
     create_thread(page, project.id, owner, "q", "<p>hi</p>")
     assert mark_ready(page, project.id, owner).status == page_status(page) == "in_review"
+    # Only reviewers who have not approved yet are asked.
+    back_to_draft(page, project.id, owner)
+    add_reviewer(page, project.id, owner, r2.id)
+    assert mark_ready(page, project.id, owner).notify == [("review_requested", str(r2.id))]
 
 
 def test_only_reviewer_can_review(project, owner, r1, r2):
@@ -273,6 +280,44 @@ def test_force_requires_admin_and_is_recorded(project, states, owner, r1):
     result = force(page, project.id, owner, "rejected")
     assert result.status == page_status(page) == "rejected" and result.moved == [issue.id]
     assert status_row(page).forced_by == owner and status_row(page).forced_at
+    # Forcing the status a page already has records nothing.
+    plain = ready_page(project, owner, r1)
+    set_status(plain, "rejected", owner)
+    assert force(plain, project.id, owner, "rejected").moved == []
+    assert (status_row(plain).forced_by, status_row(plain).forced_at) == (None, None)
+
+
+def test_mark_ready_adds_creators_of_two_title_keys(project, states, owner, r1):
+    ann, bob = make_user(project, "ann"), make_user(project, "bob")
+    first, second = make_issue(project, states["started"]), make_issue(project, states["started"])
+    created_by(first, ann)
+    created_by(second, bob)
+    page = make_page(f"MJP-{first.sequence_id} MJP-{second.sequence_id} plan", owner, project)
+    add_reviewer(page, project.id, owner, r1.id)
+    result = mark_ready(page, project.id, owner)
+    assert {user_id for _, user_id in result.notify} == {str(r1.id), str(ann.id), str(bob.id)}
+    assert set(PageReviewer.objects.filter(page=page).values_list("reviewer_id", flat=True)) == {r1.id, ann.id, bob.id}
+
+
+def test_mark_ready_skips_inactive_creator(project, states, owner, r1):
+    gone = make_user(project, "gone", active=False)
+    issue = make_issue(project, states["started"])
+    created_by(issue, gone)
+    page = make_page(f"MJP-{issue.sequence_id} plan", owner, project)
+    add_reviewer(page, project.id, owner, r1.id)
+    assert mark_ready(page, project.id, owner).notify == [("review_requested", str(r1.id))]
+    assert not PageReviewer.objects.filter(page=page, reviewer=gone).exists()
+
+
+def test_back_move_from_changes_requested_to_draft(project, states, owner, r1):
+    review_state = make_state(project, "started", states["started"].sequence + 1)
+    PageStatusSettings.objects.create(project=project, state_mapping={"in_review": str(review_state.id)})
+    issue = make_issue(project, states["started"])
+    page = ready_page(project, owner, r1, name=f"MJP-{issue.sequence_id} plan")
+    review(page, project.id, r1, approve=False)
+    assert page_status(page) == "changes_requested" and state_of(issue) == review_state.id
+    assert back_to_draft(page, project.id, owner).moved == [issue.id]
+    assert state_of(issue) == states["started"].id
 
 
 def test_recompute_keeps_final_status(project, owner, r1):
@@ -316,7 +361,7 @@ def test_edited_since_approval_hash(project, owner, r1):
     assert content_hash(page) != before
 
 
-def test_concurrent_last_approvals_move_once(project, states, owner, r1, r2):
+def test_last_approvals_lock_before_reading_reviews(project, states, owner, r1, r2):
     issue = make_issue(project, states["started"])
     page = ready_page(project, owner, r1, r2, name=f"MJP-{issue.sequence_id} plan")
     first = review(Page.objects.get(pk=page.pk), project.id, r1, approve=True)
@@ -327,3 +372,28 @@ def test_concurrent_last_approvals_move_once(project, states, owner, r1, r2):
     sql = [query["sql"] for query in queries.captured_queries]
     lock = next(i for i, q in enumerate(sql) if "FOR UPDATE" in q and '"pages"' in q)
     assert lock < next(i for i, q in enumerate(sql) if "majelan_page_reviewers" in q)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_last_approvals_move_once(project, states, owner, r1, r2):
+    issue = make_issue(project, states["started"])
+    page = ready_page(project, owner, r1, r2, name=f"MJP-{issue.sequence_id} plan")
+    barrier, results, errors = threading.Barrier(2), [], []
+
+    def approve(reviewer):
+        try:
+            barrier.wait()
+            results.append(review(Page.objects.get(pk=page.pk), project.id, reviewer, approve=True))
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=approve, args=(reviewer,)) for reviewer in (r1, r2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert errors == []
+    assert sorted(len(result.moved) for result in results) == [0, 1]
+    assert page_status(page) == "approved" and state_of(issue) == states["completed"].id

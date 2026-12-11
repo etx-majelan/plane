@@ -144,22 +144,21 @@ def mark_ready(page, project_id, actor, title=None) -> ReviewResult:
         locked = _lock(page)
         if page_status(page) != Status.DRAFT:
             raise ReviewError("Only a draft can be marked ready for review", "invalid")
-        reviewers = set(PageReviewer.objects.filter(page=page).values_list("reviewer_id", flat=True))
+        existing = set(PageReviewer.objects.filter(page=page).values_list("reviewer_id", flat=True))
         members = set(_members(project_id).values_list("member_id", flat=True))
         for issue in title_work_items(page, actor, locked.name if title is None else title):
             creator = issue.created_by_id
-            if creator != actor.id and creator in members and creator not in reviewers:
+            if creator != actor.id and creator in members and creator not in existing:
                 PageReviewer(page=page, reviewer_id=creator).save(created_by_id=actor.id)
-                reviewers.add(creator)
-        reviewer_ids = list(active_reviewers(page, project_id).values_list("reviewer_id", flat=True))
-        if not reviewer_ids:
+                existing.add(creator)
+        reviewers = active_reviewers(page, project_id)
+        if not reviewers.exists():
             raise ReviewError("Add a reviewer first", "invalid")
+        # Approvals kept from before back to Draft stand: only the others are asked to review.
+        to_ask = list(reviewers.exclude(state=PageReviewer.State.APPROVED).values_list("reviewer_id", flat=True))
         _set_ready(page, actor)
-        result = recompute(page, project_id, actor, title)
-        # Kept approvals can make the page Approved at once: nobody is asked to review then.
-        if result.status == Status.APPROVED:
-            return result
-        return _with(result, [("review_requested", user_id) for user_id in _ids(reviewer_ids, actor)])
+        notify = [("review_requested", user_id) for user_id in _ids(to_ask, actor)]
+        return _with(recompute(page, project_id, actor, title), notify)
 
 
 def review(page, project_id, actor, approve: bool, title=None) -> ReviewResult:
@@ -190,7 +189,7 @@ def re_request(page, project_id, actor, title=None) -> ReviewResult:
             raise ReviewError("Only a page with changes requested can be re-requested", "invalid")
         rows = active_reviewers(page, project_id).filter(state=PageReviewer.State.CHANGES_REQUESTED)
         reset = list(rows.values_list("reviewer_id", flat=True))
-        rows.update(state=PageReviewer.State.PENDING, reviewed_at=None, content_hash="")
+        rows.update(state=PageReviewer.State.PENDING, reviewed_at=None, content_hash="", updated_at=timezone.now())
         notify = [("review_requested", user_id) for user_id in _ids(reset, actor)]
         return _with(recompute(page, project_id, actor, title), notify)
 
@@ -212,6 +211,8 @@ def force(page, project_id, actor, status, title=None) -> ReviewResult:
             raise ReviewError("Only a project admin can force the status", "forbidden")
         if status not in FINAL:
             raise ReviewError("Only Approved or Rejected can be forced", "invalid")
+        if page_status(page) == status:
+            return ReviewResult(status)
         moved = set_status(page, status, actor, title)
         PageStatus.objects.filter(page=page).update(forced_by=actor, forced_at=timezone.now())
         return ReviewResult(status, moved)
