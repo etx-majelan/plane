@@ -12,7 +12,7 @@ from plane.app.permissions import ROLE, allow_permission
 from plane.app.views.base import BaseAPIView
 from plane.db.models import Page, Project
 from plane.majelan.github.views import bad_request
-from plane.majelan.pages import comments
+from plane.majelan.pages import comments, reviews
 from plane.majelan.pages.models import PageComment, PageCommentThread
 from plane.majelan.pages.notifications import can_open
 from plane.majelan.pages.views import visible_pages
@@ -85,6 +85,10 @@ class PageThreadEndpoint(CommentBase):
         if user.id not in (thread.created_by_id, page.owned_by_id) and not comments.is_project_admin(user, project_id):
             return forbidden("Only the thread author, the page owner or a project admin can do this")
         comments.set_resolved(thread, user, resolved)
+        if resolved:
+            # Resolving the last open thread can complete the approval of a reviewed page.
+            result = reviews.recompute(page, project_id, user)
+            reviews.queue_review_notifications(page, user, result.notify)
         return Response(comments.serialize_thread(thread))
 
     @allow_permission(WRITE)

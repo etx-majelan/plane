@@ -9,10 +9,13 @@ from django.utils import timezone
 from rest_framework import status
 
 from plane.db.models import Page, Project
+from plane.majelan.pages.automation import page_status
 from plane.majelan.pages.comments import QUOTE_MAX
 from plane.majelan.pages.models import PageComment, PageCommentThread
+from plane.majelan.pages.reviews import add_reviewer, mark_ready, review
 from plane.tests.contract.app.majelan.test_github_endpoints import client_for
 from plane.tests.contract.app.majelan.test_page_status_endpoints import P, make_page
+from plane.tests.unit.majelan.pages.test_comment_notifications import make_user
 
 pytestmark = [pytest.mark.contract, pytest.mark.django_db]
 
@@ -129,6 +132,19 @@ def test_page_owner_resolves(project, create_user, session_client):
     thread = start(client_for(project, 15, "author"), page, project)
     response = session_client.patch(threads_url(page, project, thread["id"]), {"resolved": True}, format="json")
     assert response.status_code == status.HTTP_200_OK
+
+
+def test_resolving_last_thread_approves_reviewed_page(project, create_user, session_client):
+    page = make_page("Mine", create_user, project)
+    reviewer = make_user(project, "rev")
+    add_reviewer(page, project.id, create_user, reviewer.id)
+    mark_ready(page, project.id, create_user)
+    thread = start(client_for(project, 15, "author"), page, project)
+    review(page, project.id, reviewer, approve=True)
+    assert page_status(page) == "in_review"
+    url = threads_url(page, project, thread["id"])
+    assert session_client.patch(url, {"resolved": True}, format="json").status_code == status.HTTP_200_OK
+    assert page_status(page) == "approved"
 
 
 def test_edit_is_author_only(member, project, page):
