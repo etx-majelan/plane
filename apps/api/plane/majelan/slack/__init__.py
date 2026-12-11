@@ -15,7 +15,6 @@ from plane.db.models import User
 from plane.utils.exception_logger import log_exception
 
 HIT_TTL = 86400
-MISS_TTL = 3600
 MAX_COMMENT = 500
 
 
@@ -33,22 +32,22 @@ def escape(text: str) -> str:
 def slack_user_id(email: str) -> str | None:
     key = f"majelan:slack:user:{email.lower()}"
     cached = cache.get(key)
-    if cached is not None:
-        return cached or None
+    if cached:
+        return cached
     client = slack_client()
     if client is None:
         return None
     try:
         found = client.users_lookupByEmail(email=email.lower())["user"]["id"]
     except SlackApiError as e:
-        # users_not_found is the normal miss; anything else is cached briefly too to spare the rate limit
+        # Only hits are cached: a miss or an error is retried on the next call
         if e.response.get("error") != "users_not_found":
             log_exception(e)
-        found = None
+        return None
     except Exception as e:
         log_exception(e)
         return None
-    cache.set(key, found or "", HIT_TTL if found else MISS_TTL)
+    cache.set(key, found, HIT_TTL)
     return found
 
 

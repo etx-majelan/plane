@@ -47,12 +47,19 @@ def test_escape():
     assert slack.escape("<!channel> & <https://evil|x>") == "&lt;!channel&gt; &amp; &lt;https://evil|x&gt;"
 
 
-def test_unknown_email_sends_nothing_and_caches_the_miss(client):
+def test_unknown_email_is_not_cached(client):
     client.users_lookupByEmail.side_effect = SlackApiError("nope", {"error": "users_not_found"})
     assert slack.slack_user_id("Ghost@x.io") is None
     assert slack.slack_user_id("ghost@x.io") is None
+    assert client.users_lookupByEmail.call_count == 2
+    assert cache.get("majelan:slack:user:ghost@x.io") is None
+
+
+def test_found_email_is_cached(client):
+    client.users_lookupByEmail.return_value = {"user": {"id": "U42"}}
+    assert slack.slack_user_id("al@x.io") == "U42"
+    assert slack.slack_user_id("al@x.io") == "U42"
     assert client.users_lookupByEmail.call_count == 1
-    assert cache.get("majelan:slack:user:ghost@x.io") == ""
 
 
 def test_message_escapes_and_links_the_thread(client, settings):
