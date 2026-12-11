@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 // ui
 import { IconButton } from "@makeplane/propel/components/icon-button";
 // plane utils
-import { cn, isMermaidLanguage } from "@plane/utils";
+import { cn, isMermaidLanguage, isMermaidSource } from "@plane/utils";
 // types
 import type { TCodeBlockAttributes } from "./types";
 import { ECodeBlockAttributeNames } from "./types";
@@ -35,7 +35,9 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const [copied, setCopied] = useState(false);
   // derived values
   const attrs = node.attrs as TCodeBlockAttributes;
-  const isMermaid = isMermaidLanguage(attrs[ECodeBlockAttributeNames.LANGUAGE]);
+  const language = attrs[ECodeBlockAttributeNames.LANGUAGE];
+  // a block with no language still renders when its source starts like a Mermaid diagram
+  const isMermaid = isMermaidLanguage(language) || (!language && isMermaidSource(node.textContent));
   // a mermaid block shows its diagram or its code; an empty one (just inserted) starts on the code
   const [showMermaidCode, setShowMermaidCode] = useState(() => !node.textContent.trim());
   const showCode = !isMermaid || showMermaidCode;
