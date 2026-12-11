@@ -19,6 +19,7 @@ def default_mapping(project) -> dict[str, str | None]:
     return {
         "draft": _first_state_id(project, "started"),
         "in_review": None,
+        "changes_requested": None,
         "approved": _first_state_id(project, "completed"),
         "rejected": _first_state_id(project, "cancelled"),
     }

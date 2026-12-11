@@ -584,6 +584,7 @@
       "hints": {
         "draft": "Its state when a page is set back to Draft: work items not started yet move forward to it, and a page sent back from In review also takes its work items out of the In review state. A new page starts in Draft and moves nothing.",
         "in_review": "The page is ready for a decision.",
+        "changes_requested": "A reviewer asked for changes before the page can be approved.",
         "approved": "The page is accepted.",
         "rejected": "The page is turned down: open work items are cancelled, done ones stay done."
       }

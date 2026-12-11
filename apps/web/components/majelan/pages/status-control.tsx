@@ -31,11 +31,12 @@ import type { TPageInstance } from "@/store/pages/base-page";
 
 const pageStatusService = new PageStatusService();
 
-export const PAGE_STATUSES: TPageStatus[] = ["draft", "in_review", "approved", "rejected"];
+export const PAGE_STATUSES: TPageStatus[] = ["draft", "in_review", "changes_requested", "approved", "rejected"];
 
 const STATUS_VARIANT: Record<TPageStatus, BadgeVariant> = {
   draft: "grey",
   in_review: "warning",
+  changes_requested: "danger",
   approved: "success",
   rejected: "danger",
 };

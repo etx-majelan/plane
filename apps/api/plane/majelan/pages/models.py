@@ -13,14 +13,46 @@ class PageStatus(BaseModel):
     class Status(models.TextChoices):
         DRAFT = "draft"
         IN_REVIEW = "in_review"
+        CHANGES_REQUESTED = "changes_requested"
         APPROVED = "approved"
         REJECTED = "rejected"
 
     page = models.OneToOneField("db.Page", related_name="majelan_status", on_delete=models.CASCADE)
-    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.DRAFT)
+    ready_by = models.ForeignKey(
+        "db.User", related_name="majelan_pages_ready", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    ready_at = models.DateTimeField(null=True, blank=True)
+    forced_by = models.ForeignKey(
+        "db.User", related_name="majelan_pages_forced", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    forced_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "majelan_page_statuses"
+
+
+class PageReviewer(BaseModel):
+    class State(models.TextChoices):
+        PENDING = "pending"
+        APPROVED = "approved"
+        CHANGES_REQUESTED = "changes_requested"
+
+    page = models.ForeignKey("db.Page", related_name="majelan_reviewers", on_delete=models.CASCADE)
+    reviewer = models.ForeignKey("db.User", related_name="majelan_page_reviews", on_delete=models.CASCADE)
+    state = models.CharField(max_length=24, choices=State.choices, default=State.PENDING)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    content_hash = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        db_table = "majelan_page_reviewers"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["page", "reviewer"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="majelan_page_reviewer_unique",
+            )
+        ]
 
 
 class PageStatusSettings(BaseModel):

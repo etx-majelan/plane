@@ -122,6 +122,7 @@ def test_mapping_patch_validates(session_client, project, other_project, states)
     assert member.get(url).data["state_mapping"] == {
         "draft": str(states["started"].id),
         "in_review": str(review.id),
+        "changes_requested": None,
         "approved": str(states["completed"].id),
         "rejected": str(states["cancelled"].id),
     }

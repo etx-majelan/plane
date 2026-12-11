@@ -6,7 +6,7 @@
 
 // The JSON of the session routes in apps/api/plane/majelan/pages/views.py.
 
-export type TPageStatus = "draft" | "in_review" | "approved" | "rejected";
+export type TPageStatus = "draft" | "in_review" | "changes_requested" | "approved" | "rejected";
 
 export type TPageStatusWorkItem = {
   id: string;

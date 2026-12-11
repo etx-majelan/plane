@@ -129,6 +129,7 @@
     "label": "Statut de la page",
     "draft": "Brouillon",
     "in_review": "En relecture",
+    "changes_requested": "Modifications demandées",
     "approved": "Approuvée",
     "rejected": "Rejetée",
     "update_failed": "Le statut n’a pas pu être modifié.",

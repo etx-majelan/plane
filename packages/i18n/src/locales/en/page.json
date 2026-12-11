@@ -129,6 +129,7 @@
     "label": "Page status",
     "draft": "Draft",
     "in_review": "In review",
+    "changes_requested": "Changes requested",
     "approved": "Approved",
     "rejected": "Rejected",
     "update_failed": "The status could not be changed.",
