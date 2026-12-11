@@ -342,3 +342,8 @@ peerDependencyRules:
     # strict-peer-dependencies=false.
     "react-masonry-component>react": "19"
     "use-font-face-observer>react": "19"
+
+patchedDependencies:
+  # A "-->" outside a comment doubled the text before it, so Live HTML imports corrupted
+  # Mermaid arrows. Fix of capricorn86/happy-dom#2666 (open); drop it once released.
+  happy-dom@21.0.4: patches/happy-dom@21.0.4.patch
