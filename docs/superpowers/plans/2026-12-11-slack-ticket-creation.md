@@ -1,5 +1,7 @@
 # Slack Ticket Creation Implementation Plan
 
+**Decision asked:** approve this plan and choose how it runs (subagent per task, or one session with a review at the end). After the design was approved, the plan changed two things in it: the Slack path shares the GitHub webhook host, so there is no new DNS name or certificate, and the Plane workspace slug becomes a plain chart value like GitHub's, not a key in the Slack secret.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Create a Plane work item from a Slack message with the `:ticket:` reaction or an `@Plane [IDENTIFIER] [title]` mention in its thread, into the project linked to the channel or the one named.
@@ -20,6 +22,7 @@
 - Link: `IssueLink` titled `Slack thread` to the message permalink.
 - Dedupe key `(team_id, channel_id, message_ts, project)`; `message_ts` is the reacted message, or the thread's first message for a mention. A deleted linked item allows a new one.
 - Every refused or failed trigger gets an ephemeral reply; a created item is never rolled back because a Slack call failed.
+- Night path within Slack's 3 s: the chart sets `PGCONNECT_TIMEOUT=2` (libpq; no connect timeout is configured today, `settings/common.py:236`), and the offline ephemeral is posted from a daemon thread so the 200 never waits on Slack.
 - Offline copy (exact): `Plane is offline at night (20:00–06:30) and on weekends; add the reaction again tomorrow morning.`
 - Migration `majelan/0006_slack` (depends on `0005_page_reviewers`) is applied only with the user's explicit go.
 - English for code, comments, docs; fork files carry the 3-line majelanX copyright/SPDX header; i18n in `en` and `fr` only; upstream files touched are listed in `docs/fork/upstream-patches.md`.
@@ -28,6 +31,7 @@
 
 ## Review Focus
 
+0. A trigger at night while RDS is stopped: the connect fails after 2 s and the 200 goes out at once, the Slack call runs after it; a slow connect must not push Slack into retries and auto-disable. Test in Task 3.
 1. A `:ticket:` reaction on a reply inside a thread: `conversations.history` does not return replies, so the task must find the reply itself (fallback to `conversations.replies`) and key it on the reply's `ts`, reply in that thread. Test in Task 4.
 2. Two people react within the same second: exactly one work item, the second gets the "already created" ephemeral. Test in Task 4 (second run on an existing source row).
 3. Slack retries an event that took longer than 3 s (`X-Slack-Retry-Num: 1`, same `event_id`): no second task. Test in Task 3.
@@ -95,7 +99,8 @@
   - `test_url_verification_echoes_challenge` → 200 `{"challenge": "c"}`;
   - `test_ignored_events_200_nothing_stored`: `reaction_added` with `reaction="eyes"`, `app_mention` with `bot_id`, `message` event → 200, `SlackEvent.objects.count() == 0`;
   - `test_trigger_stored_and_enqueued_once`: same `event_id` posted twice, second with `HTTP_X_SLACK_RETRY_NUM="1"` → both 200, one row, `delay` called once (`django_capture_on_commit_callbacks(execute=True)`);
-  - `test_db_down_posts_offline_and_200`: `get_or_create` raises `OperationalError` → 200 and `chat_postEphemeral` called with the exact offline copy and `user`.
+  - `test_db_down_posts_offline_and_200`: `get_or_create` raises `OperationalError` → 200 and `chat_postEphemeral` called with the exact offline copy and `user`;
+  - `test_db_down_does_not_wait_on_slack` (Review Focus 0): `chat_postEphemeral` blocks on an `Event` the test sets only after the response is returned → the view still answers 200.
 - [ ] **Step 2: Run them**, expect FAIL.
 - [ ] **Step 3: Implement** `SlackEventsEndpoint(APIView)` with `authentication_classes = []`, `permission_classes = [AllowAny]`, `throttle_classes = []`, body parsed with `json.loads(request.body)`; store `type`, `payload` (the whole envelope: `team_id`, `event`, `event_id`); `except (OperationalError, InterfaceError)` → offline ephemeral, 200.
 - [ ] **Step 4: Run them**, expect PASS.
@@ -118,6 +123,7 @@
   - Source: reaction → `conversations.history(channel, latest=ts, inclusive=True, limit=1)`; when the returned `ts` differs, `conversations.replies(channel, ts=ts, latest=ts, inclusive=True, limit=1)` and take the message with that `ts`. Mention → `conversations.replies(channel, ts=thread_ts, limit=200)`, messages with `ts < mention ts`, no `bot_id`; key on `thread_ts`.
   - Project: `parse_mention` identifier (projects of `MX_SLACK_WORKSPACE_SLUG`) → else `SlackChannelLink` of the channel → else ephemeral "channel not linked, use `@Plane IDENTIFIER`".
   - Creator lookup fails → ephemeral "no Plane account"; not a member/admin → ephemeral "no access" (or "already has a work item in a project you cannot access" when a source row with a live issue exists).
+  - Live issue = `source.issue_id` set and `Issue.all_objects` row has `deleted_at is None` (issues are soft-deleted, so `SET_NULL` does not fire).
   - Under `transaction.atomic()`: `get_or_create` the source row, re-read it `select_for_update`; live issue → ephemeral "already created" with key and link; else create, store issue and permalink (`chat.getPermalink`).
   - Created in the linked project → `chat.postMessage(thread_ts=<thread root or message ts>, text="KEY-123 Title <url>")`; forced other project → ephemeral confirmation plus `reactions.add("white_check_mark")`.
   - Mention without `thread_ts` → ephemeral usage hint, nothing created.
@@ -131,7 +137,7 @@
   - `test_mention_identifier_targets_other_project`: item in `other_project`, ephemeral confirmation, `reactions_add` with `white_check_mark`, no `chat_postMessage`;
   - `test_mention_word_not_identifier` (Review Focus 4);
   - `test_second_trigger_replies_existing` (Review Focus 2): one issue, ephemeral with the existing key;
-  - `test_deleted_item_allows_new_one`;
+  - `test_deleted_item_allows_new_one`: delete with `issue.delete()` (the soft delete), then a new trigger creates a second issue;
   - `test_guest_creates_nothing`, `test_unknown_email_creates_nothing`, `test_unlinked_channel_creates_nothing`: each one ephemeral, zero issues;
   - `test_mention_outside_thread_usage_hint`;
   - `test_reply_failure_keeps_item` (Review Focus 5): `chat_postMessage` raises `SlackApiError` → issue exists, `processed_at` set, `error == ""`;
@@ -180,7 +186,7 @@
 **Files:**
 - Create: `docs/fork/slack.md` (reference: 5-line summary, triggers, rules, settings, Slack app setup)
 - Modify: `docs/fork/README.md`, `docs/fork/upstream-patches.md`, `docs/fork/page-comments.md` (point to `slack.md` for app setup)
-- Modify in `Infrastructure/plane-infrastructure` (own branch and PR): `charts/plane/values.yaml` (`MX_SLACK_SIGNING_SECRET: '{{ index . "slack_signing_secret" | toString }}'`, `MX_SLACK_WORKSPACE_SLUG: majelanx` literal like `MX_GITHUB_WORKSPACE_SLUG`), `charts/plane/templates/ingress-github-webhook.yaml` (second `Exact` path `/api/majelan/slack/events/` on the same host; update the header comment), `charts/plane/tests/check.sh` (expect both paths), `README.md` (secret key, path); team wiki usage page.
+- Modify in `Infrastructure/plane-infrastructure` (own branch and PR): `charts/plane/values.yaml` (`MX_SLACK_SIGNING_SECRET: '{{ index . "slack_signing_secret" | toString }}'`, `MX_SLACK_WORKSPACE_SLUG: majelanx` literal like `MX_GITHUB_WORKSPACE_SLUG`, `PGCONNECT_TIMEOUT: "2"`), `charts/plane/templates/ingress-github-webhook.yaml` (second `Exact` path `/api/majelan/slack/events/` on the same host; update the header comment), `charts/plane/tests/check.sh` (expect both paths), `README.md` (secret key, path); team wiki usage page.
 
 Decision taken here: the Slack path shares the GitHub webhook host (no new DNS name or certificate), and the workspace slug is a literal chart value like GitHub's rather than a secret key; update the spec's Settings section accordingly.
 
