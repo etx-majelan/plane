@@ -162,7 +162,7 @@
     "label": "Relecteurs",
     "add": "Ajouter un relecteur",
     "remove": "Retirer le relecteur",
-    "add_first": "Ajoutez d'abord un relecteur",
+    "add_first": "Ajoutez d'abord un relecteur, ou citez un ticket dans le titre : son créateur compte",
     "left_project": "a quitté le projet",
     "edited_since_approval": "Modifiée depuis l'approbation",
     "held_by_threads": "Tous les relecteurs ont approuvé : résolvez les discussions ouvertes pour terminer.",
@@ -171,9 +171,6 @@
     "approve": "Approuver",
     "request_changes": "Demander des modifications",
     "re_request": "Redemander une relecture",
-    "draft": "Repasser en brouillon",
-    "force_approved": "Approuver quand même",
-    "force_rejected": "Rejeter",
     "state": {
       "pending": "En attente",
       "approved": "Approuvé",

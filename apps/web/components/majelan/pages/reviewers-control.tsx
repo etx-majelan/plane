@@ -23,6 +23,7 @@ import { useTranslation } from "@plane/i18n";
 import type { TPageReviewAction, TPageReviewersDetail, TPageReviewState } from "@plane/types";
 import { cn, getFileURL } from "@plane/utils";
 // components
+import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
 import { MemberSelect } from "@/components/dropdowns/member/member-select";
 // hooks
 import { useUser } from "@/hooks/store/user";
@@ -95,25 +96,20 @@ export const PageReviewersControl = observer(function PageReviewersControl({ pag
   const mine = reviewers.find((reviewer) => reviewer.id === currentUser?.id && reviewer.active);
   const hasActive = reviewers.some((reviewer) => reviewer.active);
   const final = status === "approved" || status === "rejected";
-  const editable = !page.archived_at;
+  const editable = !page.archived_at && page.canCurrentUserEditPage;
   const reviewing = status === "in_review" || status === "changes_requested";
 
-  const actions: { action: TPageReviewAction; label: string; variant: "primary" | "secondary" | "danger-outline" }[] =
-    [];
-  if (status === "draft") actions.push({ action: "ready", label: t("page_reviews.ready"), variant: "primary" });
+  const actions: { action: TPageReviewAction; label: string; variant: "primary" | "secondary" }[] = [];
+  if (status === "draft" && editable)
+    actions.push({ action: "ready", label: t("page_reviews.ready"), variant: "primary" });
   if (mine && reviewing) {
     if (mine.state !== "approved")
       actions.push({ action: "approve", label: t("page_reviews.approve"), variant: "primary" });
     if (mine.state !== "changes_requested")
       actions.push({ action: "request_changes", label: t("page_reviews.request_changes"), variant: "secondary" });
   }
-  if (status === "changes_requested")
+  if (status === "changes_requested" && editable)
     actions.push({ action: "re_request", label: t("page_reviews.re_request"), variant: "secondary" });
-  if (data.can_force && reviewing) {
-    actions.push({ action: "force_approved", label: t("page_reviews.force_approved"), variant: "secondary" });
-    actions.push({ action: "force_rejected", label: t("page_reviews.force_rejected"), variant: "danger-outline" });
-  }
-  if (status !== "draft") actions.push({ action: "draft", label: t("page_reviews.draft"), variant: "secondary" });
 
   return (
     <Popover>
@@ -121,17 +117,7 @@ export const PageReviewersControl = observer(function PageReviewersControl({ pag
         render={<ButtonElement variant="ghost" size="sm" stretch="auto" aria-label={t("page_reviews.label")} />}
       >
         {reviewers.length ? (
-          <span className="flex items-center gap-1.5">
-            {reviewers.map((reviewer) => {
-              const { Icon, className } = STATE_ICON[reviewer.state];
-              return (
-                <span key={reviewer.id} className={cn("relative", !reviewer.active && "opacity-50")}>
-                  <Avatar size="xs" src={getFileURL(reviewer.avatar_url)} alt={reviewer.display_name} />
-                  <Icon className={cn("absolute -right-1 -bottom-1 size-3 rounded-full bg-surface-1", className)} />
-                </span>
-              );
-            })}
-          </span>
+          <ButtonAvatars showTooltip={false} userIds={reviewers.map((reviewer) => reviewer.id)} />
         ) : (
           <span className="flex items-center gap-1">
             <MembersOutline className="size-4" />
@@ -196,17 +182,10 @@ export const PageReviewersControl = observer(function PageReviewersControl({ pag
           {status === "draft" && !hasActive && (
             <p className="text-caption-sm-regular text-tertiary">{t("page_reviews.add_first")}</p>
           )}
-          {editable && (
+          {actions.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {actions.map(({ action, label, variant }) => (
-                <ButtonElement
-                  key={action}
-                  size="sm"
-                  stretch="auto"
-                  variant={variant}
-                  disabled={action === "ready" && !hasActive}
-                  onClick={() => void act(action)}
-                >
+                <ButtonElement key={action} size="sm" stretch="auto" variant={variant} onClick={() => void act(action)}>
                   {label}
                 </ButtonElement>
               ))}
