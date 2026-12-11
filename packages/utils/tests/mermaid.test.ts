@@ -6,7 +6,13 @@
 
 import { describe, expect, it } from "vitest";
 // utils
-import { formatMermaidError, getMermaidTheme, isMermaidLanguage, MERMAID_LANGUAGE } from "../src/editor/mermaid";
+import {
+  formatMermaidError,
+  getMermaidTheme,
+  isMermaidLanguage,
+  isMermaidSource,
+  MERMAID_LANGUAGE,
+} from "../src/editor/mermaid";
 
 const FALLBACK = "Unable to render the diagram. Please check the Mermaid syntax.";
 
@@ -33,6 +39,22 @@ describe("isMermaidLanguage", () => {
   it("matches the MERMAID_LANGUAGE constant", () => {
     expect(MERMAID_LANGUAGE).toBe("mermaid");
     expect(isMermaidLanguage(MERMAID_LANGUAGE)).toBe(true);
+  });
+});
+
+describe("isMermaidSource", () => {
+  it("accepts source that starts with a diagram type", () => {
+    expect(isMermaidSource("sequenceDiagram\n    App->>Helix: GET")).toBe(true);
+    expect(isMermaidSource("\n  flowchart LR\n  A --> B")).toBe(true);
+    expect(isMermaidSource("%% a comment\ngraph TD\n  A --> B")).toBe(true);
+    expect(isMermaidSource("stateDiagram-v2")).toBe(true);
+  });
+
+  it("rejects other code", () => {
+    expect(isMermaidSource("")).toBe(false);
+    expect(isMermaidSource("const graph = {};")).toBe(false);
+    expect(isMermaidSource("graphql query")).toBe(false);
+    expect(isMermaidSource("package main")).toBe(false);
   });
 });
 

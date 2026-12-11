@@ -67,7 +67,8 @@ export function MermaidDiagram({ source }: Props) {
 
           const theme = getMermaidTheme(themeAttribute);
           if (initializedTheme !== theme) {
-            mermaid.initialize({ startOnLoad: false, theme });
+            // without suppressErrorRendering, a failed render leaves its error SVG under <body>
+            mermaid.initialize({ startOnLoad: false, theme, suppressErrorRendering: true });
             initializedTheme = theme;
           }
 
@@ -81,6 +82,13 @@ export function MermaidDiagram({ source }: Props) {
           if (cancelled) return;
 
           container.innerHTML = svg;
+          // mermaid sizes the svg at 100% of its parent, which shrinks to fit it: use its natural width
+          const svgElement = container.querySelector("svg");
+          const naturalWidth = svgElement?.viewBox.baseVal.width;
+          if (svgElement && naturalWidth) {
+            svgElement.style.maxWidth = "";
+            svgElement.style.width = `${naturalWidth}px`;
+          }
           setError(null);
           setIsLoading(false);
         } catch (err) {

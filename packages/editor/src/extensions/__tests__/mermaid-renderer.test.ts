@@ -34,6 +34,10 @@ describe("mermaid diagram component", () => {
     expect(src).not.toMatch(/securityLevel/);
   });
 
+  it("leaves no error SVG under <body> when a render fails", () => {
+    expect(code("mermaid-diagram.tsx")).toMatch(/mermaid\.initialize\(\{[^}]*suppressErrorRendering: true/);
+  });
+
   it("follows data-theme and reports errors through the helpers", () => {
     const src = code("mermaid-diagram.tsx");
     expect(src).toContain("getMermaidTheme");
@@ -46,6 +50,22 @@ describe("mermaid diagram component", () => {
     const src = code("code-block-node-view.tsx");
     expect(src).toContain("isMermaidLanguage(");
     expect(src).toContain("MermaidDiagram");
+    expect(src).toContain("isMermaidSource(node.textContent)");
+  });
+
+  it("shows a mermaid block as its diagram or its code, switched from the block's toolbar", () => {
+    const src = code("code-block-node-view.tsx");
+    expect(src).toContain('aria-label="Show diagram"');
+    expect(src).toContain('aria-label="Show code"');
+    expect(src).toMatch(/hidden: !showCode/);
+    expect(src).toContain('editor.on("selectionUpdate"');
+  });
+
+  it("draws the diagram at its natural width", () => {
+    expect(code("mermaid-diagram.tsx")).toContain("viewBox.baseVal.width");
+    expect(read("packages/editor/src/styles/mermaid-diagram.css")).toMatch(
+      /\.mermaid-diagram-canvas \{[^}]*width: max-content/
+    );
   });
 
   it("stays out of the server-side code block extension", () => {

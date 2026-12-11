@@ -7,33 +7,33 @@
 .mermaid-diagram {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   margin: 8px 0;
-  padding: 16px;
+  padding: 48px 16px 16px;
   border-radius: 8px;
   background-color: var(--background-color-layer-3, transparent);
   overflow-x: auto;
 }
 
+/* auto margins center a narrow diagram and keep a wide one scrollable from its left edge */
 .mermaid-diagram-canvas {
-  display: flex;
-  justify-content: center;
-  max-width: 100%;
+  width: max-content;
+  margin-inline: auto;
 }
 
 .mermaid-diagram-canvas svg {
-  max-width: 100%;
+  display: block;
   height: auto;
 }
 
 .mermaid-diagram-loading {
   padding: 8px 0;
+  text-align: center;
   font-size: 0.75rem;
   color: var(--text-color-tertiary, #888);
 }
 
 .mermaid-diagram-error {
-  align-items: stretch;
   gap: 8px;
   border: 1px solid var(--border-color-danger-strong, var(--border-color-subtle, #e5e5e5));
 }
