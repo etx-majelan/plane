@@ -159,6 +159,26 @@
     }
   },
   "page_reviews": {
+    "label": "Reviewers",
+    "add": "Add reviewer",
+    "remove": "Remove reviewer",
+    "add_first": "Add a reviewer first",
+    "left_project": "left the project",
+    "edited_since_approval": "Edited since approval",
+    "held_by_threads": "Every reviewer approved: resolve the open discussions to finish.",
+    "failed": "The review action failed.",
+    "ready": "Ready for review",
+    "approve": "Approve",
+    "request_changes": "Request changes",
+    "re_request": "Re-request review",
+    "draft": "Back to draft",
+    "force_approved": "Approve anyway",
+    "force_rejected": "Reject",
+    "state": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "changes_requested": "Changes requested"
+    },
     "notification": {
       "review_requested": "asked you to review a page",
       "approved": "approved your page",

@@ -23,9 +23,15 @@ import useDebounce from "@/hooks/use-debounce";
 import { useQueryParams } from "@/hooks/use-query-params";
 // local imports
 import { PANE_TAB_PARAM } from "./comments/use-page-comments";
+import { usePageReviewers } from "./reviewers-control";
 // services
 import type { TMajelanServiceError } from "@/services/majelan/error";
-import { PageStatusService, pageStatusKey, workItemPagesKey } from "@/services/majelan/page-status.service";
+import {
+  PageStatusService,
+  isPageReviewKey,
+  pageStatusKey,
+  workItemPagesKey,
+} from "@/services/majelan/page-status.service";
 // store
 import type { TPageInstance } from "@/store/pages/base-page";
 
@@ -62,7 +68,15 @@ export const PageStatusControl = observer(function PageStatusControl({ page }: {
     { shouldRetryOnError: false, revalidateOnFocus: false, keepPreviousData: true }
   );
 
+  const { data: reviews } = usePageReviewers(page);
+
   if (!workspaceSlug || !projectId || !page.id || error || !data) return null;
+
+  // With active reviewers the API only lets members set Draft and admins force a result.
+  const locked = !!reviews?.reviewers.some((reviewer) => reviewer.active);
+  const menuStatuses: TPageStatus[] = locked
+    ? ["draft", ...(reviews?.can_force ? (["approved", "rejected"] as const) : [])]
+    : PAGE_STATUSES.filter((status) => status !== "changes_requested");
 
   const setStatus = (status: TPageStatus) =>
     mutate(pageStatusService.updateStatus(workspaceSlug, projectId, page.id!, status, page.name), {
@@ -70,7 +84,11 @@ export const PageStatusControl = observer(function PageStatusControl({ page }: {
       rollbackOnError: true,
       revalidate: false,
     })
-      .then((detail) => detail?.work_items.forEach((workItem) => void mutateKey(workItemPagesKey(workItem.id))))
+      .then((detail) => {
+        detail?.work_items.forEach((workItem) => void mutateKey(workItemPagesKey(workItem.id)));
+        // the reviewers popover follows
+        return mutateKey(isPageReviewKey(page.id!));
+      })
       .catch((err: TMajelanServiceError) => {
         // Only the approval gate (400 with a count) sends the user to the open threads.
         const openThreads = err?.status === 400 ? err.open_threads : undefined;
@@ -94,7 +112,7 @@ export const PageStatusControl = observer(function PageStatusControl({ page }: {
             <PageStatusBadge status={data.status} />
           </MenuTrigger>
           <MenuContent side="bottom" align="end">
-            {PAGE_STATUSES.map((status) => (
+            {menuStatuses.map((status) => (
               <MenuItem
                 key={status}
                 label={t(`page_status.${status}`)}
