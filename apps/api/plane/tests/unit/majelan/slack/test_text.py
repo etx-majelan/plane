@@ -1,0 +1,32 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+from plane.majelan.slack.text import parse_mention, plain, title_from, to_html, user_ids
+
+
+def test_parse_mention():
+    ids = {"INFRA"}
+    assert parse_mention("<@UB> INFRA Fix login", ids) == ("INFRA", "Fix login")
+    assert parse_mention("<@UB> infra", ids) == ("INFRA", "")
+    assert parse_mention("<@UB> fix login", ids) == (None, "fix login")
+
+
+def test_plain():
+    assert plain("<@U1> see <https://x.io|doc> &amp; *bold*", {"U1": "Ann"}) == "@Ann see doc & bold"
+    assert plain("<#C1|dev> <!here> <@U9> <https://x.io>", {}) == "#dev @here @U9 https://x.io"
+
+
+def test_title_from():
+    assert title_from("\n\n" + "a" * 300, {}) == "a" * 255
+
+
+def test_to_html():
+    out = to_html([("Ann", "<script>\nx")], {})
+    assert "&lt;script&gt;<br>x" in out and "<strong>Ann</strong>" in out
+    assert '<a href="https://x.io">doc</a>' in to_html([(None, "<https://x.io|doc>")], {})
+    assert "<a" not in to_html([(None, "<javascript:alert(1)|x>")], {})
+
+
+def test_user_ids():
+    assert user_ids("<@U1> and <@U2|bob> <#C1>") == {"U1", "U2"}
