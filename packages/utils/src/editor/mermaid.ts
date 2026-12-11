@@ -16,6 +16,23 @@ export const MERMAID_LANGUAGE = "mermaid";
 export const isMermaidLanguage = (language: unknown): boolean =>
   typeof language === "string" && language.trim().toLowerCase() === MERMAID_LANGUAGE;
 
+// first line of a Mermaid diagram: its type keyword, alone or followed by a space
+const MERMAID_SOURCE_START =
+  /^(?:graph|flowchart|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4(?:Context|Container|Component|Dynamic|Deployment)|mindmap|timeline|sankey-beta|xychart-beta|block-beta|packet-beta|architecture-beta|kanban|radar-beta)(?:\s|$)/;
+
+/**
+ * @description check if a code block with no language holds Mermaid source, from its first line
+ * (`%%` comment lines skipped), so a diagram pasted into a plain code block still renders
+ * @param {string} source
+ */
+export const isMermaidSource = (source: string): boolean => {
+  const firstLine = source
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line && !line.startsWith("%%"));
+  return !!firstLine && MERMAID_SOURCE_START.test(firstLine);
+};
+
 export type TMermaidTheme = "default" | "dark";
 
 /**

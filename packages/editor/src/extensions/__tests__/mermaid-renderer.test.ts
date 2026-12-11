@@ -50,6 +50,7 @@ describe("mermaid diagram component", () => {
     const src = code("code-block-node-view.tsx");
     expect(src).toContain("isMermaidLanguage(");
     expect(src).toContain("MermaidDiagram");
+    expect(src).toContain("isMermaidSource(node.textContent)");
   });
 
   it("shows a mermaid block as its diagram or its code, switched from the block's toolbar", () => {
