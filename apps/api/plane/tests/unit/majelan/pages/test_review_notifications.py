@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from unittest.mock import patch
+
 import pytest
 
 from plane.db.models import EmailNotificationLog, Notification, Page
@@ -56,3 +58,14 @@ def test_queue_skips_empty_notify(project, page, owner, django_capture_on_commit
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
         queue_review_notifications(page, project.id, owner, [])
     assert callbacks == []
+
+
+def test_queue_enqueues_on_commit_only(project, page, owner, django_capture_on_commit_callbacks):
+    r1 = make_user(project, "r1")
+    with patch.object(page_review_notifications, "delay") as delay:
+        with django_capture_on_commit_callbacks(execute=False) as callbacks:
+            queue_review_notifications(page, project.id, owner, [("review_requested", r1.id)])
+            delay.assert_not_called()
+        assert len(callbacks) == 1
+        callbacks[0]()
+    delay.assert_called_once_with(str(page.id), str(project.id), str(owner.id), [["review_requested", str(r1.id)]])

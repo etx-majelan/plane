@@ -163,7 +163,7 @@
       "review_requested": "vous a demandé de relire une page",
       "approved": "a approuvé votre page",
       "changes_requested": "a demandé des modifications sur votre page",
-      "page_approved": "a donné la dernière approbation : votre page est approuvée"
+      "page_approved": "a finalisé la relecture : votre page est maintenant approuvée"
     }
   }
 }

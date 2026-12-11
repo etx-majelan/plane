@@ -163,7 +163,7 @@
       "review_requested": "asked you to review a page",
       "approved": "approved your page",
       "changes_requested": "requested changes on your page",
-      "page_approved": "gave the last approval: your page is approved"
+      "page_approved": "completed the review: your page is now approved"
     }
   }
 }
