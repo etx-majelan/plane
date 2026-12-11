@@ -188,3 +188,26 @@ def test_approve_with_title_is_not_edited(session_client, project, states, creat
     act(session_client, page, project, "ready")
     response = act(c1, page, project, "approve", title="New title")
     assert response.data["reviewers"][0]["edited_since_approval"] is False
+
+
+def test_removing_changes_requested_is_limited(session_client, project, states, create_user):
+    c1, other = client_for(project, 15, "r1"), client_for(project, 15, "other")
+    reviewer = user_of(c1)
+    page = make_page("Plan", create_user, project)
+    add(session_client, page, project, reviewer)
+    act(session_client, page, project, "ready")
+    act(c1, page, project, "request_changes")
+    gone = url(page, project, f"reviewers/{reviewer.id}/")
+    assert other.delete(gone).status_code == status.HTTP_403_FORBIDDEN
+    assert c1.delete(gone).status_code == status.HTTP_200_OK
+    add(session_client, page, project, reviewer)
+    act(c1, page, project, "request_changes")
+    assert session_client.delete(gone).status_code == status.HTTP_200_OK
+
+
+def test_private_page_refuses_other_reviewers(session_client, project, states, create_user):
+    reviewer = user_of(client_for(project, 15, "r1"))
+    page = make_page("Plan", create_user, project)
+    Page.objects.filter(pk=page.pk).update(access=Page.PRIVATE_ACCESS)
+    assert add(session_client, page, project, reviewer).status_code == status.HTTP_400_BAD_REQUEST
+    assert add(session_client, page, project, create_user).status_code == status.HTTP_200_OK

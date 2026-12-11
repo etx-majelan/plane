@@ -65,7 +65,16 @@ def derived_status(page, project_id) -> str | None:
 
 def _lock(page) -> Page:
     # The row lock set_status takes, held before any read so that concurrent actions apply one after the other.
-    return Page.objects.select_for_update().only("id", "name", "description_stripped", "owned_by").get(pk=page.pk)
+    return (
+        Page.objects.select_for_update()
+        .only("id", "name", "description_stripped", "owned_by", "access")
+        .get(pk=page.pk)
+    )
+
+
+def _can_review(locked, user_id) -> bool:
+    """A private page is reviewed only by its owner: other reviewers could not open it"""
+    return locked.access == Page.PUBLIC_ACCESS or str(user_id) == str(locked.owned_by_id)
 
 
 def _ids(user_ids, actor) -> list[str]:
@@ -112,10 +121,12 @@ def recompute(page, project_id, actor, title=None) -> ReviewResult:
 
 def add_reviewer(page, project_id, actor, reviewer_id, title=None) -> ReviewResult:
     with transaction.atomic():
-        _lock(page)
+        locked = _lock(page)
         current = _not_final(page)
         if not _members(project_id).filter(member_id=reviewer_id).exists():
             raise ReviewError("Reviewers are active members or admins of the project", "invalid")
+        if not _can_review(locked, reviewer_id):
+            raise ReviewError("A private page can only be reviewed by its owner", "invalid")
         if PageReviewer.objects.filter(page=page, reviewer_id=reviewer_id).exists():
             return ReviewResult(current)
         PageReviewer(page=page, reviewer_id=reviewer_id).save(created_by_id=actor.id)
@@ -132,7 +143,15 @@ def remove_reviewer(page, project_id, actor, reviewer_id, title=None) -> ReviewR
     with transaction.atomic():
         _lock(page)
         _not_final(page)
-        PageReviewer.objects.filter(page=page, reviewer_id=reviewer_id).delete()
+        rows = PageReviewer.objects.filter(page=page, reviewer_id=reviewer_id)
+        # Only the reviewer or an admin can drop a veto
+        if (
+            rows.filter(state=PageReviewer.State.CHANGES_REQUESTED).exists()
+            and str(actor.id) != str(reviewer_id)
+            and not is_project_admin(actor, project_id)
+        ):
+            raise ReviewError("Only the reviewer or a project admin can remove requested changes", "forbidden")
+        rows.delete()
         return recompute(page, project_id, actor, title)
 
 
@@ -145,7 +164,8 @@ def mark_ready(page, project_id, actor, title=None) -> ReviewResult:
         members = set(_members(project_id).values_list("member_id", flat=True))
         for issue in title_work_items(page, actor, locked.name if title is None else title):
             creator = issue.created_by_id
-            if creator != actor.id and creator in members and creator not in existing:
+            wanted = creator != actor.id and creator in members and creator not in existing
+            if wanted and _can_review(locked, creator):
                 PageReviewer(page=page, reviewer_id=creator).save(created_by_id=actor.id)
                 existing.add(creator)
         reviewers = active_reviewers(page, project_id)

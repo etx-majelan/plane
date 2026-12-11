@@ -397,3 +397,54 @@ def test_concurrent_last_approvals_move_once(project, states, owner, r1, r2):
     assert errors == []
     assert sorted(len(result.moved) for result in results) == [0, 1]
     assert page_status(page) == "approved" and state_of(issue) == states["completed"].id
+
+
+def test_private_page_accepts_only_its_owner_as_reviewer(project, owner, r1):
+    page = make_page("Plan", owner, project)
+    Page.objects.filter(pk=page.pk).update(access=Page.PRIVATE_ACCESS)
+    with pytest.raises(ReviewError) as error:
+        add_reviewer(page, project.id, owner, r1.id)
+    assert error.value.code == "invalid" and not PageReviewer.objects.filter(page=page).exists()
+    add_reviewer(page, project.id, r1, owner.id)
+    assert PageReviewer.objects.filter(page=page, reviewer=owner).exists()
+
+
+def test_mark_ready_skips_private_requester(project, states, owner, r1, r2):
+    issue = make_issue(project, states["started"])
+    created_by(issue, r2)
+    page = make_page("Plan", owner, project)
+    add_reviewer(page, project.id, owner, r1.id)
+    Page.objects.filter(pk=page.pk).update(access=Page.PRIVATE_ACCESS, name=f"MJP-{issue.sequence_id} plan")
+    page.refresh_from_db()
+    mark_ready(page, project.id, owner)
+    assert not PageReviewer.objects.filter(page=page, reviewer=r2).exists()
+
+
+def test_removing_changes_requested_needs_the_reviewer_or_an_admin(project, owner, r1, r2):
+    other = make_user(project, "other")
+    page = ready_page(project, owner, r1, r2)
+    review(page, project.id, r1, approve=False)
+    with pytest.raises(ReviewError) as error:
+        remove_reviewer(page, project.id, other, r1.id)
+    assert error.value.code == "forbidden" and PageReviewer.objects.filter(page=page, reviewer=r1).exists()
+    remove_reviewer(page, project.id, r1, r1.id)
+    assert not PageReviewer.objects.filter(page=page, reviewer=r1).exists()
+    review(page, project.id, r2, approve=False)
+    # owner is the project admin of the fixture
+    remove_reviewer(page, project.id, owner, r2.id)
+    assert not PageReviewer.objects.filter(page=page, reviewer=r2).exists()
+
+
+def test_re_request_moves_work_items_back_from_changes_requested(project, states, owner, r1):
+    review_state = make_state(project, "started", states["started"].sequence + 1)
+    changes_state = make_state(project, "started", states["started"].sequence + 2)
+    PageStatusSettings.objects.create(
+        project=project,
+        state_mapping={"in_review": str(review_state.id), "changes_requested": str(changes_state.id)},
+    )
+    issue = make_issue(project, states["started"])
+    page = ready_page(project, owner, r1, name=f"MJP-{issue.sequence_id} plan")
+    review(page, project.id, r1, approve=False)
+    assert state_of(issue) == changes_state.id
+    assert re_request(page, project.id, owner).moved == [issue.id]
+    assert state_of(issue) == review_state.id

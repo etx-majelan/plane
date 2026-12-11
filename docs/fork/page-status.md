@@ -42,6 +42,8 @@ A page can name reviewers, as a pull request does. A reviewer is an active membe
 - An approval survives later edits to the page. The popover marks it "Edited since approval" when the title or text changed after the reviewer approved.
 - Notifications: a reviewer is told when a review is requested; the page owner and the person who marked it ready are told of an approval, a request for changes, and the final approval.
 - A reviewer who left the project is still listed and can be removed, but no longer counts toward approval.
+- Anyone who can edit reviewers can remove one, except a reviewer whose state is "changes requested": only that reviewer or a project admin can remove that veto.
+- A private page accepts only its owner as a reviewer, and "Ready for review" skips a work item creator who could not be added on that rule. A page made private after reviewers were added keeps them; remove them by hand.
 
 Once a page has active reviewers the reviews set the status. The status menu then offers Draft to everyone, which keeps the reviews and clears "ready". Only project admins can set Approved (open threads still block it) or Rejected, and the page records the forced change. Approved and Rejected end the review: add or remove reviewers and reviews are refused until the page goes back to Draft. A page sent back to Draft and marked ready again is approved at once when every kept review is an approval.
 
@@ -51,4 +53,4 @@ Reviews are stored in `PageReviewer` rows and new `PageStatus` fields (migration
 
 Project admins set the mapping in Project settings > Page status: a state for each status, or No change. These settings are separate from the GitHub ones, and page status works without the GitHub integration.
 
-A project can add a review state, for example "Waiting review" in the Started group after In Progress, and map In review to it. Changes requested can have a state of its own in the same way. If GitHub's "Review requested" maps to the same state, a page sent back to Draft takes its work item out of review even while the pull request still waits for review.
+A project can add a review state, for example "Waiting review" in the Started group after In Progress, and map In review to it. Changes requested can have a state of its own in the same way; it must sort after the In review state (state sequence), or work items do not move. If GitHub's "Review requested" maps to the same state, a page sent back to Draft takes its work item out of review even while the pull request still waits for review.
