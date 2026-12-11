@@ -10,6 +10,7 @@ import time
 
 import pytest
 from django.db import OperationalError
+from django.utils import timezone
 
 from plane.majelan.slack.events import OFFLINE_COPY, verify_signature
 from plane.majelan.slack.models import SlackEvent
@@ -97,10 +98,9 @@ def test_ignored_events_200_nothing_stored(client, delay, event):
 
 
 @pytest.mark.django_db
-def test_trigger_stored_and_enqueued_once(client, delay, django_capture_on_commit_callbacks):
+def test_trigger_stored_and_enqueued(client, delay, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         assert post(client, callback(REACTION)).status_code == 200
-        assert post(client, callback(REACTION), HTTP_X_SLACK_RETRY_NUM="1").status_code == 200
     row = SlackEvent.objects.get()
     assert row.type == "reaction_added"
     assert row.payload["team_id"] == "T1"
@@ -126,11 +126,50 @@ def test_db_down_posts_offline_and_200(client, mocker, web_client):
 
 
 @pytest.mark.django_db
-def test_db_down_does_not_wait_on_slack(client, mocker, web_client):
+def test_db_down_does_not_wait_on_slack(client, mocker):
+    web_client_cls = mocker.patch("plane.majelan.slack.events.WebClient")
+    web_client = web_client_cls.return_value
     mocker.patch("plane.majelan.slack.events.SlackEvent.objects.get_or_create", side_effect=OperationalError)
     release = threading.Event()
     web_client.chat_postEphemeral.side_effect = lambda **kw: release.wait(5)
+    started = time.monotonic()
     try:
         assert post(client, callback(REACTION)).status_code == 200
+        elapsed = time.monotonic() - started
+        assert elapsed < 1
+        assert any(t.daemon and t.is_alive() for t in threading.enumerate())
     finally:
         release.set()
+    web_client_cls.assert_called_once_with(token="xoxb-test", timeout=2)
+
+
+@pytest.mark.django_db
+def test_retry_of_unprocessed_event_reenqueues(client, delay, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        post(client, callback(REACTION))
+        post(client, callback(REACTION), HTTP_X_SLACK_RETRY_NUM="1")
+    assert delay.call_count == 2
+
+
+@pytest.mark.django_db
+def test_retry_of_processed_event_does_not_enqueue(client, delay, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        post(client, callback(REACTION))
+    SlackEvent.objects.update(processed_at=timezone.now())
+    delay.reset_mock()
+    with django_capture_on_commit_callbacks(execute=True):
+        assert post(client, callback(REACTION), HTTP_X_SLACK_RETRY_NUM="1").status_code == 200
+    delay.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_broker_error_still_acks_200(client, delay, django_capture_on_commit_callbacks):
+    delay.side_effect = RuntimeError("broker down")
+    with django_capture_on_commit_callbacks(execute=True):
+        assert post(client, callback(REACTION)).status_code == 200
+    assert SlackEvent.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_non_object_body_400(client, delay):
+    assert post(client, [1, 2]).status_code == 400

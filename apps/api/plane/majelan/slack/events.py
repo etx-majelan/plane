@@ -18,6 +18,7 @@ from slack_sdk import WebClient
 from plane.majelan.slack.config import get_config
 from plane.majelan.slack.models import SlackEvent
 from plane.majelan.slack.tasks import process_slack_event
+from plane.utils.exception_logger import log_exception
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,13 @@ class SlackEventsEndpoint(APIView):
     permission_classes = [AllowAny]
     throttle_classes = []
 
+    @staticmethod
+    def _enqueue(row):
+        try:
+            process_slack_event.delay(str(row.id))
+        except Exception as e:
+            log_exception(e)
+
     def post(self, request):
         config = get_config()
         if config is None:
@@ -84,6 +92,8 @@ class SlackEventsEndpoint(APIView):
             envelope = json.loads(body)
         except ValueError:
             return Response(status=400)
+        if not isinstance(envelope, dict):
+            return Response(status=400)
         if envelope.get("type") == "url_verification":
             return Response({"challenge": envelope.get("challenge", "")})
         event = envelope.get("event") or {}
@@ -97,6 +107,7 @@ class SlackEventsEndpoint(APIView):
             # A daemon thread keeps the 200 from waiting on Slack.
             threading.Thread(target=post_ephemeral_offline, args=(config, event), daemon=True).start()
             return Response(status=200)
-        if created:
-            transaction.on_commit(lambda: process_slack_event.delay(str(row.id)))
+        # A retry re-enqueues a row that was stored but never processed (broker was down).
+        if created or row.processed_at is None:
+            transaction.on_commit(lambda: self._enqueue(row))
         return Response(status=200)
