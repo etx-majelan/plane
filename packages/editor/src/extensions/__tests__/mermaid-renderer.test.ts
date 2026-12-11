@@ -16,7 +16,7 @@ const code = (file: string) => read("packages/editor/src/extensions/code", file)
 
 describe("mermaid dependency", () => {
   it("pins mermaid in the catalog and uses it from the editor", () => {
-    expect(read("pnpm-workspace.yaml")).toMatch(/^\s+["']?mermaid["']?:\s*["']?11\.17\.2["']?\s*$/m);
+    expect(read("pnpm-workspace.yaml")).toMatch(/^\s+["']?mermaid["']?:\s*["']?12\.4\.1["']?\s*$/m);
     const pkg = JSON.parse(read("packages/editor/package.json"));
     expect(pkg.dependencies.mermaid).toBe("catalog:");
   });
@@ -75,19 +75,19 @@ describe("mermaid styles", () => {
   });
 });
 
+const find = (node: unknown, key: string): Record<string, unknown> | undefined => {
+  if (!node || typeof node !== "object") return undefined;
+  const obj = node as Record<string, unknown>;
+  if (obj[key] && typeof obj[key] === "object") return obj[key] as Record<string, unknown>;
+  for (const v of Object.values(obj)) {
+    const hit = find(v, key);
+    if (hit) return hit;
+  }
+  return undefined;
+};
+
 describe("diagram translations", () => {
   const localesDir = path.join(repoRoot, "packages/i18n/src/locales");
-  const find = (node: unknown, key: string): Record<string, unknown> | undefined => {
-    if (!node || typeof node !== "object") return undefined;
-    const obj = node as Record<string, unknown>;
-    if (obj[key] && typeof obj[key] === "object") return obj[key] as Record<string, unknown>;
-    for (const v of Object.values(obj)) {
-      const hit = find(v, key);
-      if (hit) return hit;
-    }
-    return undefined;
-  };
-
   const locales = readdirSync(localesDir);
 
   it("covers the fork locales", () => {
