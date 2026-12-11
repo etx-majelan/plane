@@ -1,34 +1,16 @@
 # majelanX fork of Plane Community Edition
 
-This repository is an independent fork of [makeplane/plane](https://github.com/makeplane/plane), maintained by majelanX for its own self-hosted tracker. It is not affiliated with, endorsed by or supported by Plane Software, Inc. The code stays under the AGPL-3.0 license of the upstream project.
+An independent fork of [makeplane/plane](https://github.com/makeplane/plane) that adds what our self-hosted tracker needs and Plane's free edition lacks. It is not affiliated with Plane Software, Inc., and keeps the AGPL-3.0 license. How the majelanX team uses Plane is in the [plane-infrastructure wiki](https://github.com/etx-majelan/plane-infrastructure/wiki) (organization only).
 
-## What the fork adds
+| The fork adds                                                                                                                                                        | Documented in                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Work item types, epics, initiatives                                                                                                                                  | [spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md) |
+| GitHub integration through our own GitHub App                                                                                                                        | [github-integration.md](github-integration.md)                      |
+| Page status, with reviewers, that moves the work item named in the title                                                                                             | [page-status.md](page-status.md)                                    |
+| Inline comment threads on pages                                                                                                                                      | [page-comments.md](page-comments.md)                                |
+| Mermaid diagrams in the editor, and smaller fixes: SSO joins pre-created members, membership webhooks, Celery on SQS, the nightly database stop, no Caddy rate limit | [upstream-patches.md](upstream-patches.md)                          |
 
-Plane Community Edition lacks features we need, and the fork adds them:
-
-- work item types, built on the `IssueType` and `ProjectIssueType` models that upstream already ships;
-- epics: a per-project `Epic` work item type (`is_epic`), turned on with the project `epics` feature or by creating a type named `Epic` (project admins only), with child work items and progress;
-- initiatives: workspace-level groups of projects, work items and epics, with their own labels and progress;
-- a GitHub integration through a GitHub App of our own (Plane's integration runs in `silo`, which only the paid edition ships): a work item key in a branch name, a pull request or a commit message links them to the work item, and pull request reviews, merges and deployments move the work item through the project's states. See [github-integration.md](github-integration.md);
-- a status on project pages (Draft, In review, Changes requested, Approved, Rejected) that moves the work items named in the page title, with reviewers who approve or request changes like a pull request, and a Pages section on each work item listing the pages that cite it. See [page-status.md](page-status.md);
-- inline comments on project pages: select a passage and open a thread, mention people (Plane notification and Slack direct message), and a page with open threads cannot be approved. See [page-comments.md](page-comments.md);
-- custom work item properties, with options and per-item values (planned, not built yet);
-- worklogs (time tracking) (planned, not built yet).
-
-Smaller changes, each described in [upstream-patches.md](upstream-patches.md):
-
-- an SSO login reactivates the person's suspended workspace and project memberships, so people pre-created as suspended join at their first login;
-- membership changes send a `project_member` webhook event, which upstream never sends;
-- a read-only v1 route lists a work item's subscriber emails, and the v1 work item list accepts the PQL subset the Plane MCP server sends for epics;
-- Celery can use Amazon SQS as its broker (`AMQP_URL` starting with `sqs://`);
-- the daily beat tasks run in the afternoon (UTC), and the API waits for the database at start, for deployments whose database stops at night;
-- the web and admin apps serve without Caddy's per-IP rate limit, and the admin URL works behind a plain ingress.
-
-The design of epics and initiatives is in [the spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md), the GitHub integration's in [its spec](../superpowers/specs/2026-12-07-github-integration-design.md), the page status's in [its spec](../superpowers/specs/2026-12-08-page-status-design.md), the page reviewers' in [its spec](../superpowers/specs/2026-12-11-page-reviewers-design.md), and the page comments' in [its spec](../superpowers/specs/2026-12-09-page-comments-design.md).
-
-The API follows the paths and payloads of the official [plane-python-sdk](https://github.com/makeplane/plane-python-sdk) v0.3.3 and [plane-mcp-server](https://github.com/makeplane/plane-mcp-server) v0.3.7, so both work against this server without changes. See [api-contract.md](api-contract.md).
-
-The Jira import is not part of this repository.
+Custom work item properties and worklogs are planned, not built. The API matches the official [plane-python-sdk](https://github.com/makeplane/plane-python-sdk) v0.3.3 and [plane-mcp-server](https://github.com/makeplane/plane-mcp-server) v0.3.7 ([api-contract.md](api-contract.md)). The Jira import is not in this repository.
 
 ## Branches and upstream
 
@@ -97,10 +79,6 @@ Upstream workflows stay in `.github/workflows` (deleting them would conflict at 
 
 ## Documents
 
-- [github-integration.md](github-integration.md): how the GitHub integration links and moves work items, and how to configure it.
-- [page-status.md](page-status.md): how a page's status moves the work item named in its title, and its project settings.
-- [page-comments.md](page-comments.md): inline comment threads on pages, their notifications, the Slack app setup and the two-release rule.
-- [upstream-patches.md](upstream-patches.md): every patch to an upstream file, and why.
-- [plan.md](plan.md): scope, decisions and phases.
-- [findings.md](findings.md): facts checked while planning (upstream layout, trademark status, the Hangar fork).
-- [api-contract.md](api-contract.md): the endpoints and payloads the official SDK and MCP server expect.
+- Guides: [github-integration.md](github-integration.md), [page-status.md](page-status.md), [page-comments.md](page-comments.md). Design specs, one per feature: `docs/superpowers/specs/`.
+- Reference: [upstream-patches.md](upstream-patches.md) (every patch to an upstream file, and why), [api-contract.md](api-contract.md) (what the official SDK and MCP server expect).
+- Working notes for agents, not meant for reading: [plan.md](plan.md), [findings.md](findings.md), and the implementation plans in `docs/superpowers/plans/`.
