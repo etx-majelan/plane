@@ -138,13 +138,11 @@ class PageStatusEndpoint(BaseAPIView):
             )
         try:
             if new_status == PageStatus.Status.DRAFT:
-                drafted = reviews.back_to_draft(page, project_id, request.user, title)
-                reviews.queue_review_notifications(page, project_id, request.user, drafted.notify)
+                reviews.back_to_draft(page, project_id, request.user, title)
             elif not locked:
                 set_status(page, new_status, request.user, title)
             else:
-                forced = reviews.force(page, project_id, request.user, new_status, title)
-                reviews.queue_review_notifications(page, project_id, request.user, forced.notify)
+                reviews.force(page, project_id, request.user, new_status, title)
         except OpenThreads as error:
             return open_threads_error(error)
         except reviews.ReviewError as error:
