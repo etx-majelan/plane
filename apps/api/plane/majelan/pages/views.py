@@ -4,6 +4,7 @@
 
 """Session routes of the web: a page's status, the pages citing a work item, the project's status mapping"""
 
+from types import SimpleNamespace
 from uuid import UUID
 
 from django.db.models import Q
@@ -68,7 +69,10 @@ def review_error(error: reviews.ReviewError) -> Response:
 def reviewers_detail(page: Page, project_id, user, title: str | None = None) -> dict:
     """The status detail plus the page's reviews; reviewers who left the project stay listed, flagged inactive"""
     active = set(reviews.active_reviewers(page, project_id).values_list("reviewer_id", flat=True))
-    current = reviews.content_hash(page)
+    # review() hashes the title on screen, so compare against it rather than the stored name
+    current = reviews.content_hash(
+        SimpleNamespace(name=page.name if title is None else title, description_stripped=page.description_stripped)
+    )
     marks = PageStatus.objects.filter(page=page).first()
     detail = status_detail(page, user, title)
     return {
@@ -78,9 +82,9 @@ def reviewers_detail(page: Page, project_id, user, title: str | None = None) -> 
         "forced_by": str(marks.forced_by_id) if marks and marks.forced_by_id else None,
         "forced_at": marks.forced_at if marks else None,
         "can_force": is_project_admin(user, project_id),
-        # All approved, yet held In review by an open thread
-        "open_threads": reviews.derived_status(page, project_id) == PageStatus.Status.APPROVED
-        and detail["status"] != PageStatus.Status.APPROVED,
+        # In review with every reviewer approved: an open thread holds the approval
+        "held_by_threads": detail["status"] == PageStatus.Status.IN_REVIEW
+        and reviews.derived_status(page, project_id) == PageStatus.Status.APPROVED,
         "reviewers": [
             {
                 "id": str(row.reviewer_id),
@@ -133,12 +137,12 @@ class PageStatusEndpoint(BaseAPIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         try:
-            if not locked:
-                set_status(page, new_status, request.user, title)
-            elif new_status == PageStatus.Status.DRAFT:
+            if new_status == PageStatus.Status.DRAFT:
                 reviews.queue_review_notifications(
                     page, request.user, reviews.back_to_draft(page, project_id, request.user, title).notify
                 )
+            elif not locked:
+                set_status(page, new_status, request.user, title)
             else:
                 reviews.queue_review_notifications(
                     page, request.user, reviews.force(page, project_id, request.user, new_status, title).notify

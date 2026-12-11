@@ -127,7 +127,7 @@ def test_approval_held_by_open_thread_is_flagged(session_client, project, states
     create_thread(page, project.id, create_user, "q", "<p>hi</p>")
     response = act(c1, page, project, "approve")
     assert response.status_code == status.HTTP_200_OK
-    assert response.data["status"] == "in_review" and response.data["open_threads"] is True
+    assert response.data["status"] == "in_review" and response.data["held_by_threads"] is True
 
 
 def test_inactive_reviewer_listed_and_removable(session_client, project, states, create_user):
@@ -158,3 +158,33 @@ def test_archived_and_hidden_pages(session_client, project, states, create_user)
     other = client_for(project, 15, "o")
     private = make_page("P", create_user, project, access=Page.PRIVATE_ACCESS)
     assert other.get(url(private, project, "reviewers/")).status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_draft_after_removing_reviewers_clears_ready(session_client, project, states, create_user):
+    reviewer = user_of(client_for(project, 15, "r1"))
+    page = make_page("Plan", create_user, project)
+    add(session_client, page, project, reviewer)
+    act(session_client, page, project, "ready")
+    session_client.delete(url(page, project, f"reviewers/{reviewer.id}/"))
+    response = session_client.patch(status_url(page, project), {"status": "draft"}, format="json")
+    assert response.status_code == status.HTTP_200_OK
+    assert add(session_client, page, project, reviewer).data["status"] == "draft"
+
+
+def test_held_by_threads_only_when_in_review(session_client, project, states, create_user):
+    c1 = client_for(project, 15, "r1")
+    page = make_page("Plan", create_user, project)
+    add(session_client, page, project, user_of(c1))
+    act(session_client, page, project, "ready")
+    create_thread(page, project.id, create_user, "q", "<p>hi</p>")
+    act(c1, page, project, "approve")
+    assert act(session_client, page, project, "force_rejected").data["held_by_threads"] is False
+
+
+def test_approve_with_title_is_not_edited(session_client, project, states, create_user):
+    c1 = client_for(project, 15, "r1")
+    page = make_page("Plan", create_user, project)
+    add(session_client, page, project, user_of(c1))
+    act(session_client, page, project, "ready")
+    response = act(c1, page, project, "approve", title="New title")
+    assert response.data["reviewers"][0]["edited_since_approval"] is False
