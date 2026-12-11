@@ -575,6 +575,25 @@
         }
       }
     },
+    "slack": {
+      "title": "Slack",
+      "description": "Link Slack channels to this project. In a linked channel, a :ticket: reaction on a message, or @Plane followed by an identifier and a title in a thread, creates a work item here.",
+      "not_configured": "Slack is not configured for this workspace.",
+      "load_failed": "The Slack settings could not be loaded.",
+      "update_failed": "The change could not be saved.",
+      "channels": {
+        "title": "Channels",
+        "description": "A channel belongs to one project. Invite the app to each channel first with /invite @Plane; private channels appear once it is a member.",
+        "empty": "No channel linked yet.",
+        "add": "Add channel",
+        "remove": "Remove channel",
+        "taken": "This channel is already linked to project {identifier}."
+      },
+      "usage": {
+        "title": "Usage",
+        "description": "React with :ticket: to a message to create a work item from it, titled with its first line. Or reply in a thread with @Plane IDENTIFIER title, where IDENTIFIER is this project's identifier. You need to be a member of the project, not a guest. The work item links back to the Slack thread."
+      }
+    },
     "page_status": {
       "title": "Page status",
       "description": "Pick the state each page status moves the work items named in the page title to. A key cited in the page body only lists the page on its work item. A work item never moves back to an earlier state, apart from a page sent back from In review to Draft.",

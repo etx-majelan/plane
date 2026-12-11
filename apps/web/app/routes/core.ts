@@ -349,6 +349,10 @@ export const coreRoutes: RouteConfigEntry[] = [
               "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/features/github/page.tsx"
             ),
             route(
+              ":workspaceSlug/settings/projects/:projectId/features/slack",
+              "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/features/slack/page.tsx"
+            ),
+            route(
               ":workspaceSlug/settings/projects/:projectId/features/page-status",
               "./(all)/[workspaceSlug]/(settings)/settings/projects/[projectId]/features/page-status/page.tsx"
             ),
