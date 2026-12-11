@@ -57,6 +57,7 @@ describe("mermaid diagram component", () => {
     expect(src).toContain('aria-label="Show diagram"');
     expect(src).toContain('aria-label="Show code"');
     expect(src).toMatch(/hidden: !showCode/);
+    expect(src).toContain('editor.on("selectionUpdate"');
   });
 
   it("draws the diagram at its natural width", () => {

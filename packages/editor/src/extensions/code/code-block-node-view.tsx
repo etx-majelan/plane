@@ -5,11 +5,12 @@
  */
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { Editor } from "@tiptap/core";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
 import { CodeOutline, CopyOutline, TickOutline, WorkflowsOutline } from "@makeplane/propel/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 // ui
 import { IconButton } from "@makeplane/propel/components/icon-button";
 // plane utils
@@ -26,9 +27,11 @@ lowlight.register("ts", ts);
 
 type Props = {
   node: ProseMirrorNode;
+  editor: Editor;
+  getPos: () => number | undefined;
 };
 
-export function CodeBlockComponent({ node }: Props) {
+export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const [copied, setCopied] = useState(false);
   // derived values
   const attrs = node.attrs as TCodeBlockAttributes;
@@ -36,6 +39,20 @@ export function CodeBlockComponent({ node }: Props) {
   // a mermaid block shows its diagram or its code; an empty one (just inserted) starts on the code
   const [showMermaidCode, setShowMermaidCode] = useState(() => !node.textContent.trim());
   const showCode = !isMermaid || showMermaidCode;
+
+  // show the code once the selection enters the block, so edits (a Backspace join included) stay visible
+  useEffect(() => {
+    if (!isMermaid || !editor.isEditable) return;
+    const onSelectionUpdate = () => {
+      const pos = getPos();
+      const { from } = editor.state.selection;
+      if (pos !== undefined && from > pos && from < pos + node.nodeSize) setShowMermaidCode(true);
+    };
+    editor.on("selectionUpdate", onSelectionUpdate);
+    return () => {
+      editor.off("selectionUpdate", onSelectionUpdate);
+    };
+  }, [editor, getPos, isMermaid, node.nodeSize]);
 
   const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     try {
