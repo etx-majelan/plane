@@ -22,6 +22,7 @@ import {
   TableEditorOutline,
   TextOutline,
   ToDoOutline,
+  WorkflowsOutline,
 } from "@makeplane/propel/icons";
 // constants
 import { COLORS_LIST } from "@/constants/common";
@@ -180,6 +181,16 @@ export const getSlashCommandFilteredSections =
             command: ({ editor, range }) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
           },
           {
+            commandKey: "diagram",
+            key: "diagram",
+            title: "Diagram",
+            description: "Create a Mermaid diagram.",
+            searchTerms: ["diagram", "mermaid", "chart", "flowchart", "graph"],
+            icon: <WorkflowsOutline className="size-3.5" />,
+            command: ({ editor, range }) =>
+              editor.chain().focus().deleteRange(range).toggleCodeBlock({ language: "mermaid" }).run(),
+          },
+          {
             commandKey: "callout",
             key: "callout",
             title: "Callout",
@@ -318,6 +329,7 @@ export const getSlashCommandFilteredSections =
       }
     });
 
+    // oxlint-disable-next-line no-map-spread -- upstream code; the fork's pre-commit hook denies warnings
     const filteredSlashSections = SLASH_COMMAND_SECTIONS.map((section) => ({
       ...section,
       items: section.items.filter((item) => {

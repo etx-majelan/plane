@@ -64,5 +64,11 @@
   },
   "formatting_toolbar": {
     "label": "Formatação"
+  },
+  "slash_commands": {
+    "diagram": {
+      "title": "Diagram",
+      "description": "Create a Mermaid diagram."
+    }
   }
 }
