@@ -118,6 +118,13 @@ urlpatterns = (
     ]
     + [
         path(P + "pages/<uuid:page_id>/status/", pages.PageStatusEndpoint.as_view(), name="page-status"),
+        path(P + "pages/<uuid:page_id>/reviewers/", pages.PageReviewersEndpoint.as_view(), name="page-reviewers"),
+        path(
+            P + "pages/<uuid:page_id>/reviewers/<uuid:user_id>/",
+            pages.PageReviewerEndpoint.as_view(),
+            name="page-reviewer",
+        ),
+        path(P + "pages/<uuid:page_id>/review/", pages.PageReviewEndpoint.as_view(), name="page-review"),
         path(P + "issues/<uuid:issue_id>/pages/", pages.IssuePagesEndpoint.as_view(), name="issue-pages"),
         path(P + "page-status/", pages.PageStatusSettingsEndpoint.as_view(), name="page-status-settings"),
         path(P + "pages/<uuid:page_id>/comment-threads/", comments.PageThreadsEndpoint.as_view(), name="page-threads"),
