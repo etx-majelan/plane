@@ -17,7 +17,7 @@ def test_daily_beat_entries_run_while_the_database_is_up():
     entries = app.conf.beat_schedule.items()
     daily = {name: entry["schedule"] for name, entry in entries if name.startswith("check-every-day")}
 
-    assert len(daily) == 11
+    assert len(daily) == 12
     for name, schedule in daily.items():
         assert schedule.hour <= set(range(11, 17)), name
 
