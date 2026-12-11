@@ -9,12 +9,19 @@ def test_parse_mention():
     ids = {"INFRA"}
     assert parse_mention("<@UB> INFRA Fix login", ids) == ("INFRA", "Fix login")
     assert parse_mention("<@UB> infra", ids) == ("INFRA", "")
+    assert parse_mention("<@UB> INFRA\nFix login", ids) == ("INFRA", "Fix login")
     assert parse_mention("<@UB> fix login", ids) == (None, "fix login")
 
 
 def test_plain():
     assert plain("<@U1> see <https://x.io|doc> &amp; *bold*", {"U1": "Ann"}) == "@Ann see doc & bold"
     assert plain("<#C1|dev> <!here> <@U9> <https://x.io>", {}) == "#dev @here @U9 https://x.io"
+
+
+def test_plain_usergroup_and_word_internal_markers():
+    assert plain("<!subteam^S123|@devs> ping", {}) == "@devs ping"
+    assert plain("fix user_id bug :white_check_mark: a*b", {}) == "fix user_id bug :white_check_mark: a*b"
+    assert plain("_it_ ~st~ *b*", {}) == "it st b"
 
 
 def test_title_from():

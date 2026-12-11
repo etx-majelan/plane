@@ -8,7 +8,8 @@ import re
 # <...> tokens: user <@U1>, channel <#C1|name>, special <!here>, link <url|label>
 _TOKEN = re.compile(r"<((?:[@#!]|https?:|mailto:)[^<>]*)>", re.I)
 _MENTION = re.compile(r"<@([A-Z0-9]+)(?:\|[^<>]*)?>")
-_EMPHASIS = re.compile(r"[*_~]")
+# markers at a word edge only, so user_id and :white_check_mark: stay intact
+_EMPHASIS = re.compile(r"(?<!\w)[*_~]+(?=\w)|(?<=\w)[*_~]+(?!\w)")
 
 
 def _split(token: str) -> tuple[str, str | None]:
@@ -28,13 +29,13 @@ def _render(token: str, names: dict[str, str]):
     if target.startswith("#"):
         return "text", target, "#" + (label or target[1:])
     if target.startswith("!"):
-        return "text", target, "@" + (label or target[1:].split("^")[0])
+        return "text", target, "@" + (label or target[1:].split("^")[0]).lstrip("@")
     return "link", target, label or target
 
 
 def parse_mention(text: str, identifiers: set[str]) -> tuple[str | None, str]:
     rest = _MENTION.sub("", text, count=1).strip()
-    word, _, tail = rest.partition(" ")
+    word, tail = (rest.split(None, 1) + ["", ""])[:2]
     if word.upper() in identifiers:
         return word.upper(), tail.strip()
     return None, rest
