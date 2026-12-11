@@ -1,0 +1,102 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+import hashlib
+import hmac
+import json
+import logging
+import threading
+import time
+
+from django.db import InterfaceError, OperationalError, transaction
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from slack_sdk import WebClient
+
+from plane.majelan.slack.config import get_config
+from plane.majelan.slack.models import SlackEvent
+from plane.majelan.slack.tasks import process_slack_event
+
+logger = logging.getLogger(__name__)
+
+MAX_AGE = 300
+OFFLINE_COPY = "Plane is offline at night (20:00–06:30) and on weekends; add the reaction again tomorrow morning."
+
+
+def verify_signature(
+    secret: bytes, timestamp: str | None, body: bytes, header: str | None, now: float | None = None
+) -> bool:
+    if not secret or not timestamp or not header:
+        return False
+    try:
+        age = (time.time() if now is None else now) - int(timestamp)
+    except ValueError:
+        return False
+    if abs(age) > MAX_AGE:
+        return False
+    expected = "v0=" + hmac.new(secret, b"v0:" + timestamp.encode() + b":" + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), header.encode())
+
+
+def is_trigger(event: dict) -> bool:
+    if event.get("bot_id"):
+        return False
+    if event.get("type") == "reaction_added":
+        return event.get("reaction") == "ticket" and (event.get("item") or {}).get("type") == "message"
+    return event.get("type") == "app_mention"
+
+
+def post_ephemeral_offline(config, event: dict) -> None:
+    """Tell the user Plane is down; never raises, the caller is inside Slack's 3 s window"""
+    try:
+        channel = event.get("channel") or (event.get("item") or {}).get("channel")
+        kwargs = {"channel": channel, "user": event["user"], "text": OFFLINE_COPY}
+        if event.get("thread_ts"):
+            kwargs["thread_ts"] = event["thread_ts"]
+        WebClient(token=config.bot_token, timeout=2).chat_postEphemeral(**kwargs)
+    except Exception:
+        logger.warning("Slack offline ephemeral failed", exc_info=True)
+
+
+class SlackEventsEndpoint(APIView):
+    """Slack Events API: nothing touches the database before the signature is verified"""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = []
+
+    def post(self, request):
+        config = get_config()
+        if config is None:
+            return Response(status=404)
+        body = request.body
+        if not verify_signature(
+            config.signing_secret,
+            request.headers.get("X-Slack-Request-Timestamp"),
+            body,
+            request.headers.get("X-Slack-Signature"),
+        ):
+            return Response(status=401)
+        # The signature covers the raw bytes, so parse them rather than request.data.
+        try:
+            envelope = json.loads(body)
+        except ValueError:
+            return Response(status=400)
+        if envelope.get("type") == "url_verification":
+            return Response({"challenge": envelope.get("challenge", "")})
+        event = envelope.get("event") or {}
+        if envelope.get("type") != "event_callback" or not envelope.get("event_id") or not is_trigger(event):
+            return Response(status=200)
+        try:
+            row, created = SlackEvent.objects.get_or_create(
+                event_id=envelope["event_id"], defaults={"type": event["type"], "payload": envelope}
+            )
+        except (OperationalError, InterfaceError):
+            # A daemon thread keeps the 200 from waiting on Slack.
+            threading.Thread(target=post_ephemeral_offline, args=(config, event), daemon=True).start()
+            return Response(status=200)
+        if created:
+            transaction.on_commit(lambda: process_slack_event.delay(str(row.id)))
+        return Response(status=200)
