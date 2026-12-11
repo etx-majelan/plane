@@ -1,5 +1,7 @@
 # Plan: majelanX fork of Plane CE
 
+> Working notes for agents (scope, decisions, phase log). People start at [README.md](README.md).
+
 Status 2026-12-03: repo etx-majelan/plane created (standalone, public, Actions disabled), `main` = upstream v1.5.1 + fork docs. Next: Phase 2 (backend).
 
 Status 2026-12-04: epics and initiatives backend done on branch `feat/epics-initiatives-backend` (not merged). Its migration `majelan.0001_initial` is not applied anywhere yet.

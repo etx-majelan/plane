@@ -1,5 +1,7 @@
 # Findings: majelanX fork of Plane CE
 
+> Working notes for agents (facts checked while planning). People start at [README.md](README.md).
+
 ## Upstream facts (checked 2026-12-03)
 - Latest stable: v1.5.1 (2026-11-25); v1.5.0 2026-11-16; v1.4.3 2026-10-28. Chart plane-ce 1.9.2 (`planeVersion: v1.5.1`).
 - Django apps at v1.5.1: analytics, app, space, bgtasks, db, utils, web, middleware, license, api, authentication. Last `db` migration: `0125_reset_project_deploy_board_identity`.

@@ -1,5 +1,7 @@
 # Plane client contract: work item types, custom properties, worklogs
 
+In short: the official MCP server v0.3.7 only calls v1 endpoints for work item types, custom properties and worklogs, so the fork implements those v1 paths and payloads (work item types today, properties and worklogs once built) and both clients work unchanged. The v2 endpoints exist in the SDK only and are optional. The rest of this page is the endpoint-by-endpoint contract, read from the tagged sources.
+
 Sources, pinned: `plane-python-sdk` tag v0.3.3 (commit 89b5a8a) and `plane-mcp-server` tag v0.3.7 (commit 78abc8e).
 MCP `pyproject.toml` pins `plane-sdk==0.3.3` and `fastmcp==3.4.11`.
 Read from the tagged sources on GitHub.

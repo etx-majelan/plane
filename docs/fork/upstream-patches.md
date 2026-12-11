@@ -1,6 +1,6 @@
 # Patches to upstream files
 
-The fork keeps its code in its own modules, and the upstream files below carry small patches to reach it. Check each one when merging an upstream tag (see [README.md](README.md)), and add a line here for any new patch.
+The fork keeps its code in its own modules, and the upstream files below carry small patches to reach it. They cover login and memberships, Celery and the nightly database stop, API and web entry points for the fork's features, the editor (comments, Mermaid) and the build. Check each one when merging an upstream tag (see [README.md](README.md)), and add a line here for any new patch.
 
 - `packages/constants/src/endpoints.ts`: `GOD_MODE_URL` ends with `/`. The admin app's router basename is `/god-mode/`, and on `/god-mode` it renders nothing, so the "Get started" button of a new instance left every browser on the loading spinner. Upstream hides it with a redirect in `apps/proxy`, which a Kubernetes ingress does not have.
 - `apps/web/caddy/Caddyfile` and `apps/admin/caddy/Caddyfile`: no `rate_limit`. The 300 requests per minute per client IP were exhausted by a single page load (several hundred JS chunks), and every user behind one NAT or VPN address shares that budget. The 429 responses have no body or content type, and Safari then downloads a file instead of showing the page (makeplane/plane#10341, #10340). Rate limiting belongs at the edge.
