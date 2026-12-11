@@ -54,14 +54,14 @@ def test_admin_lists_links_and_unlinks(session_client, project):
     assert not SlackChannelLink.objects.filter(project=project).exists()
 
 
-def test_link_creates_then_is_idempotent(session_client, project):
+def test_link_creates_then_is_idempotent(session_client, project, web):
     body = {"channel_id": "C1", "channel_name": "general"}
     assert session_client.post(url(CHANNELS, project), body).status_code == status.HTTP_201_CREATED
     assert session_client.post(url(CHANNELS, project), body).status_code == status.HTTP_200_OK
     assert SlackChannelLink.objects.filter(project=project).count() == 1
 
 
-def test_link_to_other_project_channel_conflicts(session_client, project, other_project):
+def test_link_to_other_project_channel_conflicts(session_client, project, other_project, web):
     make_link(other_project)
     response = session_client.post(url(CHANNELS, project), {"channel_id": "C1", "channel_name": "general"})
     assert response.status_code == status.HTTP_409_CONFLICT
@@ -70,6 +70,21 @@ def test_link_to_other_project_channel_conflicts(session_client, project, other_
         "identifier": other_project.identifier,
         "name": other_project.name,
     }
+
+
+def test_link_rejects_a_channel_the_admin_cannot_see(session_client, project, web):
+    response = session_client.post(url(CHANNELS, project), {"channel_id": "C3", "channel_name": "hidden"})
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    response = session_client.post(url(CHANNELS, project), {"channel_id": "C404", "channel_name": "nope"})
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert not SlackChannelLink.objects.exists()
+
+
+def test_link_stores_the_name_slack_reports(session_client, project, web):
+    response = session_client.post(url(CHANNELS, project), {"channel_id": "C1", "channel_name": "fake"})
+    assert response.status_code == status.HTTP_201_CREATED
+    assert response.data["channel_name"] == "general"
+    assert SlackChannelLink.objects.get().channel_name == "general"
 
 
 def test_member_is_forbidden(project):

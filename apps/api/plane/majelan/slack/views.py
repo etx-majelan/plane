@@ -79,11 +79,14 @@ class ChannelsEndpoint(BaseAPIView):
 
     @allow_permission([ROLE.ADMIN])
     def post(self, request, slug, project_id):
-        if config_for(slug) is None:
+        config = config_for(slug)
+        if config is None:
             return not_found()
-        channel_id, channel_name = request.data.get("channel_id"), request.data.get("channel_name")
-        if not all(isinstance(v, str) and v.strip() for v in (channel_id, channel_name)) or len(channel_id) > 32:
-            return Response({"error": "channel_id and channel_name are required"}, status=status.HTTP_400_BAD_REQUEST)
+        channel_id = request.data.get("channel_id")
+        # The name and the right to link come from Slack's list, never from the client.
+        channel = next((c for c in visible_channels(config, slug, request.user) if c["id"] == channel_id), None)
+        if channel is None:
+            return Response({"error": "Unknown channel"}, status=status.HTTP_400_BAD_REQUEST)
         existing = (
             SlackChannelLink.objects.select_related("project")
             .filter(workspace__slug=slug, channel_id=channel_id)
@@ -94,7 +97,7 @@ class ChannelsEndpoint(BaseAPIView):
                 workspace=Project.objects.get(pk=project_id).workspace,
                 project_id=project_id,
                 channel_id=channel_id,
-                channel_name=channel_name[:255],
+                channel_name=channel["name"][:255],
             )
             return Response(_row(link), status=status.HTTP_201_CREATED)
         if str(existing.project_id) != str(project_id):
