@@ -7,6 +7,7 @@ from django.urls import path
 from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.github import views as github
 from plane.majelan.github.webhook import GithubWebhookEndpoint
+from plane.majelan.slack import views as slack
 from plane.majelan.slack.events import SlackEventsEndpoint
 from plane.majelan.pages import comment_views as comments
 from plane.majelan.pages import views as pages
@@ -117,6 +118,9 @@ urlpatterns = (
         ),
         path("workspaces/<str:slug>/github/repositories/", github.RepositoriesEndpoint.as_view(), name="github-repos"),
         path(P + "github/", github.ProjectSettingsEndpoint.as_view(), name="github-project-settings"),
+        path(P + "slack/channels/", slack.ChannelsEndpoint.as_view(), name="slack-channels"),
+        path(P + "slack/channels/<uuid:link_id>/", slack.ChannelEndpoint.as_view(), name="slack-channel"),
+        path(P + "slack/available-channels/", slack.AvailableChannelsEndpoint.as_view(), name="slack-available"),
     ]
     + [
         path(P + "pages/<uuid:page_id>/status/", pages.PageStatusEndpoint.as_view(), name="page-status"),
