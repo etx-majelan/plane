@@ -120,9 +120,7 @@ def handle(config, envelope: dict) -> None:
     else:
         if not root:
             return say(USAGE)
-        forced, title_text = parse_mention(
-            event.get("text", ""), set(projects.values_list("identifier", flat=True))
-        )
+        forced, title_text = parse_mention(event.get("text", ""), set(projects.values_list("identifier", flat=True)))
         message_ts = root
         mention_ts = float(event["ts"])
         replies = client.conversations_replies(channel=channel, ts=root, limit=200)["messages"]
@@ -130,9 +128,7 @@ def handle(config, envelope: dict) -> None:
 
     link = SlackChannelLink.objects.filter(workspace__slug=config.workspace_slug, channel_id=channel).first()
     project = (
-        projects.filter(identifier=forced).first()
-        if forced
-        else (link and projects.filter(pk=link.project_id).first())
+        projects.filter(identifier=forced).first() if forced else (link and projects.filter(pk=link.project_id).first())
     )
     if project is None:
         return say("This channel is not linked to a Plane project; use `@Plane PROJECT-KEY` in a thread.")
