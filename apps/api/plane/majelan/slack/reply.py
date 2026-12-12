@@ -26,16 +26,16 @@ NOT_FOUND = "Work item not found."
 FAILED = "Something went wrong while adding the comment; try again in a moment."
 
 
-def check(config, client, meta: dict):
-    """(user, issue, None) when that Slack user may comment on that work item, else (None, None, reason)"""
+def check(config, client, meta: dict, no_account=NO_ACCOUNT, no_access=NO_ACCESS):
+    """(user, issue, None) when that Slack user may write on that work item, else (None, None, reason)"""
     user = plane_user(meta["team"], meta["user"], client)
     if user is None:
-        return None, None, NO_ACCOUNT
+        return None, None, no_account
     issue = Issue.issue_objects.filter(pk=meta["issue"], workspace__slug=config.workspace_slug)
     issue = issue.select_related("project", "workspace").first()
     if issue is None:
         return None, None, NOT_FOUND
-    return (user, issue, None) if can_write(user, issue.project) else (None, None, NO_ACCESS)
+    return (user, issue, None) if can_write(user, issue.project) else (None, None, no_access)
 
 
 def view(meta: dict) -> dict:

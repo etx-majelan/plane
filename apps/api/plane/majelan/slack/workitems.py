@@ -13,7 +13,7 @@ from django.utils import timezone
 from plane.app.serializers import IssueCreateSerializer, IssueLinkSerializer
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.bgtasks.issue_description_version_task import issue_description_version_task
-from plane.db.models import Intake, IntakeIssue, Issue, IssueLink, State, StateGroup
+from plane.db.models import Intake, IntakeIssue, Issue, IssueAssignee, IssueLink, State, StateGroup
 from plane.db.models.intake import SourceType
 from plane.majelan.api.epics import track_as
 
@@ -101,3 +101,27 @@ def create_work_item(
 
     transaction.on_commit(dispatch, robust=True)
     return issue
+
+
+def update_work_item(issue, user, data: dict) -> dict:
+    """Update as user through the web's serializer with the changed keys only; history and webhooks follow the commit"""
+    assignees = IssueAssignee.objects.filter(issue=issue).values_list("assignee_id", flat=True)
+    current = {
+        "name": issue.name,
+        "state_id": str(issue.state_id) if issue.state_id else None,
+        "priority": issue.priority,
+        "assignee_ids": sorted(str(a) for a in assignees),
+    }
+    changed = {k: v for k, v in data.items() if (sorted(v) if k == "assignee_ids" else v) != current[k]}
+    if not changed:
+        return changed
+    with impersonate(user):
+        serializer = IssueCreateSerializer(issue, data=changed, partial=True, context={"project_id": issue.project_id})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+    old = json.dumps({k: current[k] for k in changed})
+    slug, actor = issue.workspace.slug, str(user.id)
+    transaction.on_commit(
+        lambda: track_as(actor, settings.WEB_URL, slug, issue.project_id, issue.id, changed, old), robust=True
+    )
+    return changed

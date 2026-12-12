@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from slack_sdk import WebClient
 
-from plane.majelan.slack import link, reply
+from plane.majelan.slack import link, reply, unfurl
 from plane.majelan.slack.config import env_bot_token, get_config
 from plane.majelan.slack.create import NO_ACCOUNT, read, submit
 from plane.majelan.slack.events import verify_signature
@@ -110,6 +110,12 @@ class SlackActionEndpoint(SlackEndpoint):
         # Message and DM buttons carry no view, so they are matched before the modal callbacks
         if kind == "block_actions" and action_id == "reply":
             self.reply(config, payload)
+        elif kind == "block_actions" and action_id == "add_me":
+            self.add_me(payload)
+        elif kind == "block_actions" and action_id == "edit":
+            self.open(config, payload, unfurl.open_edit, unfurl.TITLE)
+        elif kind == "block_actions" and action_id == "create_from_card":
+            self.create_from_card(config, payload)
         elif kind == "message_action" and payload.get("callback_id") == SHORTCUT_ID:
             self.shortcut(config, payload)
         elif kind == "message_action" and payload.get("callback_id") == LINK_ID:
@@ -126,6 +132,10 @@ class SlackActionEndpoint(SlackEndpoint):
                 return Response(answer)
         elif kind == "view_submission" and view.get("callback_id") == reply.REPLY_ID:
             answer = reply.submit(payload)
+            if answer:
+                return Response(answer)
+        elif kind == "view_submission" and view.get("callback_id") == unfurl.EDIT_ID:
+            answer = unfurl.submit_edit(payload)
             if answer:
                 return Response(answer)
         return Response(status=200)
@@ -185,6 +195,43 @@ class SlackActionEndpoint(SlackEndpoint):
             view = reply.open_view(config, client, payload)
         except DB_DOWN:
             client, view = offline_client(), message_view(OFFLINE_COPY, reply.TITLE)
+        try:
+            client.views_open(trigger_id=payload["trigger_id"], view=view)
+        except Exception as e:
+            log_exception(e)
+
+    def add_me(self, payload):
+        try:
+            unfurl.add_me(payload)
+        except Exception as e:
+            # Broker down: Slack shows its own error for an unanswered click
+            log_exception(e)
+
+    def open(self, config, payload, build, title):
+        try:
+            client = client_for(config)
+            view = build(config, client, payload)
+        except DB_DOWN:
+            client, view = offline_client(), message_view(OFFLINE_COPY, title)
+        try:
+            client.views_open(trigger_id=payload["trigger_id"], view=view)
+        except Exception as e:
+            log_exception(e)
+
+    def create_from_card(self, config, payload):
+        """Create Work Item on a project, cycle or module preview: the create modal with that project chosen"""
+        channel = (payload.get("container") or {}).get("channel_id") or (payload.get("channel") or {}).get("id")
+        meta = {"team": payload["team"]["id"], "channel": channel, "user": payload["user"]["id"], "source": "card"}
+        try:
+            client = client_for(config)
+            user, projects = user_projects(config, client, meta["team"], meta["user"])
+            if user is None:
+                view = message_view(NO_ACCOUNT)
+            else:
+                project = projects.filter(pk=payload["actions"][0]["value"]).first()
+                view = create_view(list(projects), project=project, private_metadata=meta)
+        except DB_DOWN:
+            client, view = offline_client(), message_view(OFFLINE_COPY)
         try:
             client.views_open(trigger_id=payload["trigger_id"], view=view)
         except Exception as e:

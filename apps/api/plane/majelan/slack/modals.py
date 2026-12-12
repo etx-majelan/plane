@@ -56,6 +56,12 @@ def select(action_id: str, items: list, multi=False, initial=None) -> dict:
         element = {"type": f"{kind}external_select", "action_id": action_id, "min_query_length": 0}
     else:
         element = {"type": f"{kind}static_select", "action_id": action_id, "options": [option(*i) for i in items]}
+    if multi:
+        # A list of values; Slack rejects an empty initial_options
+        picked = [option(*i) for i in items if i[1] in (initial or ())]
+        if picked:
+            element["initial_options"] = picked
+        return element
     initial_option = next((option(*i) for i in items if i[1] == initial), None)
     if initial_option:
         element["initial_option"] = initial_option

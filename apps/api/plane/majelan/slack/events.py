@@ -18,7 +18,7 @@ from slack_sdk import WebClient
 from plane.majelan.slack.config import env_bot_token, get_config
 from plane.majelan.slack.models import SlackEvent
 from plane.majelan.slack.sync import is_reply
-from plane.majelan.slack.tasks import process_slack_event
+from plane.majelan.slack.tasks import SILENT, process_slack_event
 from plane.utils.exception_logger import log_exception
 
 logger = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ def is_trigger(event: dict) -> bool:
     if event.get("type") == "message":
         # Every reply is stored: whether its thread syncs is checked by the task, past the signature and the DB
         return is_reply(event) and not event.get("channel", "").startswith("D")
-    return event.get("type") == "app_mention"
+    return event.get("type") in ("app_mention", "link_shared")
 
 
 def post_ephemeral_offline(config, event: dict) -> None:
@@ -106,7 +106,7 @@ class SlackEventsEndpoint(APIView):
             )
         except (OperationalError, InterfaceError):
             # A daemon thread keeps the 200 from waiting on Slack; thread replies are left to the hourly catch-up.
-            if event["type"] != "message":
+            if event["type"] not in SILENT:
                 threading.Thread(target=post_ephemeral_offline, args=(config, event), daemon=True).start()
             return Response(status=200)
         # A retry re-enqueues a row that was stored but never processed (broker was down).

@@ -30,6 +30,8 @@ NAME_TTL = 86400
 MIN_ROLE = 15
 USAGE = "Mention me inside a thread, optionally followed by a project key and a title: `@Plane KEY title`."
 FAILED = "Something went wrong while creating the work item; try again in a moment."
+# Events nobody asked a reply for: thread replies to sync and links to preview
+SILENT = ("message", "link_shared")
 
 
 def display_name(client, slack_id: str) -> str:
@@ -91,6 +93,10 @@ def handle(config, envelope: dict) -> None:
         from plane.majelan.slack.sync import on_message
 
         return on_message(envelope, client)
+    if event["type"] == "link_shared":
+        from plane.majelan.slack.unfurl import on_link_shared
+
+        return on_link_shared(config, envelope, client)
     is_reaction = event["type"] == "reaction_added"
     channel = event["item"]["channel"] if is_reaction else event["channel"]
     slack_user = event["user"]
@@ -195,8 +201,8 @@ def process_slack_event(event_pk: str):
         except Exception as e:
             log_exception(e)
             row.error = repr(e)
-            # A failed thread sync is not the user's request, so it stays silent
-            if row.payload["event"]["type"] != "message":
+            # A failed thread sync or preview is not the user's request, so it stays silent
+            if row.payload["event"]["type"] not in SILENT:
                 transaction.on_commit(lambda: _tell_failed(config, row.payload["event"]))
         row.processed_at = timezone.now()
         row.save(update_fields=["error", "processed_at", "updated_at"])
