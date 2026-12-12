@@ -4,14 +4,13 @@
 
 """Slack direct messages for people mentioned in page comments"""
 
-import os
-
 from django.conf import settings
 from django.core.cache import cache
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 
 from plane.db.models import User
+from plane.majelan.slack.config import bot_token
 from plane.utils.exception_logger import log_exception
 
 HIT_TTL = 86400
@@ -19,8 +18,8 @@ MAX_COMMENT = 500
 
 
 def slack_client() -> WebClient | None:
-    """A client for MX_SLACK_BOT_TOKEN, read on each call; None when unset (Slack off)"""
-    token = os.environ.get("MX_SLACK_BOT_TOKEN", "").strip()
+    """A client for the installation's bot token, else MX_SLACK_BOT_TOKEN, read on each call; None when unset"""
+    token = bot_token()
     return WebClient(token=token) if token else None
 
 

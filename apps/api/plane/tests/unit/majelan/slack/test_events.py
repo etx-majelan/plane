@@ -69,6 +69,30 @@ def test_bad_signature_401_without_query(client, delay, django_assert_num_querie
 
 
 @pytest.mark.django_db
+def test_bad_signature_401_without_query_when_no_env_token(client, monkeypatch, delay, django_assert_num_queries):
+    monkeypatch.delenv("MX_SLACK_BOT_TOKEN")
+    headers = {"HTTP_X_SLACK_REQUEST_TIMESTAMP": str(int(time.time())), "HTTP_X_SLACK_SIGNATURE": "v0=" + "0" * 64}
+    with django_assert_num_queries(0):
+        assert post(client, callback(REACTION), signature="v0=" + "0" * 64).status_code == 401
+        command = client.post(
+            "/api/majelan/slack/command/", data=b"a=1", content_type="application/x-www-form-urlencoded", **headers
+        )
+        assert command.status_code == 401
+    delay.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_thread_reply_is_processed_after_a_delay(client, mocker, delay, django_capture_on_commit_callbacks):
+    # Leaves time for the outbound post to save its SlackPostedMessage before the reply is imported
+    apply_async = mocker.patch("plane.majelan.slack.events.process_slack_event.apply_async")
+    reply = {"type": "message", "user": "U1", "channel": "C1", "ts": "2.0", "thread_ts": "1.0", "text": "hi"}
+    with django_capture_on_commit_callbacks(execute=True):
+        assert post(client, callback(reply)).status_code == 200
+    apply_async.assert_called_once_with(args=[str(SlackEvent.objects.get().id)], countdown=5)
+    delay.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_stale_timestamp_401(client, delay):
     assert post(client, callback(REACTION), ts=int(time.time()) - 301).status_code == 401
     assert not SlackEvent.objects.exists()
@@ -126,6 +150,15 @@ def test_db_down_posts_offline_and_200(client, mocker, web_client):
 
 
 @pytest.mark.django_db
+def test_db_down_thread_reply_gets_no_offline_message(client, mocker, web_client):
+    mocker.patch("plane.majelan.slack.events.SlackEvent.objects.get_or_create", side_effect=OperationalError)
+    reply = {"type": "message", "user": "U1", "channel": "C1", "ts": "2.0", "thread_ts": "1.0", "text": "hi"}
+    assert post(client, callback(reply)).status_code == 200
+    # The hourly catch-up imports it; an ephemeral on every reply at night would be noise
+    web_client.chat_postEphemeral.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_db_down_does_not_wait_on_slack(client, mocker):
     web_client_cls = mocker.patch("plane.majelan.slack.events.WebClient")
     web_client = web_client_cls.return_value
@@ -180,3 +213,11 @@ def test_broker_error_answers_503_so_slack_retries(client, delay):
 @pytest.mark.django_db
 def test_non_object_body_400(client, delay):
     assert post(client, [1, 2]).status_code == 400
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["command", "action", "options"])
+def test_interactive_routes_mounted_and_signed(client, path):
+    url = f"/api/majelan/slack/{path}/"
+    headers = {"HTTP_X_SLACK_REQUEST_TIMESTAMP": str(int(time.time())), "HTTP_X_SLACK_SIGNATURE": "v0=" + "0" * 64}
+    assert client.post(url, data=b"a=1", content_type="application/x-www-form-urlencoded", **headers).status_code == 401

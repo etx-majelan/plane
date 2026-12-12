@@ -14,7 +14,12 @@ from slack_sdk import WebClient
 from plane.db.models import Issue, Project, ProjectMember, User
 from plane.majelan.slack import escape
 from plane.majelan.slack.config import get_config
-from plane.majelan.slack.models import SlackChannelLink, SlackEvent, SlackWorkItemSource
+from plane.majelan.slack.models import (
+    SlackChannelLink,
+    SlackEvent,
+    SlackPostedMessage,
+    SlackWorkItemSource,
+)
 from plane.majelan.slack.text import footer, parse_mention, title_from, to_html, user_ids
 from plane.majelan.slack.workitems import create_work_item
 from plane.utils.exception_logger import log_exception
@@ -25,6 +30,8 @@ NAME_TTL = 86400
 MIN_ROLE = 15
 USAGE = "Mention me inside a thread, optionally followed by a project key and a title: `@Plane KEY title`."
 FAILED = "Something went wrong while creating the work item; try again in a moment."
+# Events nobody asked a reply for: thread replies to sync and links to preview
+SILENT = ("message", "link_shared")
 
 
 def display_name(client, slack_id: str) -> str:
@@ -81,6 +88,15 @@ def handle(config, envelope: dict) -> None:
     event = envelope["event"]
     team_id = envelope["team_id"]
     client = WebClient(token=config.bot_token)
+    if event["type"] == "message":
+        # Imported here: sync builds on this module's helpers
+        from plane.majelan.slack.sync import on_message
+
+        return on_message(envelope, client)
+    if event["type"] == "link_shared":
+        from plane.majelan.slack.unfurl import on_link_shared
+
+        return on_link_shared(config, envelope, client)
     is_reaction = event["type"] == "reaction_added"
     channel = event["item"]["channel"] if is_reaction else event["channel"]
     slack_user = event["user"]
@@ -110,9 +126,7 @@ def handle(config, envelope: dict) -> None:
     else:
         if not root:
             return say(USAGE)
-        forced, title_text = parse_mention(
-            event.get("text", ""), set(projects.values_list("identifier", flat=True))
-        )
+        forced, title_text = parse_mention(event.get("text", ""), set(projects.values_list("identifier", flat=True)))
         message_ts = root
         mention_ts = float(event["ts"])
         replies = client.conversations_replies(channel=channel, ts=root, limit=200)["messages"]
@@ -120,9 +134,7 @@ def handle(config, envelope: dict) -> None:
 
     link = SlackChannelLink.objects.filter(workspace__slug=config.workspace_slug, channel_id=channel).first()
     project = (
-        projects.filter(identifier=forced).first()
-        if forced
-        else (link and projects.filter(pk=link.project_id).first())
+        projects.filter(identifier=forced).first() if forced else (link and projects.filter(pk=link.project_id).first())
     )
     if project is None:
         return say("This channel is not linked to a Plane project; use `@Plane PROJECT-KEY` in a thread.")
@@ -189,7 +201,9 @@ def process_slack_event(event_pk: str):
         except Exception as e:
             log_exception(e)
             row.error = repr(e)
-            transaction.on_commit(lambda: _tell_failed(config, row.payload["event"]))
+            # A failed thread sync or preview is not the user's request, so it stays silent
+            if row.payload["event"]["type"] not in SILENT:
+                transaction.on_commit(lambda: _tell_failed(config, row.payload["event"]))
         row.processed_at = timezone.now()
         row.save(update_fields=["error", "processed_at", "updated_at"])
 
@@ -219,3 +233,5 @@ def requeue_unprocessed_events():
 @shared_task
 def purge_slack_events():
     SlackEvent.all_objects.filter(created_at__lt=timezone.now() - EVENT_RETENTION).delete()
+    # Outlives the catch-up's 14-day window, the only reader of old replies
+    SlackPostedMessage.all_objects.filter(created_at__lt=timezone.now() - EVENT_RETENTION).delete()

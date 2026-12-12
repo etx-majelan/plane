@@ -513,6 +513,56 @@
         "title": "No imports yet",
         "description": "Find all your previous imports here and download them."
       }
+    },
+    "slack": {
+      "title": "Slack",
+      "description": "Create work items from Slack messages, sync threads with work items and get Plane activity in Slack.",
+      "configure": "Configure",
+      "load_failed": "The Slack settings could not be loaded.",
+      "oauth_failed": "Slack could not be connected",
+      "update_failed": "The change could not be saved.",
+      "installation": {
+        "title": "Slack workspace",
+        "installed": "Plane is installed in {team}.",
+        "not_installed": "Plane is not installed in a Slack workspace yet.",
+        "install": "Install",
+        "uninstall": "Uninstall"
+      },
+      "personal": {
+        "title": "Connect your personal account",
+        "description": "Messages you post in Plane appear under your name in synced Slack threads.",
+        "connected": "Your Slack account is connected.",
+        "not_installed": "A workspace admin must install Plane in Slack first.",
+        "connect": "Connect",
+        "disconnect": "Disconnect",
+        "dm": "Get notified in Slack DMs for important updates, reminders, and alerts just for you"
+      },
+      "notifications": {
+        "title": "Project Notifications",
+        "description": "Post a project's activity to a Slack channel. A project posts to one channel.",
+        "empty": "No project posts to Slack yet.",
+        "add": "Add a project notification",
+        "project": "Project",
+        "channel": "Channel",
+        "events": "Events",
+        "edit": "Edit {project}",
+        "remove": "Remove {project}",
+        "events_list": {
+          "on_created": "When a work item is created",
+          "on_state_change": "When a work item state changes",
+          "on_comment": "When a comment is created on a work item",
+          "on_done_or_cancelled": "When a work item is marked cancelled or done"
+        },
+        "modal": {
+          "title": "Configure Slack Channel",
+          "project": "Plane Project",
+          "channel": "Slack Channel",
+          "project_placeholder": "Select a project",
+          "channel_placeholder": "Select a channel",
+          "notify_when": "Notify when",
+          "save": "Save"
+        }
+      }
     }
   }
 }
