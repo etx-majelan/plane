@@ -7,6 +7,8 @@ from django.urls import path
 from plane.app.urls.issue import urlpatterns as issue_urlpatterns
 from plane.majelan.github import views as github
 from plane.majelan.github.webhook import GithubWebhookEndpoint
+from plane.majelan.slack import oauth as slack_oauth
+from plane.majelan.slack import settings_views as slack_settings
 from plane.majelan.slack import views as slack
 from plane.majelan.slack.events import SlackEventsEndpoint
 from plane.majelan.pages import comment_views as comments
@@ -49,6 +51,7 @@ def session_route(pattern):
 
 P = "workspaces/<str:slug>/projects/<uuid:project_id>/"
 ASSETS = "assets/v2/" + P
+W = "workspaces/<str:slug>/majelan/slack/"
 
 # upstream app route -> (epic route the web calls, view class replacing upstream's or None)
 EPIC_ROUTES = {
@@ -121,6 +124,37 @@ urlpatterns = (
         path(P + "slack/channels/", slack.ChannelsEndpoint.as_view(), name="slack-channels"),
         path(P + "slack/channels/<uuid:link_id>/", slack.ChannelEndpoint.as_view(), name="slack-channel"),
         path(P + "slack/available-channels/", slack.AvailableChannelsEndpoint.as_view(), name="slack-available"),
+    ]
+    + [
+        path(
+            f"majelan/slack/{kind}/auth/",
+            slack_oauth.OAuthStartEndpoint.as_view(kind=kind),
+            name=f"majelan-slack-{kind}-auth",
+        )
+        for kind in slack_oauth.KINDS
+    ]
+    + [
+        path(
+            f"majelan/slack/{kind}/auth/callback/",
+            slack_oauth.OAuthCallbackEndpoint.as_view(kind=kind),
+            name=f"majelan-slack-{kind}-callback",
+        )
+        for kind in slack_oauth.KINDS
+    ]
+    + [
+        path(W + "", slack_settings.WorkspaceSlackEndpoint.as_view(), name="slack-workspace"),
+        path(W + "connection/", slack_settings.SlackConnectionEndpoint.as_view(), name="slack-connection"),
+        path(W + "channels/", slack_settings.WorkspaceChannelsEndpoint.as_view(), name="slack-workspace-channels"),
+        path(
+            W + "project-notifications/",
+            slack_settings.ProjectNotificationsEndpoint.as_view(),
+            name="slack-project-notifications",
+        ),
+        path(
+            W + "project-notifications/<uuid:notification_id>/",
+            slack_settings.ProjectNotificationEndpoint.as_view(),
+            name="slack-project-notification",
+        ),
     ]
     + [
         path(P + "pages/<uuid:page_id>/status/", pages.PageStatusEndpoint.as_view(), name="page-status"),

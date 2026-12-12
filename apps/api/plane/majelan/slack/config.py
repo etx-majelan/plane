@@ -54,6 +54,11 @@ def oauth() -> tuple[str, str] | None:
     return (client_id, secret) if client_id and secret else None
 
 
+def enabled(workspace_slug: str) -> bool:
+    """The module serves this workspace; unlike get_config, no bot token is needed, so the install can run"""
+    return bool(_env("MX_SLACK_SIGNING_SECRET")) and _env("MX_SLACK_WORKSPACE_SLUG") == workspace_slug
+
+
 def get_config() -> SlackConfig | None:
     """The Slack settings, read on each call; None unless the signing secret and a bot token are set"""
     secret, slug = _env("MX_SLACK_SIGNING_SECRET"), _env("MX_SLACK_WORKSPACE_SLUG")

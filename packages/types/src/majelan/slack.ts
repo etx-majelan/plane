@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-// The JSON of the routes in apps/api/plane/majelan/slack/views.py.
+// The JSON of the routes in apps/api/plane/majelan/slack/views.py and settings_views.py.
 
 export type TSlackProject = { id: string; identifier: string; name: string };
 

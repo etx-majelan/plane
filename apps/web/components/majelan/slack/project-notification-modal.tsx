@@ -27,10 +27,12 @@ import { useTranslation } from "@plane/i18n";
 import type { TSlackChannel, TSlackNotificationEvents, TSlackProject, TSlackProjectNotification } from "@plane/types";
 // services
 import type { TMajelanServiceError } from "@/services/majelan/error";
-import { SlackService, slackAvailableChannelsKey } from "@/services/majelan/slack.service";
+import { SlackService, slackWorkspaceChannelsKey } from "@/services/majelan/slack.service";
 
 const slackService = new SlackService();
 const SWR_OPTIONS = { shouldRetryOnError: false, revalidateOnFocus: false };
+
+type TChannel = Omit<TSlackChannel, "project">;
 
 export const SLACK_NOTIFICATION_EVENTS: (keyof TSlackNotificationEvents)[] = [
   "on_created",
@@ -72,11 +74,9 @@ export const ProjectNotificationModal = observer(function ProjectNotificationMod
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // shortcut: lists channels through the project endpoint, which needs a project admin; a workspace-level
-  // channel list would lift that once the API has one.
   const { data: channels } = useSWR(
-    !notification && projectId ? slackAvailableChannelsKey(projectId) : null,
-    () => slackService.getAvailableChannels(workspaceSlug, projectId as string),
+    !notification ? slackWorkspaceChannelsKey(workspaceSlug) : null,
+    () => slackService.getWorkspaceChannels(workspaceSlug),
     SWR_OPTIONS
   );
   const channel = channels?.find((c) => c.id === channelId);
@@ -164,7 +164,7 @@ export const ProjectNotificationModal = observer(function ProjectNotificationMod
                   {notification ? (
                     <span className="text-body-sm-regular">#{notification.channel_name}</span>
                   ) : (
-                    <Select<TSlackChannel>
+                    <Select<TChannel>
                       value={channel ?? null}
                       onChange={setChannelId}
                       disabled={!projectId}
@@ -173,7 +173,7 @@ export const ProjectNotificationModal = observer(function ProjectNotificationMod
                       getOptionLabel={(c) => `#${c.name}`}
                       placeholder={t("workspace_settings.slack.notifications.modal.channel_placeholder")}
                     >
-                      <Select.Trigger<TSlackChannel> id="mx-slack-notification-channel" variant="select-xl">
+                      <Select.Trigger<TChannel> id="mx-slack-notification-channel" variant="select-xl">
                         {(selected) => (
                           <span className="grow truncate text-left">
                             {selected[0] ? (

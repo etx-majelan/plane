@@ -21,6 +21,7 @@ import { rethrow } from "@/services/majelan/error";
 export const slackChannelsKey = (projectId: string) => ["MX_SLACK_CHANNELS", projectId];
 export const slackAvailableChannelsKey = (projectId: string) => ["MX_SLACK_AVAILABLE_CHANNELS", projectId];
 export const slackWorkspaceKey = (workspaceSlug: string) => ["MX_SLACK_WORKSPACE", workspaceSlug];
+export const slackWorkspaceChannelsKey = (workspaceSlug: string) => ["MX_SLACK_WORKSPACE_CHANNELS", workspaceSlug];
 export const slackProjectNotificationsKey = (workspaceSlug: string) => ["MX_SLACK_NOTIFICATIONS", workspaceSlug];
 
 /** Full-page OAuth start: the API redirects to Slack, then back to the workspace Slack settings. */
@@ -81,6 +82,12 @@ export class SlackService extends APIService {
   async disconnect(workspaceSlug: string): Promise<void> {
     return this.delete(`/api/workspaces/${workspaceSlug}/majelan/slack/connection/`)
       .then(() => undefined)
+      .catch(rethrow);
+  }
+
+  async getWorkspaceChannels(workspaceSlug: string): Promise<Omit<TSlackChannel, "project">[]> {
+    return this.get(`/api/workspaces/${workspaceSlug}/majelan/slack/channels/`)
+      .then((res) => res?.data)
       .catch(rethrow);
   }
 
