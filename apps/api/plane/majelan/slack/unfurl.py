@@ -203,6 +203,12 @@ def assignee_ids(issue):
     return IssueAssignee.objects.filter(issue=issue).values_list("assignee_id", flat=True)
 
 
+def visible(project, assignees) -> list[str]:
+    """The assignees the modal can show: the selectable members"""
+    selectable = {value for _, value in choices("assignees", project=project)}
+    return [a for a in assignees if a in selectable]
+
+
 def edit_view(issue, meta: dict) -> dict:
     project = issue.project
     assignees = [str(a) for a in assignee_ids(issue)]
@@ -224,8 +230,8 @@ def edit_view(issue, meta: dict) -> dict:
         "title": plain(TITLE),
         "submit": plain("Save Changes"),
         "close": plain("Cancel"),
-        # The options endpoint reads project for selects past Slack's inline limit
-        "private_metadata": json.dumps({**meta, "project": str(project.id)}),
+        # The options endpoint reads project for selects past Slack's inline limit; assignees is what was pre-filled
+        "private_metadata": json.dumps({**meta, "project": str(project.id), "assignees": visible(project, assignees)}),
         "blocks": blocks_,
     }
 
@@ -296,8 +302,11 @@ def edit_from_modal(fields: dict, meta: dict):
         if fields.get("priority"):
             data["priority"] = fields["priority"]
         # Absent when the project has no member to pick, so assignees are left as they are
-        if "assignees" in fields:
-            data["assignee_ids"] = fields["assignees"] or []
+        # Sent only when changed: the select cannot show guests or inactive assignees, and the web's serializer
+        # keeps only active members from a new list, so an untouched field must not reach it
+        picked = fields.get("assignees") or []
+        if "assignees" in fields and sorted(picked) != sorted(meta.get("assignees") or []):
+            data["assignee_ids"] = picked
         return data
 
     _apply(meta, change)

@@ -280,3 +280,30 @@ def test_edit_save_changes_updates_state(client, slack, item, states, create_use
     assert set(IssueActivity.objects.filter(issue=item).values_list("field", flat=True)) == {"name", "state"}
     kwargs = slack.chat_update.call_args.kwargs
     assert (kwargs["channel"], kwargs["ts"]) == (CHANNEL, "300.000") and "In Progress" in json.dumps(kwargs["blocks"])
+
+
+def test_edit_keeps_assignees_the_modal_cannot_show(client, slack, item, create_user):
+    hidden = guest(item.project)
+    for user in (create_user, hidden):
+        IssueAssignee.objects.create(issue=item, assignee=user, project=item.project, workspace=item.workspace)
+    act(client, click(item, "edit", {"type": "message", "channel_id": CHANNEL, "message_ts": "300.000"}))
+    view = slack.views_open.call_args.kwargs["view"]
+    picked = {b["block_id"]: b["element"] for b in view["blocks"]}["assignees"]["initial_options"]
+    assert [o["value"] for o in picked] == [str(create_user.id)]
+
+    def save(assignees):
+        values = {
+            "title": {"title": {"type": "plain_text_input", "value": "Fix the login"}},
+            "assignees": {
+                "assignees": {"type": "multi_static_select", "selected_options": [{"value": a} for a in assignees]}
+            },
+        }
+        view_ = {"id": "V1", "callback_id": "edit_work_item", "private_metadata": view["private_metadata"]}
+        view_["state"] = {"values": values}
+        act(client, {"type": "view_submission", "team": {"id": TEAM}, "user": {"id": "U1"}, "view": view_})
+        return set(IssueAssignee.objects.filter(issue=item).values_list("assignee_id", flat=True))
+
+    # Saved as pre-filled: the guest is not dropped
+    assert save([str(create_user.id)]) == {create_user.id, hidden.id}
+    # Changed: the pick applies; like the web, the serializer keeps active members only
+    assert save([]) == set()
