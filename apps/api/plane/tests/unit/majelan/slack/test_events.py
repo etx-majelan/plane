@@ -69,6 +69,30 @@ def test_bad_signature_401_without_query(client, delay, django_assert_num_querie
 
 
 @pytest.mark.django_db
+def test_bad_signature_401_without_query_when_no_env_token(client, monkeypatch, delay, django_assert_num_queries):
+    monkeypatch.delenv("MX_SLACK_BOT_TOKEN")
+    headers = {"HTTP_X_SLACK_REQUEST_TIMESTAMP": str(int(time.time())), "HTTP_X_SLACK_SIGNATURE": "v0=" + "0" * 64}
+    with django_assert_num_queries(0):
+        assert post(client, callback(REACTION), signature="v0=" + "0" * 64).status_code == 401
+        command = client.post(
+            "/api/majelan/slack/command/", data=b"a=1", content_type="application/x-www-form-urlencoded", **headers
+        )
+        assert command.status_code == 401
+    delay.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_thread_reply_is_processed_after_a_delay(client, mocker, delay, django_capture_on_commit_callbacks):
+    # Leaves time for the outbound post to save its SlackPostedMessage before the reply is imported
+    apply_async = mocker.patch("plane.majelan.slack.events.process_slack_event.apply_async")
+    reply = {"type": "message", "user": "U1", "channel": "C1", "ts": "2.0", "thread_ts": "1.0", "text": "hi"}
+    with django_capture_on_commit_callbacks(execute=True):
+        assert post(client, callback(reply)).status_code == 200
+    apply_async.assert_called_once_with(args=[str(SlackEvent.objects.get().id)], countdown=5)
+    delay.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_stale_timestamp_401(client, delay):
     assert post(client, callback(REACTION), ts=int(time.time()) - 301).status_code == 401
     assert not SlackEvent.objects.exists()

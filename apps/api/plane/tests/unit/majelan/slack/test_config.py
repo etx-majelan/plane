@@ -15,10 +15,11 @@ def test_off_without_signing_secret(monkeypatch):
     assert get_config() is None
 
 
-def test_off_without_token(monkeypatch):
+def test_on_without_env_token_and_no_query(monkeypatch):
+    # No django_db mark: any query would raise, so the config is built without the database
     monkeypatch.delenv("MX_SLACK_BOT_TOKEN", raising=False)
     monkeypatch.setenv("MX_SLACK_SIGNING_SECRET", "sec")
-    assert get_config() is None
+    assert get_config().signing_secret == b"sec"
 
 
 def test_reads_env(monkeypatch):

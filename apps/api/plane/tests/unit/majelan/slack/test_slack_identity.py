@@ -38,7 +38,7 @@ def test_bot_token_prefers_installation_then_env(workspace):
 @pytest.mark.django_db
 def test_config_from_installation_without_env_token(workspace, monkeypatch):
     monkeypatch.delenv("MX_SLACK_BOT_TOKEN")
-    assert get_config() is None
+    assert get_config().bot_token == ""
     assert slack_client() is None
     install(workspace)
     config = get_config()

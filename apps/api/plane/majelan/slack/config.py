@@ -60,15 +60,8 @@ def enabled(workspace_slug: str) -> bool:
 
 
 def get_config() -> SlackConfig | None:
-    """The Slack settings, read on each call; None unless the signing secret and a bot token are set"""
-    secret, slug = _env("MX_SLACK_SIGNING_SECRET"), _env("MX_SLACK_WORKSPACE_SLUG")
+    """The Slack settings, read on each call without any query; None unless the signing secret is set"""
+    secret = _env("MX_SLACK_SIGNING_SECRET")
     if not secret:
         return None
-    if not env_bot_token():
-        try:
-            if _installation(slug) is None:
-                return None
-        except Exception as e:
-            log_exception(e, warning=True)
-            return None
-    return SlackConfig(signing_secret=secret.encode(), workspace_slug=slug)
+    return SlackConfig(signing_secret=secret.encode(), workspace_slug=_env("MX_SLACK_WORKSPACE_SLUG"))

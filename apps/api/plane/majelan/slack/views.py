@@ -20,9 +20,9 @@ CHANNELS_TTL = 600
 
 
 def config_for(slug: str) -> SlackConfig | None:
-    """The configuration when the module is on and maps this workspace"""
+    """The configuration when the module is on, maps this workspace and has a bot token"""
     config = get_config()
-    return config if config is not None and config.workspace_slug == slug else None
+    return config if config is not None and config.workspace_slug == slug and config.bot_token else None
 
 
 def not_found() -> Response:

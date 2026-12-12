@@ -112,7 +112,11 @@ class SlackEventsEndpoint(APIView):
         # A retry re-enqueues a row that was stored but never processed (broker was down).
         if created or row.processed_at is None:
             try:
-                process_slack_event.delay(str(row.id))
+                if event["type"] == "message":
+                    # Gives an outbound post time to save its SlackPostedMessage, so it is not imported back
+                    process_slack_event.apply_async(args=[str(row.id)], countdown=5)
+                else:
+                    process_slack_event.delay(str(row.id))
             except Exception as e:
                 # 5xx makes Slack retry; the beat sweeper covers it if the retries fail too.
                 log_exception(e)
