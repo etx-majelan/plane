@@ -5,6 +5,7 @@
 from datetime import timedelta
 
 import pytest
+from django.db import InterfaceError, OperationalError
 from django.utils import timezone
 
 from plane.db.models import Issue, IssueComment
@@ -168,3 +169,12 @@ def test_catch_up_survives_a_failing_thread(slack, activity, item):
     ]
     catch_up()
     assert IssueComment.objects.count() == 1
+
+
+@pytest.mark.parametrize("error", [OperationalError, InterfaceError])
+def test_catch_up_returns_quietly_when_the_database_is_stopped(slack, mocker, error):
+    mocker.patch("plane.majelan.slack.sync.synced_links", side_effect=error)
+    logged = mocker.patch("plane.majelan.slack.sync.log_exception")
+    catch_up()
+    logged.assert_not_called()
+    slack.conversations_replies.assert_not_called()

@@ -12,7 +12,7 @@ from celery import shared_task
 from crum import impersonate
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import transaction
+from django.db import InterfaceError, OperationalError, transaction
 from django.utils import timezone
 from slack_sdk import WebClient
 
@@ -130,11 +130,16 @@ def catch_up():
     config = get_config()
     if config is None:
         return
+    try:
+        recent = synced_links(
+            project__workspace__slug=config.workspace_slug, updated_at__gte=timezone.now() - CATCH_UP_WINDOW
+        )
+        link_ids = list(recent.values_list("id", flat=True))
+    except (OperationalError, InterfaceError):
+        # The database is stopped at night; the next run catches up
+        return
     client = WebClient(token=config.bot_token)
-    recent = synced_links(
-        project__workspace__slug=config.workspace_slug, updated_at__gte=timezone.now() - CATCH_UP_WINDOW
-    )
-    for link_id in recent.values_list("id", flat=True):
+    for link_id in link_ids:
         try:
             with transaction.atomic():
                 link = synced_links(pk=link_id).select_for_update(of=("self",)).first()
