@@ -91,7 +91,7 @@ They are served by the same public Ingress as the GitHub webhook, on the same ho
 
 A Slack workspace admin does this once, on the app that already sends the comment mention messages.
 
-1. Apply [slack-app-manifest.json](slack-app-manifest.json) to the app (App Manifest page, or `apps.manifest.update` with a configuration token), keeping the app's own settings such as org-wide deployment.
+1. Apply [slack-app-manifest.json](slack-app-manifest.json) to the app (App Manifest page, or `apps.manifest.update` with a configuration token). It matches the live app, org-wide deployment included.
 2. Copy the Client ID and Client Secret (Basic Information > App Credentials) into the `slack_client_id` and `slack_client_secret` keys of the secret plane-infrastructure maps, and the signing secret into `slack_signing_secret`; restart the api and worker pods.
 3. In Plane, Workspace settings > Integrations > Slack > Install.
 4. Invite the app to each channel used by a project (`/invite @Plane`).

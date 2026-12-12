@@ -5,7 +5,7 @@
     "background_color": "#224dab"
   },
   "features": {
-    "bot_user": { "display_name": "Plane", "always_online": false },
+    "bot_user": { "display_name": "Plane", "always_online": true },
     "shortcuts": [
       {
         "name": "Create a Work Item",
@@ -28,7 +28,8 @@
         "should_escape": false
       }
     ],
-    "unfurl_domains": ["plane.majelanx.com"]
+    "unfurl_domains": ["plane.majelanx.com"],
+    "app_home": { "home_tab_enabled": false, "messages_tab_enabled": true, "messages_tab_read_only_enabled": false }
   },
   "oauth_config": {
     "redirect_urls": [
@@ -73,7 +74,7 @@
       "request_url": "https://plane-github.majelanx.com/api/majelan/slack/action/",
       "message_menu_options_url": "https://plane-github.majelanx.com/api/majelan/slack/options/"
     },
-    "org_deploy_enabled": false,
+    "org_deploy_enabled": true,
     "socket_mode_enabled": false,
     "token_rotation_enabled": false
   }
