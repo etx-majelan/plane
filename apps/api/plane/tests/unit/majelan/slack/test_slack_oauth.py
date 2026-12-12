@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from rest_framework.test import APIClient
 
-from plane.db.models import User, WorkspaceMember
+from plane.db.models import ProjectMember, User, WorkspaceMember
 from plane.majelan.slack.models import SlackInstallation, SlackProjectNotification, SlackUserConnection
 from plane.majelan.slack.tokens import decrypt, encrypt
 
@@ -173,7 +173,40 @@ def test_one_channel_per_project(session_client, project, other_project, slack_a
     assert session_client.post(NOTIFICATIONS, hidden).status_code == 400
     data = session_client.get(NOTIFICATIONS).data
     assert [n["project"]["id"] for n in data["notifications"]] == [str(project.id)]
-    assert [p["id"] for p in data["available_projects"]] == [str(other_project.id)]
+    assert data["available_projects"] == []
+
+
+def test_notifications_skip_projects_the_admin_does_not_administer(
+    session_client, project, other_project, create_user, slack_api
+):
+    # other_project is private and the workspace admin is not a member of it
+    body = {"project_id": str(other_project.id), "channel_id": "C1"}
+    assert session_client.post(NOTIFICATIONS, body, format="json").status_code == 400
+    SlackProjectNotification.objects.create(
+        workspace=other_project.workspace, project=other_project, channel_id="C1", channel_name="general"
+    )
+    member = ProjectMember.objects.create(project=other_project, member=create_user, role=15, is_active=True)
+    data = session_client.get(NOTIFICATIONS).data
+    assert data == {"notifications": [], "available_projects": [_project_dict(project)]}
+    member.role = 20
+    member.save()
+    data = session_client.get(NOTIFICATIONS).data
+    assert [n["project"]["id"] for n in data["notifications"]] == [str(other_project.id)]
+
+
+def _project_dict(project):
+    return {"id": str(project.id), "identifier": project.identifier, "name": project.name}
+
+
+def test_uninstall_keeps_the_env_token_and_drops_channel_posts(session_client, project, slack_api):
+    SlackInstallation.objects.create(workspace=project.workspace, team_id="T1", bot_token_enc=encrypt("xoxb-test"))
+    SlackProjectNotification.objects.create(
+        workspace=project.workspace, project=project, channel_id="C1", channel_name="general"
+    )
+    assert session_client.delete(SETTINGS).status_code == 204
+    # Revoking MX_SLACK_BOT_TOKEN would also kill the env fallback
+    slack_api[1].assert_not_called()
+    assert not SlackProjectNotification.objects.exists()
 
 
 def test_patch_changes_events_only(session_client, project):

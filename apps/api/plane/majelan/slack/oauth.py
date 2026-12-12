@@ -16,7 +16,7 @@ from slack_sdk.errors import SlackApiError
 
 from plane.app.views.base import BaseAPIView
 from plane.db.models import Workspace, WorkspaceMember
-from plane.majelan.slack.config import enabled, oauth
+from plane.majelan.slack.config import enabled, env_bot_token, oauth
 from plane.majelan.slack.models import SlackInstallation, SlackUserConnection
 from plane.majelan.slack.tokens import decrypt, encrypt
 from plane.utils.exception_logger import log_exception
@@ -76,8 +76,10 @@ def has_role(user, slug: str, min_role: int) -> bool:
 def revoke(token_enc: str) -> None:
     """Best effort: the token is deleted on our side even when Slack cannot be reached"""
     try:
-        if token_enc:
-            WebClient(token=decrypt(token_enc)).auth_revoke()
+        token = decrypt(token_enc) if token_enc else ""
+        # Revoking MX_SLACK_BOT_TOKEN would also kill the env fallback
+        if token and token != env_bot_token():
+            WebClient(token=token).auth_revoke()
     except Exception as e:
         log_exception(e, warning=True)
 

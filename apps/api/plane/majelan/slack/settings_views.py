@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from plane.app.permissions import ROLE, allow_permission
 from plane.app.views.base import BaseAPIView
-from plane.db.models import Project
+from plane.db.models import Project, ProjectMember
 from plane.majelan.slack.config import enabled, oauth
 from plane.majelan.slack.models import SlackInstallation, SlackProjectNotification, SlackUserConnection
 from plane.majelan.slack.oauth import ADMIN, has_role, revoke
@@ -26,6 +26,11 @@ def _notification(row: SlackProjectNotification) -> dict:
         "channel_name": row.channel_name,
         **{event: getattr(row, event) for event in EVENTS},
     }
+
+
+def _administered(user):
+    """Project ids where user is an active project admin, as the project-level channel routes require"""
+    return ProjectMember.objects.filter(member=user, is_active=True, role__gte=ROLE.ADMIN.value).values("project_id")
 
 
 def _events(data) -> dict:
@@ -66,6 +71,8 @@ class WorkspaceSlackEndpoint(BaseAPIView):
         # Hard delete: a soft-deleted row would keep the encrypted tokens
         connections.delete(soft=False)
         installations.delete(soft=False)
+        # The env bot token may still post, so the channel mappings go with the install
+        SlackProjectNotification.objects.filter(workspace__slug=slug).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -106,11 +113,11 @@ class ProjectNotificationsEndpoint(BaseAPIView):
             return not_found()
         rows = (
             SlackProjectNotification.objects.select_related("project")
-            .filter(workspace__slug=slug)
+            .filter(workspace__slug=slug, project_id__in=_administered(request.user))
             .order_by("project__name")
         )
         projects = (
-            Project.objects.filter(workspace__slug=slug, archived_at__isnull=True)
+            Project.objects.filter(workspace__slug=slug, archived_at__isnull=True, id__in=_administered(request.user))
             .exclude(id__in=rows.values("project_id"))
             .order_by("name")
         )
@@ -127,7 +134,10 @@ class ProjectNotificationsEndpoint(BaseAPIView):
         if config is None:
             return not_found()
         project = Project.objects.filter(
-            pk=request.data.get("project_id"), workspace__slug=slug, archived_at__isnull=True
+            pk=request.data.get("project_id"),
+            workspace__slug=slug,
+            archived_at__isnull=True,
+            id__in=_administered(request.user),
         ).first()
         if project is None:
             return Response({"error": "Unknown project"}, status=status.HTTP_400_BAD_REQUEST)
