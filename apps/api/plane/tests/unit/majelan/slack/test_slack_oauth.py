@@ -220,3 +220,13 @@ def test_patch_changes_events_only(session_client, project):
     assert (row.channel_id, row.channel_name, row.on_state_change, row.on_created) == ("C1", "general", False, True)
     assert session_client.delete(f"{NOTIFICATIONS}{row.id}/").status_code == 204
     assert not SlackProjectNotification.objects.exists()
+
+
+def test_patch_and_delete_skip_projects_the_admin_does_not_administer(session_client, other_project):
+    row = SlackProjectNotification.objects.create(
+        workspace=other_project.workspace, project=other_project, channel_id="C1", channel_name="general"
+    )
+    assert session_client.patch(f"{NOTIFICATIONS}{row.id}/", {"on_created": False}, format="json").status_code == 404
+    assert session_client.delete(f"{NOTIFICATIONS}{row.id}/").status_code == 404
+    row.refresh_from_db()
+    assert row.on_created is True

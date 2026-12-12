@@ -159,16 +159,16 @@ class ProjectNotificationsEndpoint(BaseAPIView):
 
 
 class ProjectNotificationEndpoint(BaseAPIView):
-    def _row(self, slug, notification_id):
+    def _row(self, request, slug, notification_id):
         return (
             SlackProjectNotification.objects.select_related("project")
-            .filter(pk=notification_id, workspace__slug=slug)
+            .filter(pk=notification_id, workspace__slug=slug, project_id__in=_administered(request.user))
             .first()
         )
 
     @allow_permission([ROLE.ADMIN], level="WORKSPACE")
     def patch(self, request, slug, notification_id):
-        row = self._row(slug, notification_id)
+        row = self._row(request, slug, notification_id)
         if not enabled(slug) or row is None:
             return not_found()
         events = _events(request.data)
@@ -179,7 +179,7 @@ class ProjectNotificationEndpoint(BaseAPIView):
 
     @allow_permission([ROLE.ADMIN], level="WORKSPACE")
     def delete(self, request, slug, notification_id):
-        row = self._row(slug, notification_id)
+        row = self._row(request, slug, notification_id)
         if not enabled(slug) or row is None:
             return not_found()
         row.delete()
