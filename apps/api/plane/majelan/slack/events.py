@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from slack_sdk import WebClient
 
-from plane.majelan.slack.config import get_config
+from plane.majelan.slack.config import env_bot_token, get_config
 from plane.majelan.slack.models import SlackEvent
 from plane.majelan.slack.tasks import process_slack_event
 from plane.utils.exception_logger import log_exception
@@ -59,7 +59,8 @@ def post_ephemeral_offline(config, event: dict) -> None:
         kwargs = {"channel": channel, "user": event["user"], "text": OFFLINE_COPY}
         if event.get("thread_ts"):
             kwargs["thread_ts"] = event["thread_ts"]
-        WebClient(token=config.bot_token, timeout=2).chat_postEphemeral(**kwargs)
+        # The database is down, so the stored installation token is out of reach
+        WebClient(token=env_bot_token(), timeout=2).chat_postEphemeral(**kwargs)
     except Exception:
         logger.warning("Slack offline ephemeral failed", exc_info=True)
 

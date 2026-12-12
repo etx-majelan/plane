@@ -55,3 +55,85 @@ class SlackWorkItemSource(BaseModel):
             )
         ]
         db_table = "majelan_slack_work_item_sources"
+
+
+class SlackInstallation(BaseModel):
+    """The bot installed by OAuth in a Slack team, for one Plane workspace"""
+
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_slack_installations", on_delete=models.CASCADE)
+    team_id = models.CharField(max_length=32)
+    team_name = models.CharField(max_length=255, blank=True)
+    bot_user_id = models.CharField(max_length=32, blank=True)
+    bot_token_enc = models.TextField()
+    installed_by = models.ForeignKey(
+        "db.User", related_name="majelan_slack_installations", on_delete=models.SET_NULL, null=True, blank=True
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_slack_installation_unique",
+            )
+        ]
+        db_table = "majelan_slack_installations"
+
+
+class SlackUserConnection(BaseModel):
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_slack_connections", on_delete=models.CASCADE)
+    user = models.ForeignKey("db.User", related_name="majelan_slack_connections", on_delete=models.CASCADE)
+    slack_user_id = models.CharField(max_length=32)
+    user_token_enc = models.TextField(blank=True)
+    dm_notifications = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workspace", "user"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_slack_connection_unique",
+            )
+        ]
+        db_table = "majelan_slack_user_connections"
+
+
+class SlackThreadLink(BaseModel):
+    issue = models.ForeignKey("db.Issue", related_name="majelan_slack_threads", on_delete=models.CASCADE)
+    project = models.ForeignKey("db.Project", related_name="majelan_slack_threads", on_delete=models.CASCADE)
+    team_id = models.CharField(max_length=32)
+    channel_id = models.CharField(max_length=32)
+    thread_ts = models.CharField(max_length=32)
+    sync = models.BooleanField(default=True)
+    last_synced_ts = models.CharField(max_length=32, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["issue", "channel_id", "thread_ts"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_slack_thread_link_unique",
+            )
+        ]
+        db_table = "majelan_slack_thread_links"
+
+
+class SlackProjectNotification(BaseModel):
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_slack_notifications", on_delete=models.CASCADE)
+    project = models.ForeignKey("db.Project", related_name="majelan_slack_notifications", on_delete=models.CASCADE)
+    channel_id = models.CharField(max_length=32)
+    channel_name = models.CharField(max_length=255)
+    on_created = models.BooleanField(default=True)
+    on_state_change = models.BooleanField(default=True)
+    on_comment = models.BooleanField(default=True)
+    on_done_or_cancelled = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_slack_notification_unique",
+            )
+        ]
+        db_table = "majelan_slack_project_notifications"
