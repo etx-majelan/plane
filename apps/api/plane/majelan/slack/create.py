@@ -82,24 +82,27 @@ def create_from_modal(fields: dict, meta: dict):
         return
     client = WebClient(token=config.bot_token)
     try:
-        _create(client, config, fields, meta)
+        text, public = _create(client, config, fields, meta)
     except Exception as e:
         log_exception(e)
-        try:
-            notify(client, meta, FAILED)
-        except Exception as e:
-            log_exception(e)
+        text, public = FAILED, False
+    # Kept apart so a failed confirmation never reads as a failed creation (and a retried duplicate)
+    try:
+        notify(client, meta, text, public)
+    except Exception as e:
+        log_exception(e)
 
 
-def _create(client, config, fields: dict, meta: dict) -> None:
+def _create(client, config, fields: dict, meta: dict) -> tuple[str, bool]:
+    """The message for the user, and whether it goes in the thread"""
     user = plane_user(meta["team"], meta["user"], client)
     if user is None:
-        return notify(client, meta, NO_ACCOUNT)
+        return NO_ACCOUNT, False
     project = Project.objects.filter(
         pk=fields["project"], workspace__slug=config.workspace_slug, archived_at__isnull=True
     ).first()
     if project is None or not can_write(user, project):
-        return notify(client, meta, NO_ACCESS)
+        return NO_ACCESS, False
     as_intake = fields.get("add_as") == "intake" and project.intake_view
     keys = ("priority",) if as_intake else ("priority", "state", "labels", "assignees")
     names = {"state": "state_id", "labels": "label_ids", "assignees": "assignee_ids"}
@@ -135,4 +138,4 @@ def _create(client, config, fields: dict, meta: dict) -> None:
                     thread_ts=meta["thread_ts"],
                     sync=True,
                 )
-    notify(client, meta, f"Created {issue_key(issue)} {escape(issue.name)} <{issue_url(issue)}>", public=shortcut)
+    return f"Created {issue_key(issue)} {escape(issue.name)} <{issue_url(issue)}>", shortcut
