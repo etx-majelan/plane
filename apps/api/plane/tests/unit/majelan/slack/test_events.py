@@ -126,6 +126,15 @@ def test_db_down_posts_offline_and_200(client, mocker, web_client):
 
 
 @pytest.mark.django_db
+def test_db_down_thread_reply_gets_no_offline_message(client, mocker, web_client):
+    mocker.patch("plane.majelan.slack.events.SlackEvent.objects.get_or_create", side_effect=OperationalError)
+    reply = {"type": "message", "user": "U1", "channel": "C1", "ts": "2.0", "thread_ts": "1.0", "text": "hi"}
+    assert post(client, callback(reply)).status_code == 200
+    # The hourly catch-up imports it; an ephemeral on every reply at night would be noise
+    web_client.chat_postEphemeral.assert_not_called()
+
+
+@pytest.mark.django_db
 def test_db_down_does_not_wait_on_slack(client, mocker):
     web_client_cls = mocker.patch("plane.majelan.slack.events.WebClient")
     web_client = web_client_cls.return_value

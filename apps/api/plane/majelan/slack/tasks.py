@@ -81,6 +81,11 @@ def handle(config, envelope: dict) -> None:
     event = envelope["event"]
     team_id = envelope["team_id"]
     client = WebClient(token=config.bot_token)
+    if event["type"] == "message":
+        # Imported here: sync builds on this module's helpers
+        from plane.majelan.slack.sync import on_message
+
+        return on_message(envelope, client)
     is_reaction = event["type"] == "reaction_added"
     channel = event["item"]["channel"] if is_reaction else event["channel"]
     slack_user = event["user"]
@@ -189,7 +194,9 @@ def process_slack_event(event_pk: str):
         except Exception as e:
             log_exception(e)
             row.error = repr(e)
-            transaction.on_commit(lambda: _tell_failed(config, row.payload["event"]))
+            # A failed thread sync is not the user's request, so it stays silent
+            if row.payload["event"]["type"] != "message":
+                transaction.on_commit(lambda: _tell_failed(config, row.payload["event"]))
         row.processed_at = timezone.now()
         row.save(update_fields=["error", "processed_at", "updated_at"])
 

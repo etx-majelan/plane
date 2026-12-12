@@ -32,6 +32,10 @@ Reactions on files and in direct messages are ignored, and so are events sent by
 
 Admins link channels in Project settings > Slack; they can only link channels Slack lists for them (public ones, and private ones both they and the app are in), and the name shown is Slack's. The app must be a member of each linked channel (`/invite @Plane`).
 
+## Thread Sync, Slack to Plane
+
+A thread linked to a work item with Thread Sync on (the toggle of **Create a Work Item**) copies each human reply into a comment on that work item, once per reply. The comment is posted as the reply's author when their Plane account can comment in the project; otherwise as the user who installed the app (else the work item's creator), prefixed with `<Slack name> on Slack:`. Bot messages, edits and the thread's first message are not copied. Replies posted while the database is stopped get no offline answer; an hourly task (`majelan-slack-thread-catch-up`) reads the synced threads linked or active in the last 14 days from the last imported reply and copies what is missing.
+
 ## Settings
 
 Read from the environment on every call. Slack ticket creation is off, and the events path and the settings API answer 404, unless the bot token and the signing secret are both set.

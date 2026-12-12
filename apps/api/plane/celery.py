@@ -66,6 +66,10 @@ app.conf.beat_schedule = {
         "task": "plane.majelan.slack.tasks.requeue_unprocessed_events",
         "schedule": schedule(run_every=timedelta(minutes=15)),
     },
+    "majelan-slack-thread-catch-up": {
+        "task": "plane.majelan.slack.sync.catch_up",
+        "schedule": schedule(run_every=timedelta(hours=1)),
+    },
     # Occurs once every day
     # Daily jobs run in daytime UTC: the shared-services RDS is stopped on weekday nights and weekends.
     "check-every-day-to-delete-hard-delete": {
