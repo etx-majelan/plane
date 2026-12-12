@@ -1,0 +1,80 @@
+{
+  "display_information": {
+    "name": "Plane",
+    "description": "Create, link and follow Plane work items from Slack",
+    "background_color": "#224dab"
+  },
+  "features": {
+    "bot_user": { "display_name": "Plane", "always_online": false },
+    "shortcuts": [
+      {
+        "name": "Create a Work Item",
+        "type": "message",
+        "callback_id": "issue_shortcut",
+        "description": "Create a new work item in Plane"
+      },
+      {
+        "name": "Link Work Item",
+        "type": "message",
+        "callback_id": "link_work_item",
+        "description": "Links thread with an existing work item"
+      }
+    ],
+    "slash_commands": [
+      {
+        "command": "/plane",
+        "url": "https://plane-github.majelanx.com/api/majelan/slack/command/",
+        "description": "Create a work item in Plane",
+        "should_escape": false
+      }
+    ],
+    "unfurl_domains": ["plane.majelanx.com"]
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://plane.majelanx.com/api/majelan/slack/team/auth/callback/",
+      "https://plane.majelanx.com/api/majelan/slack/user/auth/callback/"
+    ],
+    "scopes": {
+      "user": ["chat:write", "identify", "im:read", "im:write", "links:write", "links:read"],
+      "bot": [
+        "app_mentions:read",
+        "channels:join",
+        "channels:read",
+        "users:read",
+        "users:read.email",
+        "chat:write",
+        "chat:write.customize",
+        "channels:history",
+        "groups:history",
+        "mpim:history",
+        "im:history",
+        "links:read",
+        "links:write",
+        "groups:read",
+        "im:read",
+        "mpim:read",
+        "reactions:read",
+        "reactions:write",
+        "files:read",
+        "files:write",
+        "im:write",
+        "commands"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://plane-github.majelanx.com/api/majelan/slack/events/",
+      "bot_events": ["app_mention", "link_shared", "message.channels", "message.groups", "message.im", "reaction_added"]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://plane-github.majelanx.com/api/majelan/slack/action/",
+      "message_menu_options_url": "https://plane-github.majelanx.com/api/majelan/slack/options/"
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}
