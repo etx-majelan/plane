@@ -513,6 +513,55 @@
         "title": "Aucune importation pour le moment",
         "description": "Trouvez toutes vos importations précédentes ici et téléchargez-les."
       }
+    },
+    "slack": {
+      "title": "Slack",
+      "description": "Créez des éléments de travail depuis des messages Slack, synchronisez les fils avec les éléments de travail et recevez l'activité de Plane dans Slack.",
+      "configure": "Configurer",
+      "load_failed": "Les réglages Slack n'ont pas pu être chargés.",
+      "update_failed": "La modification n'a pas pu être enregistrée.",
+      "installation": {
+        "title": "Espace de travail Slack",
+        "installed": "Plane est installé dans {team}.",
+        "not_installed": "Plane n'est encore installé dans aucun espace de travail Slack.",
+        "install": "Installer",
+        "uninstall": "Désinstaller"
+      },
+      "personal": {
+        "title": "Connecter votre compte personnel",
+        "description": "Les messages que vous publiez dans Plane apparaissent sous votre nom dans les fils Slack synchronisés.",
+        "connected": "Votre compte Slack est connecté.",
+        "not_installed": "Un administrateur de l'espace de travail doit d'abord installer Plane dans Slack.",
+        "connect": "Connecter",
+        "disconnect": "Déconnecter",
+        "dm": "Recevoir dans Slack, en message direct, les mises à jour importantes, rappels et alertes qui vous concernent"
+      },
+      "notifications": {
+        "title": "Notifications de projet",
+        "description": "Publiez l'activité d'un projet dans un canal Slack. Un projet publie dans un seul canal.",
+        "empty": "Aucun projet ne publie encore dans Slack.",
+        "add": "Ajouter une notification de projet",
+        "project": "Projet",
+        "channel": "Canal",
+        "events": "Événements",
+        "edit": "Modifier {project}",
+        "remove": "Retirer {project}",
+        "events_list": {
+          "on_created": "Quand un élément de travail est créé",
+          "on_state_change": "Quand l'état d'un élément de travail change",
+          "on_comment": "Quand un commentaire est ajouté à un élément de travail",
+          "on_done_or_cancelled": "Quand un élément de travail est terminé ou annulé"
+        },
+        "modal": {
+          "title": "Configurer le canal Slack",
+          "project": "Projet Plane",
+          "channel": "Canal Slack",
+          "project_placeholder": "Choisir un projet",
+          "channel_placeholder": "Choisir un canal",
+          "notify_when": "Notifier quand",
+          "save": "Enregistrer"
+        }
+      }
     }
   }
 }

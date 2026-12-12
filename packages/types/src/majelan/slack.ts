@@ -13,3 +13,32 @@ export type TSlackChannelLink = { id: string; channel_id: string; channel_name: 
 
 /** A channel the Plane app can see; `project` is the project it is already linked to. */
 export type TSlackChannel = { id: string; name: string; is_private: boolean; project: TSlackProject | null };
+
+/** GET `workspaces/<slug>/majelan/slack/`: the workspace's Slack installation and the viewer's own connection. */
+export type TSlackWorkspaceSettings = {
+  installed: boolean;
+  team_name: string | null;
+  can_install: boolean;
+  connection: { slack_user_id: string; dm_notifications: boolean } | null;
+};
+
+export type TSlackNotificationEvents = {
+  on_created: boolean;
+  on_state_change: boolean;
+  on_comment: boolean;
+  on_done_or_cancelled: boolean;
+};
+
+/** The channel a project posts its activity to. */
+export type TSlackProjectNotification = TSlackNotificationEvents & {
+  id: string;
+  project: TSlackProject;
+  channel_id: string;
+  channel_name: string;
+};
+
+/** GET `.../slack/project-notifications/`; `available_projects` have no channel yet. */
+export type TSlackProjectNotifications = {
+  notifications: TSlackProjectNotification[];
+  available_projects: TSlackProject[];
+};
