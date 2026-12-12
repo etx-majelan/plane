@@ -202,6 +202,35 @@ def test_mention_dm(slack, item, create_user, teammate):
     assert posts(slack, "U1") == posts(slack, "U8") == []
 
 
+def test_description_mention_dm_after_merged_edits(slack, item, create_user, teammate):
+    connection(item, teammate, slack_id="U7", dm=True)
+    mention = f'<mention-component entity_name="user_mention" entity_identifier="{teammate.id}"></mention-component>'
+    first, second = "<p>Draft</p>", f"<p>Draft {mention}</p>"
+    record("issue.activity.updated", item, create_user, {"description_html": first}, {"description_html": "<p></p>"})
+    # Autosave: the same actor's next edit only bumps the previous description activity
+    record("issue.activity.updated", item, create_user, {"description_html": second}, {"description_html": first})
+    assert IssueActivity.objects.filter(issue=item, field="description").count() == 1
+    (dm,) = posts(slack, "U7")
+    assert dm["text"].startswith(f"{create_user.display_name} mentioned you in the description of <")
+
+
+def test_comment_edit_mention_dm(slack, item, create_user, teammate):
+    connection(item, teammate, slack_id="U7", dm=True)
+    comment = comment_on(item, create_user)
+    mention = f'<mention-component entity_name="user_mention" entity_identifier="{teammate.id}"></mention-component>'
+    current = {"id": str(comment.id), "comment_html": "<p>x</p>"}
+    record("comment.activity.updated", item, create_user, {"comment_html": f"<p>{mention} broken</p>"}, current)
+    (dm,) = posts(slack, "U7")
+    assert dm["text"].startswith(f"{create_user.display_name} mentioned you in a comment of <")
+
+
+def test_long_comment_still_reaches_the_channel(slack, item, create_user):
+    notifications(item, on_comment=True)
+    comment_on(item, create_user, html=f"<p>{'a & b ' * 600}</p>")
+    (post,) = posts(slack, NOTIFY)
+    assert len(post["blocks"][0]["text"]["text"]) <= 3000
+
+
 def test_created_notification_posts_card(slack, item, create_user):
     notifications(item, on_created=True)
     Issue.objects.filter(pk=item.pk).update(created_by=create_user)

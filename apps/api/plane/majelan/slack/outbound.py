@@ -11,7 +11,7 @@ from celery import shared_task
 from slack_sdk import WebClient
 
 from plane.bgtasks.notification_task import get_new_comment_mentions, get_new_mentions
-from plane.db.models import Issue, IssueActivity, ProjectMember, State, StateGroup
+from plane.db.models import Issue, IssueActivity, ProjectMember, State, StateGroup, User
 from plane.majelan.slack import escape
 from plane.majelan.slack.cards import button, work_item_blocks
 from plane.majelan.slack.config import get_config
@@ -25,7 +25,8 @@ from plane.majelan.slack.tasks import issue_key, issue_url
 from plane.majelan.slack.tokens import decrypt
 from plane.utils.exception_logger import log_exception
 
-MAX_TEXT = 3000
+# Leaves room for the headline in Slack's 3000-character section
+MAX_TEXT = 2000
 CLOSED_GROUPS = {StateGroup.COMPLETED.value, StateGroup.CANCELLED.value}
 
 
@@ -46,8 +47,9 @@ def ref(issue) -> str:
 
 
 def body_of(comment) -> str:
-    body = (comment.comment_stripped or "").strip()
-    return escape(body if len(body) <= MAX_TEXT else body[:MAX_TEXT] + "…")
+    # Escaped first: entities lengthen the text
+    body = escape((comment.comment_stripped or "").strip())
+    return body if len(body) <= MAX_TEXT else body[:MAX_TEXT] + "…"
 
 
 class Outbound:
@@ -165,28 +167,41 @@ class Outbound:
         text = f"You were {'assigned to' if added else 'removed from'} {ref(self.issue)} by {name(actor)}"
         self.dm(activity.new_identifier or activity.old_identifier, actor, text, [section(text)])
 
-    def description(self, activity) -> None:
-        found = get_new_mentions(
-            json.dumps({"description_html": activity.new_value}), json.dumps({"description_html": activity.old_value})
-        )
+    def edited(self, kind: str, actor, requested: dict, current: dict) -> None:
+        """Mentions an edit adds, diffed on the request: autosaves merge into one description activity"""
+        if kind == "issue.activity.updated" and "description_html" in requested:
+            found, where = get_new_mentions(json.dumps(requested), json.dumps(current)), "the description"
+        elif kind == "comment.activity.updated" and "comment_html" in requested:
+            found, where = get_new_comment_mentions(requested["comment_html"], current.get("comment_html")), "a comment"
+        else:
+            return
         if found:
-            self.mentions(activity.actor, found, "the description")
+            self.mentions(actor, found, where)
 
 
 HANDLERS = {
     ("comment", "created"): Outbound.comment,
     ("state", "updated"): Outbound.state,
     ("assignees", "updated"): Outbound.assignees,
-    ("description", "updated"): Outbound.description,
 }
 
 
 @shared_task
-def on_activities(activity_ids: list[str], kind: str | None = None, issue_id: str | None = None):
+def on_activities(
+    activity_ids: list[str],
+    kind: str | None = None,
+    issue_id: str | None = None,
+    actor_id: str | None = None,
+    requested_data: str | None = None,
+    current_instance: str | None = None,
+):
     """Queued by issue_activity after it saves the rows; the issue's own "created" row is not in that batch"""
     config = get_config()
     if config is None:
         return
+    parse = lambda v: json.loads(v) if isinstance(v, str) else (v or {})  # noqa: E731
+    requested, current = parse(requested_data), parse(current_instance)
+    actor = User.objects.filter(pk=actor_id).first() if actor_id else None
     issues = Issue.issue_objects.filter(project__workspace__slug=config.workspace_slug).select_related(
         "project", "workspace", "created_by"
     )
@@ -194,15 +209,17 @@ def on_activities(activity_ids: list[str], kind: str | None = None, issue_id: st
     by_issue = {}
     for activity in activities:
         by_issue.setdefault(str(activity.issue_id), []).append(activity)
-    if kind == "issue.activity.created" and issue_id:
+    if issue_id:
         by_issue.setdefault(str(issue_id), [])
     for key, rows in by_issue.items():
         issue = issues.filter(pk=key).first()
         if issue is None:
             continue
         out = Outbound(config, issue)
-        if kind == "issue.activity.created" and key == str(issue_id):
+        if key == str(issue_id) and kind == "issue.activity.created":
             out.safely(out.created)
+        elif key == str(issue_id):
+            out.safely(out.edited, kind, actor, requested, current)
         for activity in rows:
             handler = HANDLERS.get((activity.field, activity.verb))
             if handler:

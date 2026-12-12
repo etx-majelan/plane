@@ -1636,7 +1636,14 @@ def issue_activity(
             from plane.majelan.slack.outbound import on_activities
 
             ids = [str(a.id) for a in issue_activities_created]
-            on_activities.delay(ids, kind=type, issue_id=str(issue_id) if issue_id else None)
+            on_activities.delay(
+                ids,
+                kind=type,
+                issue_id=str(issue_id) if issue_id else None,
+                actor_id=str(actor_id),
+                requested_data=requested_data,
+                current_instance=current_instance,
+            )
         except Exception as e:
             log_exception(e)
 
