@@ -208,6 +208,8 @@ def test_submit_creates_work_item_with_fields(client, slack, project, states, cr
     assert SlackWorkItemSource.objects.get(message_ts="100.000").issue == issue
     sync = SlackThreadLink.objects.get(issue=issue)
     assert (sync.sync, sync.team_id, sync.channel_id, sync.thread_ts) == (True, TEAM, CHANNEL, "100.000")
+    # The catch-up starts after the source message instead of importing the whole thread
+    assert sync.last_synced_ts == "100.000"
     posted = slack.chat_postMessage.call_args.kwargs
     assert posted["thread_ts"] == "100.000" and posted["text"].startswith("Created MJP-1 Fix the login <")
 

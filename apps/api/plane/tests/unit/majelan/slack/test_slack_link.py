@@ -9,7 +9,7 @@ from django.db import OperationalError
 
 from plane.db.models import Issue, IssueAssignee, Project, ProjectMember
 from plane.majelan.slack.interactive import OFFLINE_COPY
-from plane.majelan.slack.link import NO_ACCOUNT, NOT_FOUND
+from plane.majelan.slack.link import NO_ACCESS, NO_ACCOUNT, NOT_FOUND
 from plane.majelan.slack.models import SlackThreadLink
 from plane.tests.unit.majelan.slack.payloads import CHANNEL, TEAM, slack_user
 from plane.tests.unit.majelan.slack.test_slack_create import OPTIONS, act
@@ -160,6 +160,16 @@ def test_link_refused_without_access(client, slack, project, other_project):
     assert not SlackThreadLink.objects.exists()
     slack.chat_postMessage.assert_not_called()
     assert slack.chat_postEphemeral.call_args.kwargs["text"] == NOT_FOUND
+
+
+def test_link_refused_to_a_guest_who_can_only_read(client, slack, project, create_user):
+    ProjectMember.objects.filter(project=project, member=create_user).update(role=5)
+    project.guest_view_all_features = True
+    project.save()
+    act(client, submission(issue(project, "Fix the login")))
+    assert not SlackThreadLink.objects.exists()
+    slack.chat_postMessage.assert_not_called()
+    assert slack.chat_postEphemeral.call_args.kwargs["text"] == NO_ACCESS
 
 
 def test_submit_without_selection_answers_errors(client, slack, project):

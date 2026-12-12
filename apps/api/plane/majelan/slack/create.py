@@ -137,5 +137,7 @@ def _create(client, config, fields: dict, meta: dict) -> tuple[str, bool]:
                     channel_id=meta["channel"],
                     thread_ts=meta["thread_ts"],
                     sync=True,
+                    # Replies before the source message are not part of the request
+                    last_synced_ts=meta["ts"],
                 )
     return f"Created {issue_key(issue)} {escape(issue.name)} <{issue_url(issue)}>", shortcut

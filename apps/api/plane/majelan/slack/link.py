@@ -18,13 +18,14 @@ from plane.majelan.slack import escape
 from plane.majelan.slack.cards import work_item_blocks
 from plane.majelan.slack.config import get_config
 from plane.majelan.slack.create import notify, read
-from plane.majelan.slack.identity import plane_user
+from plane.majelan.slack.identity import can_write, plane_user
 from plane.majelan.slack.models import SlackThreadLink
 from plane.majelan.slack.tasks import issue_key
 from plane.utils.exception_logger import log_exception
 
 NO_ACCOUNT = "No Plane account matches your Slack email, so no work item was linked."
 NOT_FOUND = "Work item not found, or you do not have access to it."
+NO_ACCESS = "You do not have access to link work items in that project."
 FAILED = "Something went wrong while linking the work item; try again in a moment."
 MAX_RESULTS = 20
 _KEY = re.compile(r"^\s*([A-Za-z0-9]+)-(\d+)\s*$")
@@ -87,6 +88,8 @@ def _link(client, config, issue_id: str, meta: dict) -> None:
     issue = readable_issues(user, config.workspace_slug).filter(pk=issue_id).select_related("project", "state").first()
     if issue is None:
         return notify(client, meta, NOT_FOUND)
+    if not can_write(user, issue.project):
+        return notify(client, meta, NO_ACCESS)
     # A link made with Thread Sync at creation keeps syncing
     SlackThreadLink.objects.get_or_create(
         issue=issue,
