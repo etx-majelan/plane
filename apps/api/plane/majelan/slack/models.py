@@ -137,3 +137,14 @@ class SlackProjectNotification(BaseModel):
             )
         ]
         db_table = "majelan_slack_project_notifications"
+
+
+class SlackPostedMessage(BaseModel):
+    """A message Plane posted in a thread, so Thread Sync never imports it back (user-token posts carry no bot_id)"""
+
+    channel_id = models.CharField(max_length=32)
+    ts = models.CharField(max_length=32)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["channel_id", "ts"], name="majelan_slack_posted_unique")]
+        db_table = "majelan_slack_posted_messages"

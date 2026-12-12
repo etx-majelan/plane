@@ -8,3 +8,5 @@ from plane.majelan.slack.tasks import *  # noqa: F401, F403
 from plane.majelan.slack.create import *  # noqa: F401, F403
 from plane.majelan.slack.link import link_from_modal  # noqa: F401
 from plane.majelan.slack.sync import catch_up  # noqa: F401
+from plane.majelan.slack.outbound import on_activities  # noqa: F401
+from plane.majelan.slack.reply import reply_from_modal  # noqa: F401

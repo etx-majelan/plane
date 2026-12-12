@@ -22,7 +22,7 @@ from plane.bgtasks.webhook_task import model_activity
 from plane.db.models import IssueComment
 from plane.majelan.slack.config import get_config
 from plane.majelan.slack.identity import can_write, plane_user
-from plane.majelan.slack.models import SlackInstallation, SlackThreadLink
+from plane.majelan.slack.models import SlackInstallation, SlackPostedMessage, SlackThreadLink
 from plane.majelan.slack.tasks import display_name
 from plane.majelan.slack.text import to_html, user_ids
 from plane.utils.exception_logger import log_exception
@@ -63,6 +63,9 @@ def import_reply(link: SlackThreadLink, message: dict, client) -> IssueComment |
     external_id = f"{link.channel_id}:{message['ts']}"
     if IssueComment.all_objects.filter(issue=link.issue, external_source="slack", external_id=external_id).exists():
         return None
+    # Plane's own posts, e.g. a comment mirrored with its author's user token
+    if SlackPostedMessage.objects.filter(channel_id=link.channel_id, ts=message["ts"]).exists():
+        return None
     text = message.get("text", "")
     names = {uid: display_name(client, uid) for uid in user_ids(text)}
     author = plane_user(link.team_id, message["user"], client)
@@ -73,25 +76,26 @@ def import_reply(link: SlackThreadLink, message: dict, client) -> IssueComment |
         body = to_html([(f"{display_name(client, message['user'])} on Slack", text)], names)
     if author is None:
         return None
+    return add_comment(link.issue, author, body, external_source="slack", external_id=external_id)
+
+
+def add_comment(issue, author, body: str, **external) -> IssueComment:
+    """A comment by author with the web's side effects (history, notifications, webhooks) after the commit"""
     with impersonate(author):
         comment = IssueComment.objects.create(
-            issue=link.issue,
-            project=link.project,
-            actor=author,
-            comment_html=body,
-            external_source="slack",
-            external_id=external_id,
+            issue=issue, project=issue.project, actor=author, comment_html=body, **external
         )
     data = json.dumps(IssueCommentSerializer(comment).data, cls=DjangoJSONEncoder)
     actor, origin = str(author.id), settings.WEB_URL
+    slug = issue.workspace.slug
 
     def dispatch():
         issue_activity.delay(
             type="comment.activity.created",
             requested_data=data,
             actor_id=actor,
-            issue_id=str(link.issue_id),
-            project_id=str(link.project_id),
+            issue_id=str(issue.id),
+            project_id=str(issue.project_id),
             current_instance=None,
             epoch=int(timezone.now().timestamp()),
             notification=True,
@@ -103,7 +107,7 @@ def import_reply(link: SlackThreadLink, message: dict, client) -> IssueComment |
             requested_data={"comment_html": body},
             current_instance=None,
             actor_id=actor,
-            slug=link.project.workspace.slug,
+            slug=slug,
             origin=origin,
         )
 

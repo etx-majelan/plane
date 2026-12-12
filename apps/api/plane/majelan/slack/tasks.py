@@ -14,7 +14,12 @@ from slack_sdk import WebClient
 from plane.db.models import Issue, Project, ProjectMember, User
 from plane.majelan.slack import escape
 from plane.majelan.slack.config import get_config
-from plane.majelan.slack.models import SlackChannelLink, SlackEvent, SlackWorkItemSource
+from plane.majelan.slack.models import (
+    SlackChannelLink,
+    SlackEvent,
+    SlackPostedMessage,
+    SlackWorkItemSource,
+)
 from plane.majelan.slack.text import footer, parse_mention, title_from, to_html, user_ids
 from plane.majelan.slack.workitems import create_work_item
 from plane.utils.exception_logger import log_exception
@@ -226,3 +231,5 @@ def requeue_unprocessed_events():
 @shared_task
 def purge_slack_events():
     SlackEvent.all_objects.filter(created_at__lt=timezone.now() - EVENT_RETENTION).delete()
+    # Outlives the catch-up's 14-day window, the only reader of old replies
+    SlackPostedMessage.all_objects.filter(created_at__lt=timezone.now() - EVENT_RETENTION).delete()

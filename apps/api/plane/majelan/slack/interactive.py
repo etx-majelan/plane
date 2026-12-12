@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from slack_sdk import WebClient
 
-from plane.majelan.slack import link
+from plane.majelan.slack import link, reply
 from plane.majelan.slack.config import env_bot_token, get_config
 from plane.majelan.slack.create import NO_ACCOUNT, read, submit
 from plane.majelan.slack.events import verify_signature
@@ -106,7 +106,11 @@ class SlackActionEndpoint(SlackEndpoint):
             return Response(status=400)
         kind = payload.get("type")
         view = payload.get("view") or {}
-        if kind == "message_action" and payload.get("callback_id") == SHORTCUT_ID:
+        action_id = (payload.get("actions") or [{}])[0].get("action_id")
+        # Message and DM buttons carry no view, so they are matched before the modal callbacks
+        if kind == "block_actions" and action_id == "reply":
+            self.reply(config, payload)
+        elif kind == "message_action" and payload.get("callback_id") == SHORTCUT_ID:
             self.shortcut(config, payload)
         elif kind == "message_action" and payload.get("callback_id") == LINK_ID:
             self.link_shortcut(config, payload)
@@ -118,6 +122,10 @@ class SlackActionEndpoint(SlackEndpoint):
                 return Response(answer)
         elif kind == "view_submission" and view.get("callback_id") == LINK_ID:
             answer = link.submit(payload)
+            if answer:
+                return Response(answer)
+        elif kind == "view_submission" and view.get("callback_id") == reply.REPLY_ID:
+            answer = reply.submit(payload)
             if answer:
                 return Response(answer)
         return Response(status=200)
@@ -166,6 +174,17 @@ class SlackActionEndpoint(SlackEndpoint):
             view = link_view(meta) if user else message_view(link.NO_ACCOUNT, title)
         except DB_DOWN:
             client, view = offline_client(), message_view(OFFLINE_COPY, title)
+        try:
+            client.views_open(trigger_id=payload["trigger_id"], view=view)
+        except Exception as e:
+            log_exception(e)
+
+    def reply(self, config, payload):
+        try:
+            client = client_for(config)
+            view = reply.open_view(config, client, payload)
+        except DB_DOWN:
+            client, view = offline_client(), message_view(OFFLINE_COPY, reply.TITLE)
         try:
             client.views_open(trigger_id=payload["trigger_id"], view=view)
         except Exception as e:

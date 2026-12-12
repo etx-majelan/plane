@@ -36,6 +36,14 @@ Admins link channels in Project settings > Slack; they can only link channels Sl
 
 A thread linked to a work item with Thread Sync on (the toggle of **Create a Work Item**) copies each human reply into a comment on that work item, once per reply. The comment is posted as the reply's author when their Plane account can comment in the project; otherwise as the user who installed the app (else the work item's creator), prefixed with `<Slack name> on Slack:`. Bot messages, edits and the thread's first message are not copied. Replies posted while the database is stopped get no offline answer; an hourly task (`majelan-slack-thread-catch-up`) reads the synced threads linked or active in the last 14 days from the last imported reply and copies what is missing.
 
+## Plane to Slack
+
+Work item activity is queued after Plane records it, so a Slack failure never blocks or loses the history.
+
+- **Synced threads.** A Plane comment is posted in every thread synced with the work item, under the author's name: with their own Slack account when they connected it, else by the app with their name. State and assignee changes get a short note. Comments that came from Slack are never posted back, and Plane's own posts in a thread are never imported again as comments.
+- **Project Notifications.** The project's channel gets the events its admin chose: work item created (with its card), state changed, comment created (with a **Reply** button), marked done or cancelled.
+- **DMs.** People who turned on Slack DMs are told when they are mentioned in a comment or a description, assigned or unassigned, with **View Work Item** and **Reply** buttons; nobody is told about their own action. **Reply** opens a modal whose text becomes a comment, posted as the person when they can comment in the project.
+
 ## Settings
 
 Read from the environment on every call. Slack ticket creation is off, and the events path and the settings API answer 404, unless the bot token and the signing secret are both set.
