@@ -142,7 +142,7 @@ class OAuthCallbackEndpoint(BaseAPIView):
                 workspace=workspace,
                 defaults={
                     "team_id": team.get("id", ""),
-                    "team_name": team.get("name", "")[:255],
+                    "team_name": (team.get("name") or "")[:255],
                     "bot_user_id": data.get("bot_user_id", ""),
                     "bot_token_enc": encrypt(data["access_token"]),
                     "installed_by": request.user,

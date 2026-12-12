@@ -180,3 +180,11 @@ def test_broker_error_answers_503_so_slack_retries(client, delay):
 @pytest.mark.django_db
 def test_non_object_body_400(client, delay):
     assert post(client, [1, 2]).status_code == 400
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("path", ["command", "action", "options"])
+def test_interactive_routes_mounted_and_signed(client, path):
+    url = f"/api/majelan/slack/{path}/"
+    headers = {"HTTP_X_SLACK_REQUEST_TIMESTAMP": str(int(time.time())), "HTTP_X_SLACK_SIGNATURE": "v0=" + "0" * 64}
+    assert client.post(url, data=b"a=1", content_type="application/x-www-form-urlencoded", **headers).status_code == 401

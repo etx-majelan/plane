@@ -519,6 +519,7 @@
       "description": "Create work items from Slack messages, sync threads with work items and get Plane activity in Slack.",
       "configure": "Configure",
       "load_failed": "The Slack settings could not be loaded.",
+      "oauth_failed": "Slack could not be connected",
       "update_failed": "The change could not be saved.",
       "installation": {
         "title": "Slack workspace",

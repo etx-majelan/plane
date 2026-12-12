@@ -15,7 +15,7 @@ from slack_sdk.errors import SlackApiError
 
 from plane.db.models import IntakeIssue, Issue, IssueLink, Label, ProjectMember
 from plane.majelan.slack.create import NO_ACCESS, NO_ACCOUNT
-from plane.majelan.slack.events import OFFLINE_COPY
+from plane.majelan.slack.interactive import OFFLINE_COPY
 from plane.majelan.slack.models import SlackThreadLink, SlackWorkItemSource
 from plane.tests.unit.majelan.slack.payloads import CHANNEL, TEAM, slack_user
 

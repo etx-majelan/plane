@@ -11,6 +11,7 @@ from plane.majelan.slack import oauth as slack_oauth
 from plane.majelan.slack import settings_views as slack_settings
 from plane.majelan.slack import views as slack
 from plane.majelan.slack.events import SlackEventsEndpoint
+from plane.majelan.slack.urls import urlpatterns as slack_urlpatterns
 from plane.majelan.pages import comment_views as comments
 from plane.majelan.pages import views as pages
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
@@ -110,6 +111,7 @@ urlpatterns = (
     + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
     + [path("majelan/github/webhook/", GithubWebhookEndpoint.as_view(), name="majelan-github-webhook")]
     + [path("majelan/slack/events/", SlackEventsEndpoint.as_view(), name="majelan-slack-events")]
+    + slack_urlpatterns
     + [
         path(
             P + "issues/<uuid:issue_id>/development/", github.DevelopmentEndpoint.as_view(), name="github-development"

@@ -16,7 +16,7 @@ from slack_sdk import WebClient
 
 from plane.majelan.slack.config import env_bot_token, get_config
 from plane.majelan.slack.create import NO_ACCOUNT, read, submit
-from plane.majelan.slack.events import OFFLINE_COPY, verify_signature
+from plane.majelan.slack.events import verify_signature
 from plane.majelan.slack.identity import plane_user
 from plane.majelan.slack.modals import CALLBACK_ID, MAX_OPTIONS, choices, create_view, message_view, option
 from plane.majelan.slack.modals import writable_projects
@@ -26,6 +26,7 @@ from plane.utils.exception_logger import log_exception
 
 SHORTCUT_ID = "issue_shortcut"
 DB_DOWN = (OperationalError, InterfaceError)
+OFFLINE_COPY = "Plane is offline at night (20:00–06:30) and on weekends; try again tomorrow morning."
 
 
 def client_for(config) -> WebClient:

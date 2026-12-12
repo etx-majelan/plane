@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 // plane imports
@@ -52,6 +52,15 @@ export const WorkspaceSlackSettings = observer(function WorkspaceSlackSettings(p
     () => slackService.getWorkspaceSettings(workspaceSlug),
     SWR_OPTIONS
   );
+  // The OAuth callback redirects here with ?slack_error=<code> when an install or connection fails.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get("slack_error");
+    if (!code) return;
+    setToast({ type: "error", title: t("workspace_settings.slack.oauth_failed"), message: code });
+    url.searchParams.delete("slack_error");
+    window.history.replaceState(null, "", url.toString());
+  }, [t]);
   const { data: notifications, mutate: mutateNotifications } = useSWR<TSlackProjectNotifications>(
     isAdmin && settings?.installed ? slackProjectNotificationsKey(workspaceSlug) : null,
     () => slackService.getProjectNotifications(workspaceSlug),

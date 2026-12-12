@@ -519,6 +519,7 @@
       "description": "Créez des éléments de travail depuis des messages Slack, synchronisez les fils avec les éléments de travail et recevez l'activité de Plane dans Slack.",
       "configure": "Configurer",
       "load_failed": "Les réglages Slack n'ont pas pu être chargés.",
+      "oauth_failed": "Slack n'a pas pu être connecté",
       "update_failed": "La modification n'a pas pu être enregistrée.",
       "installation": {
         "title": "Espace de travail Slack",
