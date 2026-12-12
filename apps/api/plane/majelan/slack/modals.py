@@ -10,6 +10,7 @@ from plane.db.models import Label, Project, ProjectMember, State
 from plane.majelan.slack.identity import MIN_ROLE
 
 CALLBACK_ID = "create_work_item"
+LINK_ID = "link_work_item"
 MAX_OPTIONS = 100
 PRIORITIES = [("Urgent", "urgent"), ("High", "high"), ("Medium", "medium"), ("Low", "low"), ("None", "none")]
 ADD_AS = [("Work Item", "work_item"), ("Intake", "intake")]
@@ -68,11 +69,11 @@ def input_block(block_id: str, label: str, element: dict, optional=False, dispat
     return block
 
 
-def message_view(text: str) -> dict:
+def message_view(text: str, title="Create a Work Item") -> dict:
     """A modal with one section, for refusals and the offline copy"""
     return {
         "type": "modal",
-        "title": plain("Create a Work Item"),
+        "title": plain(title),
         "close": plain("Close"),
         "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": text}}],
     }
@@ -137,4 +138,18 @@ def create_view(projects, *, project=None, message_text="", private_metadata: di
         "close": plain("Cancel"),
         "private_metadata": json.dumps(meta),
         "blocks": blocks,
+    }
+
+
+def link_view(private_metadata: dict) -> dict:
+    """The Link Work Item modal: one work item picked by the options endpoint's search"""
+    element = {"type": "external_select", "action_id": "work_item", "min_query_length": 1}
+    return {
+        "type": "modal",
+        "callback_id": LINK_ID,
+        "title": plain("Link Work Item"),
+        "submit": plain("Link"),
+        "close": plain("Cancel"),
+        "private_metadata": json.dumps(private_metadata),
+        "blocks": [input_block("work_item", "Work item", element)],
     }

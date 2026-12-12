@@ -14,11 +14,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from slack_sdk import WebClient
 
+from plane.majelan.slack import link
 from plane.majelan.slack.config import env_bot_token, get_config
 from plane.majelan.slack.create import NO_ACCOUNT, read, submit
 from plane.majelan.slack.events import verify_signature
 from plane.majelan.slack.identity import plane_user
-from plane.majelan.slack.modals import CALLBACK_ID, MAX_OPTIONS, choices, create_view, message_view, option
+from plane.majelan.slack.modals import CALLBACK_ID, LINK_ID, MAX_OPTIONS, choices, create_view, link_view, message_view
+from plane.majelan.slack.modals import option
 from plane.majelan.slack.modals import writable_projects
 from plane.majelan.slack.tasks import FAILED
 from plane.majelan.slack.text import plain, user_ids
@@ -106,10 +108,16 @@ class SlackActionEndpoint(SlackEndpoint):
         view = payload.get("view") or {}
         if kind == "message_action" and payload.get("callback_id") == SHORTCUT_ID:
             self.shortcut(config, payload)
+        elif kind == "message_action" and payload.get("callback_id") == LINK_ID:
+            self.link_shortcut(config, payload)
         elif kind == "block_actions" and view.get("callback_id") == CALLBACK_ID:
             self.refresh(config, payload)
         elif kind == "view_submission" and view.get("callback_id") == CALLBACK_ID:
             answer = submit(payload)
+            if answer:
+                return Response(answer)
+        elif kind == "view_submission" and view.get("callback_id") == LINK_ID:
+            answer = link.submit(payload)
             if answer:
                 return Response(answer)
         return Response(status=200)
@@ -137,6 +145,27 @@ class SlackActionEndpoint(SlackEndpoint):
                 view = create_view(list(projects), message_text=plain(text, cached_names(text)), private_metadata=meta)
         except DB_DOWN:
             client, view = offline_client(), message_view(OFFLINE_COPY)
+        try:
+            client.views_open(trigger_id=payload["trigger_id"], view=view)
+        except Exception as e:
+            log_exception(e)
+
+    def link_shortcut(self, config, payload):
+        message = payload["message"]
+        meta = {
+            "team": payload["team"]["id"],
+            "channel": payload["channel"]["id"],
+            "user": payload["user"]["id"],
+            "ts": message["ts"],
+            "thread_ts": message.get("thread_ts") or message["ts"],
+        }
+        title = "Link Work Item"
+        try:
+            client = client_for(config)
+            user = plane_user(meta["team"], meta["user"], client)
+            view = link_view(meta) if user else message_view(link.NO_ACCOUNT, title)
+        except DB_DOWN:
+            client, view = offline_client(), message_view(OFFLINE_COPY, title)
         try:
             client.views_open(trigger_id=payload["trigger_id"], view=view)
         except Exception as e:
@@ -182,6 +211,8 @@ class SlackOptionsEndpoint(SlackEndpoint):
         except (ValueError, KeyError, TypeError):
             return Response(status=400)
         query = (payload.get("value") or "").lower()
+        if payload.get("action_id") == "work_item":
+            return self.search(config, meta, query)
         try:
             user, projects = user_projects(config, client_for(config), meta["team"], meta["user"])
             items = []
@@ -193,3 +224,12 @@ class SlackOptionsEndpoint(SlackEndpoint):
             items = []
         options = [option(*i) for i in items if query in i[0].lower()][:MAX_OPTIONS]
         return Response({"options": options})
+
+    def search(self, config, meta, query):
+        """Link Work Item: the work items the user can read, searched in the database"""
+        try:
+            user = plane_user(meta["team"], meta["user"], client_for(config))
+            items = link.search(user, config.workspace_slug, query) if user and query.strip() else []
+        except DB_DOWN:
+            items = []
+        return Response({"options": [option(*i) for i in items]})

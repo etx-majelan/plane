@@ -6,3 +6,4 @@
 from plane.majelan.github.tasks import *  # noqa: F401, F403
 from plane.majelan.slack.tasks import *  # noqa: F401, F403
 from plane.majelan.slack.create import *  # noqa: F401, F403
+from plane.majelan.slack.link import link_from_modal  # noqa: F401
