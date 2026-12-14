@@ -8,7 +8,7 @@ import { useState } from "react";
 import { omit } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
-import { MoreHorizontalOutline } from "@makeplane/propel/icons";
+import { MoreHorizontalOutline, TransferWorkItemOutline } from "@makeplane/propel/icons";
 // plane imports
 import { ARCHIVABLE_STATE_GROUPS, EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import type { TIssue } from "@plane/types";
@@ -27,11 +27,13 @@ import {
 } from "@makeplane/propel/components/menu";
 import { toSideAndAlign } from "@plane/blocks/common";
 import { ContextMenu, getRenderableItems, resolveItemVariant } from "@plane/blocks/context-menu";
+import type { TContextMenuItem } from "@plane/blocks/context-menu";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUserPermissions } from "@/hooks/store/user";
+import { MoveWorkItemModal } from "@/components/majelan/move-work-item-modal";
 // helper
 import { ArchiveIssueModal } from "../../archive-issue-modal";
 import { DeleteIssueModal } from "../../delete-issue-modal";
@@ -75,6 +77,7 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   const [deleteIssueModal, setDeleteIssueModal] = useState(false);
   const [archiveIssueModal, setArchiveIssueModal] = useState(false);
   const [_, setDuplicateWorkItemModal] = useState(false);
+  const [moveModal, setMoveModal] = useState(false); // majelanX
   // store hooks
   const { allowPermissions } = useUserPermissions();
   const { issuesFilter } = useIssues(EIssuesStoreType.PROJECT);
@@ -160,7 +163,22 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   //   const MENU_ITEMS = useWorkItemDetailMenuItems(menuItemProps);
   const baseMenuItems = useWorkItemDetailMenuItems(menuItemProps);
 
-  const MENU_ITEMS = baseMenuItems
+  // majelanX: move to another project, before Archive (INFRA-133)
+  const moveIndex = baseMenuItems.findIndex((item) => item.key === "archive");
+  const moveAt = moveIndex < 0 ? baseMenuItems.length : moveIndex;
+  const withMoveItem: TContextMenuItem[] = [
+    ...baseMenuItems.slice(0, moveAt),
+    {
+      key: "move",
+      title: t("work_item_move.action"),
+      icon: TransferWorkItemOutline,
+      action: () => setMoveModal(true),
+      shouldRender: isEditingAllowed && !issue.archived_at,
+    },
+    ...baseMenuItems.slice(moveAt),
+  ];
+
+  const MENU_ITEMS = withMoveItem
     // oxlint-disable-next-line oxc/no-map-spread
     .map((item) => {
       // Customize edit action for work item
@@ -202,6 +220,12 @@ export const WorkItemDetailQuickActions = observer(function WorkItemDetailQuickA
   return (
     <>
       {/* Modals */}
+      <MoveWorkItemModal
+        workspaceSlug={workspaceSlug?.toString() ?? ""}
+        issue={issue}
+        isOpen={moveModal}
+        onClose={() => setMoveModal(false)}
+      />
       <ArchiveIssueModal
         data={issue}
         isOpen={archiveIssueModal}

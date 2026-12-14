@@ -79,6 +79,14 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: R
     return () => window.removeEventListener("resize", handleToggleIssueDetailSidebar);
   }, [issueDetailSidebarCollapsed, toggleIssueDetailSidebar]);
 
+  // majelanX: the old key of a moved work item lands on its current key (INFRA-133)
+  const currentIdentifier = data?.project_id ? getProjectById(data.project_id)?.identifier : undefined;
+  useEffect(() => {
+    if (!data || !currentIdentifier) return;
+    const currentKey = `${currentIdentifier}-${data.sequence_id}`;
+    if (currentKey !== workItem.toUpperCase()) router.replace(`/${workspaceSlug}/browse/${currentKey}/`);
+  }, [data, currentIdentifier, workItem, workspaceSlug, router]);
+
   useEffect(() => {
     if (data?.is_intake) {
       router.push(`/${workspaceSlug}/projects/${data.project_id}/intake/?currentTab=open&inboxIssueId=${data?.id}`);

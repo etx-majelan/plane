@@ -6,7 +6,7 @@ The code lives in `apps/api/plane/majelan/github/` (webhook, linking, automation
 
 ## Linking work items to code
 
-A key is a project identifier, a dash and a work item number, such as `PROJ-12`. Case does not matter (`proj-12` works), but the key must stand apart from the text around it: `feat/PROJ-12-login` works, `feat_PROJ-12` does not. Keys resolve in one workspace, `MX_GITHUB_WORKSPACE_SLUG`, and a key that matches no work item there is ignored. Work items imported from Jira also answer to their Jira key.
+A key is a project identifier, a dash and a work item number, such as `PROJ-12`. Case does not matter (`proj-12` works), but the key must stand apart from the text around it: `feat/PROJ-12-login` works, `feat_PROJ-12` does not. Keys resolve in one workspace, `MX_GITHUB_WORKSPACE_SLUG`, and a key that matches no work item there is ignored. Work items imported from Jira also answer to their Jira key. A work item moved to another project keeps answering to its old key (`PROJ-12` still reaches it as `MOBILE-40`), so branches and pull requests named before the move keep moving it; page titles resolve keys the same way.
 
 | Where the key is written | What it links                                   | Can move the work item |
 | ------------------------ | ----------------------------------------------- | ---------------------- |

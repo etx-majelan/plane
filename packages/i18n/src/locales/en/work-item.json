@@ -497,5 +497,14 @@
     "title": "Pages",
     "drives": "Moves this work item",
     "untitled": "Untitled"
+  },
+  "work_item_move": {
+    "action": "Move to project",
+    "title": "Move {key} to another project",
+    "description": "The work item gets a key in the new project; its old key still opens it. Cycles, modules and estimate are removed, labels and state are matched by name.",
+    "placeholder": "Select a project",
+    "submit": "Move",
+    "moved": "Moved to {key}",
+    "failed": "The work item could not be moved."
   }
 }
