@@ -10,6 +10,7 @@ import type { TPageFilterProps, TPageFilters } from "@plane/types";
 // components
 import { FilterCreatedDate } from "@/components/common/filters/created-at";
 import { FilterCreatedBy } from "@/components/common/filters/created-by";
+import { PageTieFilterSubmenus } from "@/components/majelan/pages/page-ties";
 
 type Props = {
   filters: TPageFilters;
@@ -70,6 +71,8 @@ export const PageFiltersSelection = observer(function PageFiltersSelection(props
         handleUpdate={(val) => handleFilters("created_by", val)}
         memberIds={memberIds}
       />
+
+      <PageTieFilterSubmenus filters={filters.filters} onToggle={handleFilters} />
     </>
   );
 });

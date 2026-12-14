@@ -42,6 +42,9 @@ export type TPageFilterProps = {
   created_by?: string[] | null;
   favorites?: boolean;
   labels?: string[] | null;
+  // majelan: pages linked from these modules, or citing these epics (INFRA-129)
+  modules?: string[] | null;
+  epics?: string[] | null;
 };
 
 export type TPageFilters = {

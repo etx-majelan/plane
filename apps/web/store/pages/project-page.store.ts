@@ -17,6 +17,7 @@ import { filterPagesByPageType, getPageName, orderPages, shouldFilterPage } from
 // plane web store
 // services
 import { ProjectPageService } from "@/services/page";
+import { matchesPageTies } from "@/store/majelan/page-ties";
 // store
 import type { CoreRootStore } from "../root.store";
 import type { TProjectPage } from "./project-page";
@@ -39,6 +40,7 @@ export interface IProjectPageStore {
   data: Record<string, TProjectPage>; // pageId => Page
   error: TError | undefined;
   filters: TPageFilters;
+  epicPageIds: Record<string, string[]>;
   // computed
   isAnyPageAvailable: boolean;
   canCurrentUserCreatePage: boolean;
@@ -49,6 +51,7 @@ export interface IProjectPageStore {
   getPageById: (pageId: string) => TProjectPage | undefined;
   updateFilters: <T extends keyof TPageFilters>(filterKey: T, filterValue: TPageFilters[T]) => void;
   clearAllFilters: () => void;
+  setEpicPageIds: (epicId: string, pageIds: string[]) => void;
   // actions
   fetchPagesList: (
     workspaceSlug: string,
@@ -76,6 +79,8 @@ export class ProjectPageStore implements IProjectPageStore {
     sortKey: "updated_at",
     sortBy: "desc",
   };
+  // majelan: ids of the pages citing each epic, for the epic filter (INFRA-129)
+  epicPageIds: Record<string, string[]> = {};
   // service
   service: ProjectPageService;
   rootStore: CoreRootStore;
@@ -87,12 +92,14 @@ export class ProjectPageStore implements IProjectPageStore {
       data: observable,
       error: observable,
       filters: observable,
+      epicPageIds: observable,
       // computed
       isAnyPageAvailable: computed,
       canCurrentUserCreatePage: computed,
       // helper actions
       updateFilters: action,
       clearAllFilters: action,
+      setEpicPageIds: action,
       // actions
       fetchPagesList: action,
       fetchPageDetails: action,
@@ -109,6 +116,8 @@ export class ProjectPageStore implements IProjectPageStore {
       (projectId) => {
         if (!projectId) return;
         this.filters.searchQuery = "";
+        // majelan: modules and epics belong to one project
+        if (this.filters.filters) this.filters.filters = { ...this.filters.filters, modules: [], epics: [] };
       }
     );
   }
@@ -173,7 +182,13 @@ export class ProjectPageStore implements IProjectPageStore {
       (p) =>
         p.project_ids?.includes(projectId) &&
         getPageName(p.name).toLowerCase().includes(this.filters.searchQuery.toLowerCase()) &&
-        shouldFilterPage(p, this.filters.filters)
+        shouldFilterPage(p, this.filters.filters) &&
+        matchesPageTies(
+          p.id,
+          this.filters.filters,
+          (moduleId) => this.store.module.getModuleById(moduleId)?.link_module,
+          this.epicPageIds
+        )
     );
     filteredPages = orderPages(filteredPages, this.filters.sortKey, this.filters.sortBy);
 
@@ -192,6 +207,10 @@ export class ProjectPageStore implements IProjectPageStore {
     runInAction(() => {
       set(this.filters, [filterKey], filterValue);
     });
+  };
+
+  setEpicPageIds = (epicId: string, pageIds: string[]) => {
+    set(this.epicPageIds, [epicId], pageIds);
   };
 
   /**
