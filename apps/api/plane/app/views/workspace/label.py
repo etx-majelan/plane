@@ -26,5 +26,7 @@ class WorkspaceLabelsEndpoint(BaseAPIView):
             project__project_projectmember__is_active=True,
             project__archived_at__isnull=True,
         )
+        # majelanX: workspace labels (project NULL)
+        labels = labels | Label.objects.filter(workspace__slug=slug, project__isnull=True)
         serializer = LabelSerializer(labels, many=True).data
         return Response(serializer, status=status.HTTP_200_OK)

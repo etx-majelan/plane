@@ -32,6 +32,7 @@ from plane.utils.content_validator import (
     validate_binary_data,
 )
 
+from plane.majelan.labels import check_has_label, usable_labels
 from .base import BaseSerializer
 from .cycle import CycleLiteSerializer, CycleSerializer
 from .module import ModuleLiteSerializer, ModuleSerializer
@@ -139,17 +140,24 @@ class IssueSerializer(BaseSerializer):
                 )
             data["assignees"] = list(valid_assignee_ids)
 
-        # Validate labels are from project
+        # Validate labels are from project or workspace (majelanX)
         if data.get("labels", []):
             valid_label_ids = set(
-                Label.objects.filter(
-                    project_id=self.context.get("project_id"), id__in=data["labels"]
-                ).values_list("id", flat=True)
+                usable_labels(self.context.get("project_id")).filter(id__in=data["labels"]).values_list("id", flat=True)
             )
             invalid_label_ids = set(data["labels"]) - valid_label_ids
             if invalid_label_ids:
                 raise serializers.ValidationError(f"Labels {list(invalid_label_ids)} do not belong to this project")
             data["labels"] = list(valid_label_ids)
+        check_has_label(
+            "labels",
+            data.get("labels"),
+            "labels" in data,
+            self.instance,
+            data.get("state"),
+            data.get("is_draft", False),
+            self.context.get("allow_triage_state", False),
+        )
 
         # Check state is from the project only else raise validation error
         if (

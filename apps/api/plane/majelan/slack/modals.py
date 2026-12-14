@@ -6,7 +6,8 @@
 
 import json
 
-from plane.db.models import Label, Project, ProjectMember, State
+from plane.db.models import Project, ProjectMember, State
+from plane.majelan.labels import usable_labels
 from plane.majelan.slack.identity import MIN_ROLE
 
 CALLBACK_ID = "create_work_item"
@@ -27,7 +28,7 @@ def choices(action_id: str, project=None, projects=()) -> list[tuple[str, str]]:
     if action_id == "project":
         return [(p.name, str(p.id)) for p in projects]
     if action_id == "labels":
-        return [(lb.name, str(lb.id)) for lb in Label.objects.filter(project=project).order_by("name")]
+        return [(lb.name, str(lb.id)) for lb in usable_labels(project.id).order_by("name")]
     if action_id == "state":
         return [(s.name, str(s.id)) for s in State.objects.filter(project=project).order_by("sequence")]
     if action_id == "assignees":
@@ -131,7 +132,11 @@ def create_view(projects, *, project=None, message_text="", private_metadata: di
             items = choices(action_id, project=project)
             # Slack rejects a select without options
             if items:
-                blocks.append(input_block(action_id + suffix, label, select(action_id, items, multi), optional=True))
+                # A work item needs a label; with no label to pick, create_work_item adds "Slack"
+                optional = action_id != "labels"
+                blocks.append(
+                    input_block(action_id + suffix, label, select(action_id, items, multi), optional=optional)
+                )
         if not as_intake and private_metadata.get("source") == "shortcut":
             checkbox = {"type": "checkboxes", "action_id": "thread_sync", "options": [option("Thread Sync", "on")]}
             blocks.append(input_block("thread_sync" + suffix, "Thread Sync", checkbox, optional=True))

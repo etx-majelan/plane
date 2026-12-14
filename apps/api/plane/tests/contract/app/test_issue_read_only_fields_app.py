@@ -14,7 +14,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from plane.app.serializers import IssueCreateSerializer
-from plane.db.models import Issue, Project, ProjectMember, WorkspaceMember
+from plane.db.models import Issue, IssueLabel, Label, Project, ProjectMember, WorkspaceMember
 from plane.tests.factories import UserFactory
 
 
@@ -37,6 +37,9 @@ def test_partial_update_does_not_set_read_only_field(workspace, create_user, fie
     ProjectMember.objects.create(project=project, member=member, workspace=workspace, role=15)
     issue = Issue(name="I", workspace=workspace, project=project)
     issue.save(created_by_id=create_user.id)
+    # A work item needs a label (INFRA-117)
+    label = Label.objects.create(workspace=workspace, name="Needed")
+    IssueLabel.objects.create(issue=issue, label=label, project=project, workspace=workspace)
     original = getattr(issue, field)
     client = APIClient()
     client.force_authenticate(user=member)

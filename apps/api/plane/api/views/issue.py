@@ -42,6 +42,7 @@ from drf_spectacular.utils import (
 )
 
 # Module imports
+from plane.majelan.labels import usable_labels
 from plane.api.serializers import (
     IssueAttachmentSerializer,
     IssueActivitySerializer,
@@ -1081,11 +1082,14 @@ class LabelListCreateAPIEndpoint(BaseAPIView):
     def get(self, request, slug, project_id):
         """List labels
 
-        Retrieve all labels in the project.
+        Retrieve all labels in the project, workspace labels included.
         """
         return self.paginate(
             request=request,
-            queryset=(self.get_queryset()),
+            queryset=usable_labels(project_id)
+            .filter(workspace__slug=slug)
+            .select_related("parent")
+            .order_by(self.kwargs.get("order_by", "-created_at")),
             on_results=lambda labels: LabelSerializer(labels, many=True, fields=self.fields, expand=self.expand).data,
         )
 

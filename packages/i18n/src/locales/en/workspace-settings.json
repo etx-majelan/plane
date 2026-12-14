@@ -563,6 +563,14 @@
           "save": "Save"
         }
       }
+    },
+    "labels": {
+      "description": "Labels every project can use. A work item needs at least one label, from its project or from here.",
+      "empty": "No workspace labels yet.",
+      "delete_title": "Delete label",
+      "delete_content": "Delete {name}? It is removed from every work item that has it.",
+      "delete_failed": "The label could not be deleted. Try again.",
+      "required": "Add at least one label."
     }
   }
 }

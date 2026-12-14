@@ -164,7 +164,10 @@ def issue_group_values(
         return list(queryset.values_list("id", flat=True))
 
     if field == "labels__id":
-        queryset = Label.objects.filter(workspace__slug=slug, project_id__in=project_ids).values_list("id", flat=True)
+        # majelanX: workspace labels (project NULL) group too
+        queryset = Label.objects.filter(
+            Q(project_id__in=project_ids) | Q(project__isnull=True), workspace__slug=slug
+        ).values_list("id", flat=True)
         return list(queryset) + ["None"]
 
     if field == "assignees__id":

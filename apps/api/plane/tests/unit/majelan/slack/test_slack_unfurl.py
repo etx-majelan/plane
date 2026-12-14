@@ -14,6 +14,8 @@ from plane.db.models import (
     Issue,
     IssueActivity,
     IssueAssignee,
+    IssueLabel,
+    Label,
     Module,
     Page,
     ProjectMember,
@@ -53,9 +55,12 @@ def slack(mocker, create_user):
 
 @pytest.fixture
 def item(project, states):
-    return Issue.objects.create(
+    issue = Issue.objects.create(
         project=project, workspace=project.workspace, name="Fix the login", state=states["backlog"]
     )
+    label = Label.objects.create(project=project, workspace=project.workspace, name="Bug")
+    IssueLabel.objects.create(issue=issue, label=label, project=project, workspace=project.workspace)
+    return issue
 
 
 @pytest.fixture

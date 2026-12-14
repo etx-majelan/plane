@@ -7,6 +7,8 @@
 import React, { useState } from "react";
 import { observer } from "mobx-react";
 // plane imports
+import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { ISearchIssueResponse, TIssue } from "@plane/types";
 // components
 import { IssueModalContext } from "@/components/issues/issue-modal/context";
@@ -26,6 +28,7 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
   const [selectedParentIssue, setSelectedParentIssue] = useState<ISearchIssueResponse | null>(null);
   // store hooks
   const { projectsWithCreatePermissions } = useUser();
+  const { t } = useTranslation();
   // derived values
   const projectIdsWithCreatePermissions = Object.keys(projectsWithCreatePermissions ?? {});
 
@@ -46,7 +49,12 @@ export const IssueModalProvider = observer(function IssueModalProvider(props: TI
         setIssuePropertyValueErrors: () => {},
         getIssueTypeIdOnProjectChange: () => null,
         getActiveAdditionalPropertiesLength: () => 0,
-        handlePropertyValuesValidation: () => true,
+        // majelanX: a work item needs at least one label (INFRA-117); the API refuses it otherwise
+        handlePropertyValuesValidation: ({ watch }) => {
+          if (watch("label_ids")?.length) return true;
+          setToast({ type: "error", title: t("error"), message: t("workspace_settings.labels.required") });
+          return false;
+        },
         handleCreateUpdatePropertyValues: () => Promise.resolve(),
         handleProjectEntitiesFetch: () => Promise.resolve(),
         handleTemplateChange: () => Promise.resolve(),

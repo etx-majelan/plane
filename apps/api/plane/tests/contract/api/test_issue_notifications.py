@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from rest_framework import status
 
-from plane.db.models import Issue, Project, ProjectMember, State, User
+from plane.db.models import Issue, IssueLabel, Label, Project, ProjectMember, State, User
 
 
 @pytest.fixture
@@ -41,12 +41,16 @@ def project(db, workspace, create_user):
 @pytest.fixture
 def create_issue(db, project, workspace, create_user):
     """Create an existing work item to update/assign in tests."""
-    return Issue.objects.create(
+    issue = Issue.objects.create(
         name="Existing Issue",
         project=project,
         workspace=workspace,
         created_by=create_user,
     )
+    # A work item needs a label (INFRA-117)
+    label = Label.objects.create(workspace=workspace, name="Needed")
+    IssueLabel.objects.create(issue=issue, label=label, project=project, workspace=workspace)
+    return issue
 
 
 @pytest.fixture
@@ -84,9 +88,11 @@ class TestIssueNotificationContract:
     def test_create_issue_triggers_notification(self, api_key_client, workspace, project):
         """Creating a work item via the external API dispatches a notifying activity."""
         url = self.get_list_url(workspace.slug, project.id)
+        # A work item needs a label (INFRA-117)
+        label = Label.objects.create(workspace=workspace, name="Needed")
 
         with patch("plane.api.views.issue.issue_activity") as mock_issue_activity:
-            response = api_key_client.post(url, {"name": "New Issue"}, format="json")
+            response = api_key_client.post(url, {"name": "New Issue", "labels": [str(label.id)]}, format="json")
 
         assert response.status_code == status.HTTP_201_CREATED
         assert Issue.objects.filter(name="New Issue").exists()

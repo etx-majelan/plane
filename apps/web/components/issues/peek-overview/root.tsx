@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable no-shadow -- upstream warnings; the fork's pre-commit hook denies warnings
+
 import { useState, useMemo, useCallback } from "react";
 import { observer } from "mobx-react";
 import { usePathname } from "next/navigation";
@@ -21,6 +23,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useWorkItemProperties } from "@/hooks/use-issue-properties";
 // local imports
+import { isLabelRequiredError } from "@/services/majelan/error";
 import type { TIssueOperations } from "../issue-detail";
 import { IssueView } from "./view";
 
@@ -87,7 +90,9 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
               setToast({
                 title: t("toast.error"),
                 type: "error",
-                message: t("entity.update.failed", { entity: t("issue.label", { count: 1 }) }),
+                message: isLabelRequiredError(_error)
+                  ? t("workspace_settings.labels.required")
+                  : t("entity.update.failed", { entity: t("issue.label", { count: 1 }) }),
               });
             });
         }

@@ -15,6 +15,7 @@ from django.utils import timezone
 
 
 # Module imports
+from plane.majelan.labels import usable_labels
 from plane.app.serializers import IssueActivitySerializer
 from plane.bgtasks.notification_task import notifications
 from plane.db.models import (
@@ -25,7 +26,6 @@ from plane.db.models import (
     IssueComment,
     IssueReaction,
     IssueSubscriber,
-    Label,
     Module,
     Project,
     State,
@@ -321,7 +321,7 @@ def track_labels(
         if not is_valid_uuid(added_label):
             continue
 
-        label = Label.objects.filter(pk=added_label, project_id=project_id).first()
+        label = usable_labels(project_id).filter(pk=added_label).first()  # majelanX: workspace labels
         if label is None:
             continue
         issue_activities.append(
@@ -347,7 +347,7 @@ def track_labels(
         if not is_valid_uuid(dropped_label):
             continue
 
-        label = Label.objects.filter(pk=dropped_label, project_id=project_id).first()
+        label = usable_labels(project_id).filter(pk=dropped_label).first()  # majelanX: workspace labels
         if label is None:
             continue
         issue_activities.append(

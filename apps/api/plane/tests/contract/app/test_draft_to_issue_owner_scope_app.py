@@ -26,6 +26,7 @@ from plane.db.models import (
     DraftIssue,
     FileAsset,
     Issue,
+    Label,
     Project,
     ProjectMember,
     User,
@@ -121,10 +122,12 @@ class TestDraftToIssueOwnerScope:
         """Positive control: the draft's creator can still convert it."""
         draft = owned_draft["draft"]
         asset = owned_draft["asset"]
+        # A work item needs a label (INFRA-117)
+        label = Label.objects.create(workspace=workspace, name="Needed")
 
         response = session_client.post(
             draft_to_issue_url(workspace.slug, draft.id),
-            {"name": "Converted issue"},
+            {"name": "Converted issue", "label_ids": [str(label.id)]},
             format="json",
         )
 

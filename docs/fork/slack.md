@@ -16,7 +16,7 @@ A workspace admin installs the app from Workspace settings > Integrations > Slac
 
 ## Create a Work Item and Link Work Item
 
-- **Create a Work Item** (message shortcut) and `/plane` open a modal: project, title, description (the message text), state, priority, assignees, labels, add as work item or intake, and a Thread Sync toggle. The work item gets a `Slack thread` link and the app answers in the thread.
+- **Create a Work Item** (message shortcut) and `/plane` open a modal: project, title, description (the message text), state, priority, assignees, labels (required: Plane refuses a work item without one, see [labels.md](labels.md)), add as work item or intake, and a Thread Sync toggle. The work item gets a `Slack thread` link and the app answers in the thread.
 - **Link Work Item** (message shortcut) searches the work items the person can edit (`KEY-N` finds that item exactly), links the thread and posts the work item card. Linking does not turn Thread Sync on.
 - The card shows title, key, state, priority and assignees, with **View in Plane**, **Add me to Assignees** and **Edit**. Both buttons need write access in the project and refresh the card. **Edit** goes through the same serializer as the web, so history, webhooks and notifications fire as usual.
 
@@ -35,6 +35,7 @@ Reactions on files and in direct messages are ignored, and so are events sent by
 - **Creator.** Plane looks up the Slack user's email and finds the active Plane account with that email, case ignored. That account must be an active member or admin of the target project; guests and non-members create nothing. Slack never widens access in Plane.
 - **Title.** The text after the key in the mention, else the first non-empty line of the source with Slack markup removed, cut at 255 characters. The description holds the source messages with their authors, then a footer: `From Slack: #channel, posted by Name` with the message permalink.
 - **Link.** The work item gets a link titled `Slack thread` to the message in Slack.
+- **Label.** The work item gets the project's `Slack` label, else the workspace label `Slack`, created on first use.
 - **Duplicates.** A message gives one work item per project. A second trigger replies with the existing key and link. If that work item was deleted, a new one can be created.
 - **Replies.** In a linked channel the app answers in the thread with the key, title and link. Elsewhere only the person sees the answer, and the message gets a `:white_check_mark:` reaction.
 - **Refusals.** No linked project, no matching account, no access to the project, a usage mistake or an error: the person gets a reply visible only to them. A work item already created is never undone because a Slack call failed.

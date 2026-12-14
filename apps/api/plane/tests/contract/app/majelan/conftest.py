@@ -4,13 +4,17 @@
 
 import pytest
 
-from plane.db.models import Issue
+from plane.db.models import Issue, IssueLabel, Label
 from plane.majelan.epic_type import ensure_epic_type
 from plane.tests.contract.api.majelan.conftest import celery_eager, other_project, project, states  # noqa: F401
 
 
 def make_issue(project, state, name="W", **kwargs):  # noqa: F811
-    return Issue.objects.create(name=name, workspace=project.workspace, project=project, state=state, **kwargs)
+    issue = Issue.objects.create(name=name, workspace=project.workspace, project=project, state=state, **kwargs)
+    # A work item needs a label to be updated (INFRA-117)
+    label, _ = Label.objects.get_or_create(project=project, workspace=project.workspace, name="Fixture")
+    IssueLabel.objects.create(issue=issue, label=label, project=project, workspace=project.workspace)
+    return issue
 
 
 @pytest.fixture
