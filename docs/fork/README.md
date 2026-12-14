@@ -4,7 +4,7 @@ An independent fork of [makeplane/plane](https://github.com/makeplane/plane) tha
 
 | The fork adds                                                                                                                                                        | Documented in                                                       |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Work item types, epics, initiatives                                                                                                                                  | [spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md) |
+| Work item types, epics, initiatives (hidden)                                                                                                                         | [spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md) |
 | GitHub integration through our own GitHub App                                                                                                                        | [github-integration.md](github-integration.md)                      |
 | Slack integration: create and link work items, two-way thread sync, project notifications, DMs and link previews                                                     | [slack.md](slack.md)                                                |
 | Page status, with reviewers, that moves the work item named in the title                                                                                             | [page-status.md](page-status.md)                                    |

@@ -85,7 +85,7 @@ def make_issue(project, state, name="W"):
 @pytest.mark.django_db(transaction=True)
 class TestPlaneSdk:
     def test_features(self, client, workspace, project):
-        assert client.workspaces.get_features(workspace.slug).initiatives is True
+        assert client.workspaces.get_features(workspace.slug).initiatives is False
         assert client.projects.get_features(workspace.slug, str(project.id)).epics is False
 
         updated = client.projects.update_features(workspace.slug, str(project.id), sdk.ProjectFeature(epics=True))

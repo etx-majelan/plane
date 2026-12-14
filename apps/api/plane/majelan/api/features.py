@@ -13,7 +13,7 @@ from plane.majelan.epic_type import disable_epics, ensure_epic_type, get_epic_ty
 # What this server offers, fixed: the SDK reads these flags to decide which calls to make.
 WORKSPACE_FEATURES = {
     "project_grouping": False,
-    "initiatives": True,
+    "initiatives": False,
     "teams": False,
     "customers": False,
     "wiki": False,

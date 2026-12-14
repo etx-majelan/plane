@@ -24,12 +24,12 @@ class TestWorkspaceFeatures:
         response = api_key_client.get(workspace_url(workspace))
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.data["initiatives"] is True
+        assert response.data["initiatives"] is False
         assert response.data["work_item_types"] is False
         assert response.data["states_owned_by_workspace"] is False
 
-    def test_workspace_features_cannot_disable_initiatives(self, api_key_client, workspace):
-        response = api_key_client.patch(workspace_url(workspace), {"initiatives": False}, format="json")
+    def test_workspace_features_cannot_enable_initiatives(self, api_key_client, workspace):
+        response = api_key_client.patch(workspace_url(workspace), {"initiatives": True}, format="json")
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "upgrade your plan" not in response.content.decode().lower()
@@ -41,13 +41,13 @@ class TestWorkspaceFeatures:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     def test_workspace_features_matching_value(self, api_key_client, workspace):
-        response = api_key_client.patch(workspace_url(workspace), {"initiatives": True}, format="json")
+        response = api_key_client.patch(workspace_url(workspace), {"initiatives": False}, format="json")
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.data["initiatives"] is True
+        assert response.data["initiatives"] is False
 
     def test_workspace_features_patch_refused_to_non_admins(self, member_client, workspace):
-        response = member_client.patch(workspace_url(workspace), {"initiatives": True}, format="json")
+        response = member_client.patch(workspace_url(workspace), {"initiatives": False}, format="json")
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 

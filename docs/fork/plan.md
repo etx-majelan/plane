@@ -58,7 +58,7 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 ### Phase 2: backend (separate Django app)
 
 - [x] App skeleton, registered in INSTALLED_APPS (one-line upstream patch), URLs included from `plane/api/urls` (one-line patch).
-- [x] Feature flags: v1 workspace features (fixed: `initiatives` true, `work_item_types` false, PATCH refuses changes) and project features (PATCH admin-only; `epics` on seeds the `Epic` type and turns types on).
+- [x] Feature flags: v1 workspace features (fixed: `initiatives` true, false since INFRA-116 on 2026-12-14, `work_item_types` false, PATCH refuses changes) and project features (PATCH admin-only; `epics` on seeds the `Epic` type and turns types on).
 - [x] Work item types: v1 endpoints over upstream `IssueType`/`ProjectIssueType`, project level only; project flag `is_issue_type_enabled` already exists. Workspace-level types and `import-work-item-types` are not served.
 - [x] Epics and initiatives backend: epic endpoints with children and progress, the PQL subset the MCP sends (`type = "<uuid>"`, `childOf("KEY-N")`, `AND`), initiative models, CRUD, links to projects, work items and epics, initiative labels. plane-sdk 0.3.3 contract tests: `uv run --with plane-sdk==0.3.3 pytest plane/tests/contract/sdk`.
 - [x] GitHub integration backend: webhook and delivery replay, links of branches, pull requests and commits, state automation, bot comment, deployments, session routes for the web.
@@ -70,7 +70,7 @@ Write our own; read Hangar for ideas and tests. Details in findings.md.
 ### Phase 3: web UI
 
 - [x] Epics: Epics switch in Project settings > Features and the new-project modal, project Epics tab with progress, epic create/edit modal, epic page (the work item page in epic mode, children and progress), Work item / Epic switch with history rows, epics left out of the work item lists, children kept when an epic is deleted.
-- [x] Initiatives: workspace sidebar entry, list filtered by state and label, create/edit modal with labels, initiative page (description, properties, work item and project tabs, progress), Initiatives row in the work item sidebar; the plan comparison drops the Epics and Initiatives upsell rows.
+- [x] Initiatives: workspace sidebar entry, list filtered by state and label, create/edit modal with labels, initiative page (description, properties, work item and project tabs, progress), Initiatives row in the work item sidebar; the plan comparison drops the Epics and Initiatives upsell rows. INFRA-116 (2026-12-14) removed the sidebar entry and the work item row; the list and page stay reachable by URL.
 - [x] GitHub integration: development panel, create-branch dialog, project settings tab. Live since v1.5.1-mx.4 (2026-12-08).
 - [ ] Type picker in issue create/edit (replace the stubbed switcher).
 - [ ] Property panel in the work item sidebar, create modal, inbox, draft.
