@@ -45,6 +45,7 @@ from plane.bgtasks.issue_description_version_task import issue_description_versi
 from plane.bgtasks.recent_visited_task import recent_visited_task
 from plane.bgtasks.webhook_task import model_activity
 from plane.majelan.epic_type import IS_EPIC, NOT_EPIC, is_epic
+from plane.majelan.github.keys import moved_issues
 from plane.db.models import (
     CycleIssue,
     FileAsset,
@@ -1242,6 +1243,11 @@ class IssueDetailIdentifierEndpoint(BaseAPIView):
 
         # Fetch the project
         project = Project.objects.get(identifier__iexact=project_identifier, workspace__slug=slug)
+        # majelanX: the old key of a moved work item opens it in its new project (INFRA-133)
+        if not Issue.objects.filter(project_id=project.id, sequence_id=issue_identifier).exists():
+            moved = moved_issues([(project.id, issue_identifier)]).get((project.id, issue_identifier))
+            if moved is not None:
+                project, issue_identifier = moved.project, moved.sequence_id
 
         # Check if the user is a member of the project
         if not ProjectMember.objects.filter(
