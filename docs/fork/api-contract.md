@@ -369,5 +369,5 @@ If you implement only project-owned types (no workspace governance), items 4 (li
 Epics and initiatives are specified in [the design spec](../superpowers/specs/2026-12-04-epics-initiatives-design.md), section API. What this server serves differs from the sections above in these points:
 
 - Work item types are served at project level only. The workspace-level endpoints (`/workspaces/{ws}/work-item-types` and below) and `POST /workspaces/{ws}/projects/{pid}/import-work-item-types` are not served.
-- `GET /workspaces/{ws}/features` always answers `initiatives: true` and `work_item_types: false`, so the MCP keeps types per project. PATCH refuses any change to these values.
+- `GET /workspaces/{ws}/features` always answers `initiatives: false` (initiatives are hidden since INFRA-116, their data and endpoints kept) and `work_item_types: false`, so the MCP keeps types per project. PATCH refuses any change to these values.
 - Initiative `description` is read-only text (the stored `description_stripped`), because plane-sdk 0.3.3 types it `str | None`.
