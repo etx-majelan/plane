@@ -10,6 +10,8 @@ import ICU from "i18next-icu";
 import resourcesToBackend from "i18next-resources-to-backend";
 import { SUPPORTED_LANGUAGES, FALLBACK_LANGUAGE, LANGUAGE_STORAGE_KEY } from "../constants/language";
 import { NAMESPACES, DEFAULT_NAMESPACE } from "../constants/namespaces";
+import { getProjectLabel, renameProjectInResource, setProjectLabelValue } from "./project-label";
+import type { TProjectLabel } from "./project-label";
 
 import type { i18n as I18nInstance } from "i18next";
 
@@ -18,7 +20,13 @@ export const i18nInstance: I18nInstance = i18n.createInstance();
 i18nInstance
   .use(ICU)
   .use(initReactI18next)
-  .use(resourcesToBackend((language: string, namespace: string) => import(`../locales/${language}/${namespace}.json`)));
+  .use(
+    resourcesToBackend((language: string, namespace: string) =>
+      import(`../locales/${language}/${namespace}.json`).then((module: { default: unknown }) =>
+        renameProjectInResource(module.default, language)
+      )
+    )
+  );
 
 const initialLng =
   typeof window !== "undefined" ? localStorage.getItem(LANGUAGE_STORAGE_KEY) || FALLBACK_LANGUAGE : FALLBACK_LANGUAGE;
@@ -45,8 +53,20 @@ export const initPromise = i18nInstance
     // intent here so this isn't accidentally flipped.
     returnObjects: false,
     react: { useSuspense: false },
+    // Drops ICU's compiled messages when setProjectLabel re-applies the language.
+    i18nFormat: { bindI18n: "languageChanged" },
   })
   // Eagerly pre-load all namespaces for the initial language so they're cached
   // before any component renders. This prevents the re-render cascade that occurs
   // when react-i18next triggers concurrent async loads for unloaded namespaces.
   .then(() => i18nInstance.loadNamespaces(NAMESPACES));
+
+// Sets the workspace's name for "project" (INFRA-134) and reloads the strings already loaded.
+export const setProjectLabel = async (label: TProjectLabel | null | undefined) => {
+  if (JSON.stringify(label ?? {}) === JSON.stringify(getProjectLabel())) return;
+  setProjectLabelValue(label);
+  await initPromise;
+  await i18nInstance.reloadResources(Object.keys(i18nInstance.store.data), NAMESPACES);
+  // Re-renders the components that already read their strings.
+  await i18nInstance.changeLanguage(i18nInstance.language);
+};

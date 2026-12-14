@@ -19,6 +19,7 @@ from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 from . import epics
 from .issue_type import IssueTypeEndpoint
 from .labels import WorkspaceLabelEndpoint, WorkspaceLabelsEndpoint
+from .project_label import WorkspaceProjectLabelEndpoint
 from .session import SessionMixin
 
 # v1 route name -> (session route, or None to keep the v1 one; as_view overrides)
@@ -116,6 +117,11 @@ urlpatterns = (
             "workspaces/<str:slug>/majelan/labels/<uuid:label_id>/",
             WorkspaceLabelEndpoint.as_view(),
             name="workspace-label-edit",
+        ),
+        path(
+            "workspaces/<str:slug>/majelan/project-label/",
+            WorkspaceProjectLabelEndpoint.as_view(),
+            name="workspace-project-label",
         ),
     ]
     + [path("majelan/github/webhook/", GithubWebhookEndpoint.as_view(), name="majelan-github-webhook")]

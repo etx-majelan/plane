@@ -126,6 +126,17 @@ class InitiativeLabelAssociation(BaseModel):
         ordering = ("-created_at",)
 
 
+class WorkspaceProjectLabel(BaseModel):
+    """The word the web app shows instead of "project" in a workspace (INFRA-134); no row means Projects."""
+
+    workspace = models.OneToOneField("db.Workspace", related_name="majelan_project_label", on_delete=models.CASCADE)
+    # {"en": {"one": "Product", "other": "Products"}, "fr": {...}}; a missing language keeps its default word
+    label = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = "majelan_workspace_project_labels"
+
+
 # Registers the GitHub integration, page status and Slack models under this app.
 from plane.majelan.github.models import *  # noqa: E402, F401, F403
 from plane.majelan.pages.models import *  # noqa: E402, F401, F403

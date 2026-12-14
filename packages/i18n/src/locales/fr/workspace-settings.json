@@ -571,6 +571,17 @@
       "delete_content": "Supprimer {name} ? Il est retiré de tous les work items qui le portent.",
       "delete_failed": "Le label n'a pas pu être supprimé. Réessayez.",
       "required": "Ajoutez au moins un label."
+    },
+    "project_label": {
+      "title": "Vocabulaire de l'espace de travail",
+      "description": "Le mot que l'application affiche partout à la place de {singular} et {plural}, en anglais et en français. Laissez une langue vide pour garder son mot par défaut.",
+      "en_one": "Anglais, singulier",
+      "en_other": "Anglais, pluriel",
+      "fr_one": "Français, singulier",
+      "fr_other": "Français, pluriel",
+      "save": "Enregistrer le vocabulaire",
+      "saved": "Vocabulaire enregistré. Les autres membres le verront au prochain chargement de page.",
+      "save_failed": "Impossible d'enregistrer le vocabulaire"
     }
   }
 }

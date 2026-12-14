@@ -19,6 +19,7 @@ import { setToast } from "@plane/blocks/toast";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
 // components
 import { LogoSpinner } from "@/components/common/logo-spinner";
+import { useProjectLabel } from "@/components/majelan/project-label";
 // constants
 import {
   WORKSPACE_MEMBERS,
@@ -110,6 +111,9 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
     workspaceSlug ? () => fetchWorkspaceStates(workspaceSlug.toString()) : null,
     { revalidateIfStale: false, revalidateOnFocus: false }
   );
+
+  // fork: the workspace's word for "project" in the UI strings
+  useProjectLabel(workspaceSlug?.toString());
 
   // fetch workspace sidebar preferences
   useSWR(

@@ -4,5 +4,6 @@
  * See the LICENSE file for details.
  */
 
-export { i18nInstance, initPromise } from "./instance";
+export { i18nInstance, initPromise, setProjectLabel } from "./instance";
+export type { TProjectLabel } from "./project-label";
 export { setLanguage } from "./set-language";

@@ -571,6 +571,17 @@
       "delete_content": "Delete {name}? It is removed from every work item that has it.",
       "delete_failed": "The label could not be deleted. Try again.",
       "required": "Add at least one label."
+    },
+    "project_label": {
+      "title": "Workspace vocabulary",
+      "description": "The word the app shows everywhere in place of {singular} and {plural}, in English and French. Leave a language empty to keep its default word.",
+      "en_one": "English, singular",
+      "en_other": "English, plural",
+      "fr_one": "French, singular",
+      "fr_other": "French, plural",
+      "save": "Save vocabulary",
+      "saved": "Vocabulary saved. Other members see it on their next page load.",
+      "save_failed": "Could not save the vocabulary"
     }
   }
 }
