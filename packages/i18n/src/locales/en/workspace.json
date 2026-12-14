@@ -386,6 +386,12 @@
       "description": "Workspaces created on this instance show up here."
     }
   },
+  "roadmap": {
+    "label": "Roadmap",
+    "undated": "Without dates",
+    "undated_hint": "Set a start and a due date to place them on the roadmap.",
+    "empty": "No modules in your projects yet."
+  },
   "initiative": {
     "label": "Initiatives",
     "new": "New initiative",

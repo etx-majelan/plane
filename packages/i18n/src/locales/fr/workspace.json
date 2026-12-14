@@ -386,6 +386,12 @@
       "description": "Les espaces de travail créés sur cette instance s’affichent ici."
     }
   },
+  "roadmap": {
+    "label": "Roadmap",
+    "undated": "Sans dates",
+    "undated_hint": "Donnez-leur une date de début et d'échéance pour les placer sur la roadmap.",
+    "empty": "Aucun module dans vos projets pour l'instant."
+  },
   "initiative": {
     "label": "Initiatives",
     "new": "Nouvelle initiative",
