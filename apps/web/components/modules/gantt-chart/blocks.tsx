@@ -76,6 +76,12 @@ export const ModuleGanttSidebarBlock = observer(function ModuleGanttSidebarBlock
   const { getModuleById } = useModule();
   // derived values
   const moduleDetails = getModuleById(moduleId);
+  // Same formula as the progress ring of the list layout (module-list-item.tsx).
+  const progressScope = Math.max((moduleDetails?.total_issues ?? 0) - (moduleDetails?.cancelled_issues ?? 0), 0);
+  const progress =
+    progressScope > 0
+      ? Math.floor((Math.min(moduleDetails?.completed_issues ?? 0, progressScope) * 100) / progressScope)
+      : 0;
 
   return (
     <Link
@@ -85,6 +91,7 @@ export const ModuleGanttSidebarBlock = observer(function ModuleGanttSidebarBlock
     >
       <ModuleStatusIcon status={moduleDetails?.status ?? "backlog"} height="16px" width="16px" />
       <h6 className="flex-grow truncate text-body-xs-medium">{moduleDetails?.name}</h6>
+      <span className="flex-shrink-0 text-body-xs-regular text-secondary">{`${progress}%`}</span>
     </Link>
   );
 });
