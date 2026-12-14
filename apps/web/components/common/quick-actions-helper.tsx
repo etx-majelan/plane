@@ -97,6 +97,11 @@ export const useModuleMenuItems = (props: UseModuleMenuItemsProps): MenuResult =
   const isArchived = !!moduleDetails?.archived_at;
   const moduleState = moduleDetails?.status?.toLocaleLowerCase();
   const isInArchivableGroup = !!moduleState && ["completed", "cancelled"].includes(moduleState);
+  // Same scope as the list progress ring: a module with every non-cancelled item done can be archived,
+  // ArchiveModuleModal marks it completed first.
+  const progressScope = Math.max((moduleDetails?.total_issues ?? 0) - (moduleDetails?.cancelled_issues ?? 0), 0);
+  const isFullyDone = progressScope > 0 && (moduleDetails?.completed_issues ?? 0) >= progressScope;
+  const canArchive = isInArchivableGroup || isFullyDone;
 
   // Assemble final menu items - order defined here
   const items = [
@@ -105,8 +110,12 @@ export const useModuleMenuItems = (props: UseModuleMenuItemsProps): MenuResult =
     factory.createCopyLinkMenuItem(handlers.handleCopyLink),
     factory.createArchiveMenuItem(handlers.handleArchive, {
       shouldRender: isEditingAllowed && !isArchived,
-      disabled: !isInArchivableGroup,
-      description: isInArchivableGroup ? undefined : "Only completed or cancelled modules can be archived",
+      disabled: !canArchive,
+      description: isInArchivableGroup
+        ? undefined
+        : isFullyDone
+          ? "All work items are done: marks the module as completed, then archives it"
+          : "Only completed or cancelled modules, or modules at 100%, can be archived",
     }),
     factory.createRestoreMenuItem(handlers.handleRestore, isEditingAllowed && isArchived),
     factory.createDeleteMenuItem(handlers.handleDelete, isEditingAllowed && !isArchived),
