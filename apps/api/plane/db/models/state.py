@@ -29,6 +29,13 @@ DEFAULT_STATES = [
         "group": StateGroup.BACKLOG.value,
         "default": True,
     },
+    # majelanX: items waiting for their discovery page; Approved moves them to Todo (plane.majelan.pages).
+    {
+        "name": "Discovery",
+        "color": "#8E4EC6",
+        "sequence": 20000,
+        "group": StateGroup.BACKLOG.value,
+    },
     {
         "name": "Todo",
         "color": "#60646C",
