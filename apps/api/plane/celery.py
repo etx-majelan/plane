@@ -120,6 +120,10 @@ app.conf.beat_schedule = {
         "task": "plane.majelan.slack.tasks.purge_slack_events",
         "schedule": crontab(hour=16, minute=5),  # UTC 16:05
     },
+    "check-every-day-to-create-monthly-cycles": {
+        "task": "plane.majelan.cycles.create_monthly_cycles",
+        "schedule": crontab(hour=16, minute=10),  # UTC 16:10
+    },
 }
 
 

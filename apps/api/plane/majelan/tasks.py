@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Celery autodiscovery imports <app>.tasks only.
+from plane.majelan.cycles import create_monthly_cycles  # noqa: F401
 from plane.majelan.github.tasks import *  # noqa: F401, F403
 from plane.majelan.slack.tasks import *  # noqa: F401, F403
 from plane.majelan.slack.create import *  # noqa: F401, F403
