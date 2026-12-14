@@ -176,3 +176,36 @@ def test_status_locks_the_page_and_moves_the_sent_title(project, states, create_
         assert set_status(page, "approved", create_user, f"MJP-{sent.sequence_id}") == [sent.id]
     assert any("FOR UPDATE" in query["sql"] for query in queries.captured_queries)
     assert state_of(stored) == states["backlog"].id
+
+
+def discovery_state(project):
+    state = make_state(project, "backlog", 20000)
+    State.all_state_objects.filter(id=state.id).update(name="Discovery")
+    return state
+
+
+def test_approving_discovery_page_moves_to_todo(project, states, create_user):
+    issue = make_issue(project, discovery_state(project))
+    other = make_issue(project, states["backlog"])
+    page = make_page(f"MJP-{issue.sequence_id} MJP-{other.sequence_id} discovery", create_user, project)
+    assert set_status(page, "in_review", create_user) == []
+    assert set(set_status(page, "approved", create_user)) == {issue.id, other.id}
+    assert state_of(issue) == states["unstarted"].id
+    assert state_of(other) == states["completed"].id
+
+
+def test_discovery_item_stays_on_draft_and_review(project, states, create_user):
+    discovery = discovery_state(project)
+    issue = make_issue(project, discovery)
+    PageStatusSettings.objects.create(project=project, state_mapping={"in_review": str(states["started"].id)})
+    page = make_page(f"MJP-{issue.sequence_id} discovery", create_user, project)
+    assert set_status(page, "in_review", create_user) == []
+    assert set_status(page, "draft", create_user) == []
+    assert state_of(issue) == discovery.id
+
+
+def test_rejecting_discovery_page_cancels(project, states, create_user):
+    issue = make_issue(project, discovery_state(project))
+    page = make_page(f"MJP-{issue.sequence_id} discovery", create_user, project)
+    assert set_status(page, "rejected", create_user) == [issue.id]
+    assert state_of(issue) == states["cancelled"].id

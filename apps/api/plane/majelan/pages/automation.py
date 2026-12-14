@@ -13,6 +13,8 @@ from plane.majelan.pages.comments import open_thread_count
 from plane.majelan.pages.models import PageStatus, PageStatusSettings
 
 STATUSES = tuple(PageStatus.Status.values)
+# An item in this state (matched by name) waits for its discovery page: only Approved (to Todo) or Rejected move it.
+DISCOVERY = "discovery"
 
 
 def default_mapping(project) -> dict[str, str | None]:
@@ -28,6 +30,10 @@ def default_mapping(project) -> dict[str, str | None]:
 def effective_mapping(project) -> dict[str, str | None]:
     stored = PageStatusSettings.objects.filter(project=project).values_list("state_mapping", flat=True).first() or {}
     return {**default_mapping(project), **{status: stored[status] for status in STATUSES if status in stored}}
+
+
+def discovery_mapping(project) -> dict[str, str | None]:
+    return {"approved": _first_state_id(project, "unstarted")}
 
 
 def page_status(page) -> str:
@@ -72,11 +78,22 @@ def set_status(page, status: str, actor, title: str | None = None) -> list:
             PageStatus.Status.IN_REVIEW: {"draft": "in_review"},
             PageStatus.Status.CHANGES_REQUESTED: {"draft": "in_review", "in_review": "changes_requested"},
         }.get(old, {})
-        return advance(
-            [issue.id for issue in title_work_items(page, actor, locked.name if title is None else title)],
+        items = title_work_items(page, actor, locked.name if title is None else title)
+        in_discovery = {
+            issue.id
+            for issue in items
+            if status != PageStatus.Status.REJECTED and issue.state and issue.state.name.lower() == DISCOVERY
+        }
+        moved = advance(
+            [issue.id for issue in items if issue.id not in in_discovery],
             status,
             mapping=effective_mapping,
             back_from=back_from,
             actor=actor,
             cancel_open=True,
         )
+        if in_discovery and status == PageStatus.Status.APPROVED:
+            moved += advance(
+                in_discovery, status, mapping=discovery_mapping, back_from={}, actor=actor, cancel_open=True
+            )
+        return moved

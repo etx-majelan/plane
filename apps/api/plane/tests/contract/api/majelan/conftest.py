@@ -35,7 +35,7 @@ def states(project):
     return {
         s["group"]: State.objects.create(project=project, workspace=project.workspace, **s)
         for s in DEFAULT_STATES
-        if s["group"] != StateGroup.TRIAGE.value
+        if s["group"] != StateGroup.TRIAGE.value and s["name"] != "Discovery"
     }
 
 
