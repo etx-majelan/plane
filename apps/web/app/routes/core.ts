@@ -307,6 +307,10 @@ export const coreRoutes: RouteConfigEntry[] = [
             ":workspaceSlug/settings/integrations/slack",
             "./(all)/[workspaceSlug]/(settings)/settings/(workspace)/integrations/slack/page.tsx"
           ),
+          route(
+            ":workspaceSlug/settings/labels",
+            "./(all)/[workspaceSlug]/(settings)/settings/(workspace)/labels/page.tsx"
+          ),
         ]),
 
         // --------------------------------------------------------------------

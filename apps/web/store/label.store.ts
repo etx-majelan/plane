@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable promise/always-return -- upstream warnings; the fork's pre-commit hook denies warnings
+
 import { set, sortBy } from "lodash-es";
 import { action, computed, makeObservable, observable, runInAction } from "mobx";
 import { computedFn } from "mobx-utils";
@@ -101,17 +103,23 @@ export class LabelStore implements ILabelStore {
     const workspaceSlug = this.rootStore.router.workspaceSlug || "";
     if (!projectId || !(this.fetchedMap[projectId] || this.fetchedMap[workspaceSlug])) return;
     return sortBy(
-      Object.values(this.labelMap).filter((label) => label?.project_id === projectId),
+      Object.values(this.labelMap).filter((label) => this.isUsableInProject(label, projectId)),
       "sort_order"
     );
   }
+
+  // majelanX: workspace labels (no project) are usable in every project of their workspace
+  isUsableInProject = (label: IIssueLabel | undefined, projectId: string) =>
+    label?.project_id === projectId ||
+    (!!label && !label.project_id && label.workspace_id === this.rootStore.workspaceRoot.currentWorkspace?.id);
 
   /**
    * Returns the labelMap in a tree format
    */
   get projectLabelsTree() {
     if (!this.projectLabels) return;
-    return buildTree(this.projectLabels);
+    // majelanX: project settings list the project's own labels; workspace labels have their own page
+    return buildTree(this.projectLabels.filter((label) => !!label.project_id));
   }
 
   getWorkspaceLabels = computedFn((workspaceSlug: string) => {
@@ -131,7 +139,7 @@ export class LabelStore implements ILabelStore {
     const workspaceSlug = this.rootStore.router.workspaceSlug || "";
     if (!projectId || !(this.fetchedMap[projectId] || this.fetchedMap[workspaceSlug])) return;
     return sortBy(
-      Object.values(this.labelMap).filter((label) => label?.project_id === projectId),
+      Object.values(this.labelMap).filter((label) => this.isUsableInProject(label, projectId)),
       "sort_order"
     );
   });

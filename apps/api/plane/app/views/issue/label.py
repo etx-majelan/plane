@@ -18,6 +18,7 @@ from plane.app.serializers import LabelSerializer
 from plane.app.permissions import allow_permission, ProjectBasePermission, ROLE
 from plane.db.models import Project, Label
 from plane.utils.cache import invalidate_cache
+from plane.majelan.labels import usable_labels
 
 
 class LabelViewSet(BaseViewSet):
@@ -38,6 +39,11 @@ class LabelViewSet(BaseViewSet):
             .distinct()
             .order_by("sort_order")
         )
+
+    def list(self, request, slug, project_id):
+        # majelanX: workspace labels are listed with the project's; changed only from workspace settings
+        labels = usable_labels(project_id).filter(workspace__slug=slug).select_related("parent").order_by("sort_order")
+        return Response(LabelSerializer(labels, many=True).data)
 
     @allow_permission([ROLE.ADMIN])
     @invalidate_cache(path="/api/workspaces/:slug/labels/", url_params=True, user=False, multiple=True)

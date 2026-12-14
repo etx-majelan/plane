@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable no-shadow -- upstream warnings; the fork's pre-commit hook denies warnings
+
 import { useMemo, useState, useRef } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
@@ -57,7 +59,10 @@ export const ProjectSettingsLabelList = observer(function ProjectSettingsLabelLi
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const searchedLabels = useMemo(
     () =>
-      trimmedQuery ? (projectLabels ?? []).filter((label) => label.name.toLowerCase().includes(trimmedQuery)) : [],
+      trimmedQuery
+        ? // majelanX: workspace labels are edited from workspace settings
+          (projectLabels ?? []).filter((label) => !!label.project_id && label.name.toLowerCase().includes(trimmedQuery))
+        : [],
     [projectLabels, trimmedQuery]
   );
 

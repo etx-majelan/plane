@@ -17,6 +17,7 @@ from plane.db.models import (
     IssueReaction,
     IssueRelation,
     IssueSubscriber,
+    Label,
     ProjectMember,
 )
 from plane.majelan.epic_type import ensure_epic_type
@@ -155,7 +156,8 @@ class TestEpicRoutes:
         assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
 
     def test_create_sets_the_epic_type(self, session_client, mock_celery, ids, project):
-        response = call(session_client, "post", fill(P + "epics/", ids), {"name": "New"})
+        label = Label.objects.create(workspace=project.workspace, name="Workspace label")
+        response = call(session_client, "post", fill(P + "epics/", ids), {"name": "New", "label_ids": [str(label.id)]})
 
         assert response.status_code == status.HTTP_201_CREATED, response.content
         assert Issue.objects.get(pk=response.json()["id"]).type == ensure_epic_type(project)

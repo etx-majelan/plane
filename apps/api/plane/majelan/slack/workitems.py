@@ -16,6 +16,7 @@ from plane.bgtasks.issue_description_version_task import issue_description_versi
 from plane.db.models import Intake, IntakeIssue, Issue, IssueAssignee, IssueLink, State, StateGroup
 from plane.db.models.intake import SourceType
 from plane.majelan.api.epics import track_as
+from plane.majelan.labels import fallback_label
 
 
 def triage_state(project) -> State:
@@ -32,6 +33,9 @@ def triage_state(project) -> State:
     )
 
 
+SLACK_LABEL = "Slack"
+
+
 def create_work_item(
     project, user, title: str, description_html: str, permalink: str | None = None, as_intake=False, **fields
 ) -> Issue:
@@ -39,6 +43,8 @@ def create_work_item(
     data = {"name": title, "description_html": description_html, **fields}
     if as_intake:
         data["state_id"] = str(triage_state(project).id)
+    elif not data.get("label_ids"):
+        data["label_ids"] = [str(fallback_label(project, SLACK_LABEL).id)]
     with impersonate(user):
         serializer = IssueCreateSerializer(
             data=data,

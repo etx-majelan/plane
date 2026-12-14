@@ -30,6 +30,7 @@ from plane.utils.content_validator import (
     validate_binary_data,
 )
 from plane.app.permissions import ROLE
+from plane.majelan.labels import usable_labels
 
 
 class DraftIssueCreateSerializer(BaseSerializer):
@@ -107,9 +108,7 @@ class DraftIssueCreateSerializer(BaseSerializer):
         if attrs.get("label_ids"):
             label_ids = [label.id for label in attrs["label_ids"]]
             attrs["label_ids"] = list(
-                Label.objects.filter(project_id=self.context.get("project_id"), id__in=label_ids).values_list(
-                    "id", flat=True
-                )
+                usable_labels(self.context.get("project_id")).filter(id__in=label_ids).values_list("id", flat=True)
             )
 
         # # Check state is from the project only else raise validation error

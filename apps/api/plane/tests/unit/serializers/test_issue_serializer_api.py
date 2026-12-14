@@ -51,9 +51,11 @@ class TestIssueSerializerAssigneeAndLabelValidation:
         """A valid active project member id should still be accepted"""
         project = Project.objects.create(name="Test Project", identifier="TEST", workspace=workspace)
         ProjectMember.objects.create(project=project, member=create_user, role=15, is_active=True)
+        # A work item needs a label (INFRA-117)
+        label = Label.objects.create(workspace=workspace, name="Needed")
 
         serializer = IssueSerializer(
-            data={"name": "Test Issue", "assignees": [str(create_user.id)]},
+            data={"name": "Test Issue", "assignees": [str(create_user.id)], "labels": [str(label.id)]},
             context={"project_id": project.id, "workspace_id": workspace.id},
         )
 

@@ -18,6 +18,7 @@ from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
 from . import epics
 from .issue_type import IssueTypeEndpoint
+from .labels import WorkspaceLabelEndpoint, WorkspaceLabelsEndpoint
 from .session import SessionMixin
 
 # v1 route name -> (session route, or None to keep the v1 one; as_view overrides)
@@ -109,6 +110,14 @@ urlpatterns = (
     [session_route(p) for p in v1_urlpatterns if p.name in SESSION_ROUTES]
     + [epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES]
     + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
+    + [
+        path("workspaces/<str:slug>/majelan/labels/", WorkspaceLabelsEndpoint.as_view(), name="workspace-labels-edit"),
+        path(
+            "workspaces/<str:slug>/majelan/labels/<uuid:label_id>/",
+            WorkspaceLabelEndpoint.as_view(),
+            name="workspace-label-edit",
+        ),
+    ]
     + [path("majelan/github/webhook/", GithubWebhookEndpoint.as_view(), name="majelan-github-webhook")]
     + [path("majelan/slack/events/", SlackEventsEndpoint.as_view(), name="majelan-slack-events")]
     + slack_urlpatterns

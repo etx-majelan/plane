@@ -128,9 +128,11 @@ class TestIssueAssigneeLabelValidationContract:
     def test_create_with_valid_assignee_still_works(self, api_key_client, workspace, project, create_user):
         """Regression guard: a genuinely valid project member must still be assignable."""
         url = self.get_list_url(workspace.slug, project.id)
+        # A work item needs a label (INFRA-117)
+        label = Label.objects.create(workspace=workspace, name="Needed")
 
         response = api_key_client.post(
-            url, {"name": "New Issue", "assignees": [str(create_user.id)]}, format="json"
+            url, {"name": "New Issue", "assignees": [str(create_user.id)], "labels": [str(label.id)]}, format="json"
         )
 
         assert response.status_code == status.HTTP_201_CREATED

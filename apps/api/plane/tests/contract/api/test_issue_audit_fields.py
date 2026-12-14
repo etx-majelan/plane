@@ -17,7 +17,7 @@ import pytest
 from django.utils import timezone
 from rest_framework import status
 
-from plane.db.models import APIToken, Issue, IssueComment, IssueLink, Project, ProjectMember, State
+from plane.db.models import APIToken, Issue, IssueComment, IssueLabel, IssueLink, Label, Project, ProjectMember, State
 
 BODY_CREATED_AT = timezone.now() - timedelta(days=3650)
 
@@ -77,13 +77,17 @@ def state(db, workspace, project):
 
 @pytest.fixture
 def issue(db, workspace, project, state, admin_user):
-    return _create_issue_as(
+    obj = _create_issue_as(
         admin_user,
         name="Admin's issue",
         workspace=workspace,
         project=project,
         state=state,
     )
+    # A work item needs a label (INFRA-117)
+    label = Label.objects.create(workspace=workspace, name="Needed")
+    IssueLabel.objects.create(issue=obj, label=label, project=project, workspace=workspace)
+    return obj
 
 
 @pytest.fixture
@@ -115,11 +119,14 @@ class TestIssueCreateAuditFields:
         self, member_api_client, workspace, project, state, admin_user, member_user
     ):
         url = _issues_url(workspace.slug, project.id)
+        # A work item needs a label (INFRA-117)
+        label = Label.objects.create(workspace=workspace, name="Needed")
         response = member_api_client.post(
             url,
             {
                 "name": "New issue",
                 "state": str(state.id),
+                "labels": [str(label.id)],
                 "created_by": str(admin_user.id),
                 "created_at": BODY_CREATED_AT.isoformat(),
             },

@@ -563,6 +563,14 @@
           "save": "Enregistrer"
         }
       }
+    },
+    "labels": {
+      "description": "Labels utilisables dans tous les projets. Un work item doit porter au moins un label, de son projet ou d'ici.",
+      "empty": "Aucun label de workspace pour l'instant.",
+      "delete_title": "Supprimer le label",
+      "delete_content": "Supprimer {name} ? Il est retiré de tous les work items qui le portent.",
+      "delete_failed": "Le label n'a pas pu être supprimé. Réessayez.",
+      "required": "Ajoutez au moins un label."
     }
   }
 }

@@ -17,6 +17,7 @@ import { setPromiseToast } from "@plane/blocks/toast";
 import type { IProject, TIssue, EIssueLayoutTypes } from "@plane/types";
 import { cn, createIssuePayload } from "@plane/utils";
 // local imports
+import { isLabelRequiredError } from "@/services/majelan/error";
 import { QuickAddIssueFormRoot } from "./form";
 import { useCreateIssueToastActions } from "../../create-issue-toast-action-items";
 
@@ -122,7 +123,10 @@ export const QuickAddIssueRoot = observer(function QuickAddIssueRoot(props: TQui
         },
         error: {
           title: t("common.error.label"),
-          message: (err) => err?.message || t("common.error.message"),
+          message: (err) =>
+            isLabelRequiredError(err)
+              ? t("workspace_settings.labels.required")
+              : err?.message || t("common.error.message"),
         },
       });
 

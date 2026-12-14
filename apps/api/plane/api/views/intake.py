@@ -417,7 +417,8 @@ class IntakeIssueDetailAPIEndpoint(BaseAPIView):
             issue_serializer = IssueSerializer(
                 issue,
                 data=issue_data,
-                context={"project_id": project_id, "workspace_id": issue.workspace_id},
+                # majelanX: intake requests need no label
+                context={"project_id": project_id, "workspace_id": issue.workspace_id, "allow_triage_state": True},
                 partial=True,
             )
 

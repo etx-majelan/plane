@@ -13,6 +13,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 from slack_sdk import WebClient
 
 from plane.db.models import Cycle, Issue, IssueAssignee, Module, Page, Project, ProjectMember
@@ -33,6 +34,7 @@ TITLE = "Edit"
 GUEST = 5
 NO_ACCOUNT = "No Plane account matches your Slack email, so the work item was not changed."
 NO_ACCESS = "You do not have access to edit work items in that project."
+NO_LABEL = "This work item has no label: add one in Plane first."
 FAILED = "Something went wrong while updating the work item; try again in a moment."
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 _PROJECT = rf"/(?P<slug>[^/]+)/projects/(?P<project>{_UUID})"
@@ -272,6 +274,11 @@ def _apply(meta: dict, change) -> None:
             with transaction.atomic():
                 update_work_item(issue, user, change(user, issue))
             issue = Issue.issue_objects.select_related("project", "workspace", "state").get(pk=issue.pk)
+    except ValidationError as e:
+        # An item from before labels were required: say why instead of FAILED
+        reason = NO_LABEL if "label_ids" in e.detail else FAILED
+        if reason is FAILED:
+            log_exception(e)
     except Exception as e:
         log_exception(e)
         reason = FAILED

@@ -14,6 +14,7 @@ from rest_framework import serializers
 # Module imports
 from .base import BaseSerializer, DynamicBaseSerializer
 from plane.majelan.epic_type import check_issue_update
+from plane.majelan.labels import check_has_label, usable_labels
 from .asset import validate_uploaded_file
 from .user import UserLiteSerializer
 from .state import StateLiteSerializer
@@ -169,15 +170,21 @@ class IssueCreateSerializer(BaseSerializer):
                 member_id__in=attrs["assignee_ids"],
             ).values_list("member_id", flat=True)
 
-        # Validate labels are from project
+        # Validate labels are from project or workspace (majelanX)
         if attrs.get("label_ids"):
             label_ids = [label.id for label in attrs["label_ids"]]
             attrs["label_ids"] = list(
-                Label.objects.filter(
-                    project_id=self.context.get("project_id"),
-                    id__in=label_ids,
-                ).values_list("id", flat=True)
+                usable_labels(self.context.get("project_id")).filter(id__in=label_ids).values_list("id", flat=True)
             )
+        check_has_label(
+            "label_ids",
+            attrs.get("label_ids"),
+            "label_ids" in attrs,
+            self.instance,
+            attrs.get("state"),
+            attrs.get("is_draft", False),
+            allow_triage,
+        )
 
         # Check state is from the project only else raise validation error
         if (
