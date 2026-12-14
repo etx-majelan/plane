@@ -113,7 +113,7 @@ export const WorkspaceAuthWrapper = observer(function WorkspaceAuthWrapper(props
   );
 
   // fork: the workspace's word for "project" in the UI strings
-  useProjectLabel(workspaceSlug?.toString());
+  useProjectLabel(currentWorkspace ? workspaceSlug?.toString() : undefined);
 
   // fetch workspace sidebar preferences
   useSWR(

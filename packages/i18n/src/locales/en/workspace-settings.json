@@ -574,7 +574,7 @@
     },
     "project_label": {
       "title": "Workspace vocabulary",
-      "description": "The word the app shows everywhere in place of {singular} and {plural}, in English and French. Leave a language empty to keep its default word.",
+      "description": "The word the app shows everywhere in place of {singular} and {plural}, in English and French. Leave a language empty to keep its default word. The French word should be a masculine noun starting with a consonant, as articles are not adapted.",
       "en_one": "English, singular",
       "en_other": "English, plural",
       "fr_one": "French, singular",

@@ -53,8 +53,6 @@ export const initPromise = i18nInstance
     // intent here so this isn't accidentally flipped.
     returnObjects: false,
     react: { useSuspense: false },
-    // Drops ICU's compiled messages when setProjectLabel re-applies the language.
-    i18nFormat: { bindI18n: "languageChanged" },
   })
   // Eagerly pre-load all namespaces for the initial language so they're cached
   // before any component renders. This prevents the re-render cascade that occurs
@@ -67,6 +65,8 @@ export const setProjectLabel = async (label: TProjectLabel | null | undefined) =
   setProjectLabelValue(label);
   await initPromise;
   await i18nInstance.reloadResources(Object.keys(i18nInstance.store.data), NAMESPACES);
+  // i18next-icu keeps each formatted message by key: drop them, or the old word stays on screen.
+  (i18nInstance as unknown as { ICU?: { clearCache: () => void } }).ICU?.clearCache();
   // Re-renders the components that already read their strings.
   await i18nInstance.changeLanguage(i18nInstance.language);
 };
