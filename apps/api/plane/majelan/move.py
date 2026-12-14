@@ -65,6 +65,9 @@ def move_issue(issue, target, actor):
         raise ValidationError({"project_id": ["The work item is already in this project"]})
     if target.workspace_id != source.workspace_id or target.archived_at is not None:
         raise ValidationError({"project_id": ["Pick an active project of the same workspace"]})
+    # Sub-work item lists are scoped to the parent's project, so a cross-project link would hide the item there.
+    if issue.parent_id or Issue.objects.filter(parent=issue).exists():
+        raise ValidationError({"project_id": ["Remove the parent and sub-work item links first"]})
     if IntakeIssue.objects.filter(issue=issue, status__in=[-2, 0]).exists():
         raise ValidationError({"project_id": ["Accept or decline the intake request first"]})
     new_type = None

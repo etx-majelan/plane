@@ -106,3 +106,24 @@ def test_epic_needs_epics_in_the_target(session_client, mock_celery, project, st
     epic_type = ensure_epic_type(target)
     assert move(session_client, item, target).status_code == status.HTTP_200_OK
     assert Issue.objects.get(pk=item.id).type_id == epic_type.id
+
+
+def test_move_back_keeps_the_first_key(session_client, mock_celery, project, states, target):
+    item = make_issue(project, states["backlog"])  # MJP-1
+    assert move(session_client, item, target).status_code == status.HTTP_200_OK
+    item.refresh_from_db()
+    assert move(session_client, item, project).status_code == status.HTTP_200_OK
+    item.refresh_from_db()
+    assert item.sequence_id == 2
+    assert resolve_keys(item.workspace.slug, ["MJP-1", "OTH-2", "MJP-2"]) == {
+        "MJP-1": item,
+        "OTH-2": item,
+        "MJP-2": item,
+    }
+
+
+def test_refused_with_parent_or_children(session_client, mock_celery, project, states, target):
+    parent = make_issue(project, states["backlog"])
+    child = make_issue(project, states["backlog"], parent=parent)
+    assert move(session_client, child, target).status_code == status.HTTP_400_BAD_REQUEST
+    assert move(session_client, parent, target).status_code == status.HTTP_400_BAD_REQUEST

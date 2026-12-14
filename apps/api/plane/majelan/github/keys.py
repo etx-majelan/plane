@@ -29,7 +29,7 @@ def moved_issues(pairs: Iterable[tuple]) -> dict[tuple, Issue]:
         condition |= Q(project_id=project_id, sequence=number)
     rows = (
         IssueSequence.objects.filter(condition, issue__isnull=False, issue__deleted_at__isnull=True)
-        .exclude(issue__project_id=F("project_id"))
+        .exclude(issue__project_id=F("project_id"), issue__sequence_id=F("sequence"))
         .select_related("issue")
     )
     return {(row.project_id, row.sequence): row.issue for row in rows}
