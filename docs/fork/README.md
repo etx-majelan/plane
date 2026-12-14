@@ -74,7 +74,11 @@ A tag `vX.Y.Z-mx.N` on `main` (`X.Y.Z` = the upstream tag `main` is based on, `N
 
 `plane/live` stays a fork build as long as the fork has its own editor marks (`pageComment`): the upstream live server's schema does not know them and would delete the marked text from the stored document, so an upstream sync must not move it back to the mirror.
 
-The CI credentials come from security-iam-management (`configs/projects/plane`), the repositories from plane-infrastructure (`ecr.tf`). Deploying a release means setting `planeVersion` to the new tag in plane-infrastructure and syncing `plane-app` (see its README).
+The CI credentials come from security-iam-management (`configs/projects/plane`), the repositories from plane-infrastructure (`ecr.tf`). Every release goes to staging first, then to production, both from plane-infrastructure (its README, Staging and Upgrades):
+
+1. Set `plane-ce.planeVersion` to the new tag in `charts/plane/values-staging.yaml`, merge, delete the `plane-api-migrate-1` Job on majelanx-staging and sync `plane-app-staging`. Production does not move: it renders `values.yaml` in another cluster.
+2. Try the release at https://plane.staging.majelanx.com (VPN, same Google sign-in). Staging holds a copy of the production data from 2026-12-14, with GitHub, Slack, email and webhooks switched off.
+3. Set the same tag in `charts/plane/values.yaml`, merge, delete the Job on devops-shared-services and sync `plane-app`.
 
 Upstream workflows stay in `.github/workflows` (deleting them would conflict at every upstream merge) but are disabled in the repository settings; only `fork-images.yml` is enabled.
 
