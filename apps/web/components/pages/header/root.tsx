@@ -17,6 +17,7 @@ import { FiltersDropdown } from "@/components/issues/issue-layouts/filters";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { usePageStore } from "@/hooks/store";
+import { usePageTieData } from "@/components/majelan/pages/page-ties";
 import type { EPageStoreType } from "@/hooks/store";
 // local imports
 import { PageAppliedFiltersList } from "../list/applied-filters";
@@ -40,6 +41,7 @@ export const PagesListHeaderRoot = observer(function PagesListHeaderRoot(props: 
   const {
     workspace: { workspaceMemberIds },
   } = useMember();
+  usePageTieData(filters.filters);
 
   const handleRemoveFilter = useCallback(
     (key: keyof TPageFilterProps, value: string | null) => {

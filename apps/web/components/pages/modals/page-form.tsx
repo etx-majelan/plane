@@ -30,6 +30,7 @@ import type { TPage } from "@plane/types";
 import { getTabIndex } from "@plane/utils";
 // components
 import { AccessField } from "@/components/common/access-field";
+import { PageModuleField } from "@/components/majelan/pages/page-ties";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
 
@@ -38,6 +39,9 @@ type Props = {
   handleFormData: <T extends keyof TPage>(key: T, value: TPage[T]) => void;
   handleModalClose: () => void;
   handleFormSubmit: () => Promise<void>;
+  // majelan: optional module the new page is linked to (INFRA-129)
+  moduleId?: string | null;
+  handleModuleChange?: (moduleId: string | null) => void;
 };
 
 const PAGE_ACCESS_SPECIFIERS: {
@@ -50,7 +54,7 @@ const PAGE_ACCESS_SPECIFIERS: {
 ];
 
 export function PageForm(props: Props) {
-  const { formData, handleFormData, handleModalClose, handleFormSubmit } = props;
+  const { formData, handleFormData, handleModalClose, handleFormSubmit, moduleId, handleModuleChange } = props;
   // hooks
   const { isMobile } = usePlatformOS();
   const { t } = useTranslation();
@@ -158,6 +162,7 @@ export function PageForm(props: Props) {
               isMobile={isMobile}
             />
             <h6 className="text-caption-sm-medium">{t(i18n_access_label || "")}</h6>
+            {handleModuleChange && <PageModuleField moduleId={moduleId ?? null} onChange={handleModuleChange} />}
           </div>
         </DialogInfo>
         <Button

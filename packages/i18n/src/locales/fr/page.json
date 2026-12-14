@@ -125,6 +125,9 @@
   "page_content_limit_banner": {
     "message": "Limite de contenu atteinte et la synchronisation en direct est désactivée. Créez une nouvelle page ou utilisez des pages imbriquées pour continuer la synchronisation."
   },
+  "page_ties": {
+    "link_failed": "La page a été créée, mais n'a pas pu être liée au module."
+  },
   "page_status": {
     "label": "Statut de la page",
     "draft": "Brouillon",

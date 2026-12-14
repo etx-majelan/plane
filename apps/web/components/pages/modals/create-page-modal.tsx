@@ -15,6 +15,7 @@ import { useAppRouter } from "@/hooks/use-app-router";
 // plane web hooks
 import type { EPageStoreType } from "@/hooks/store";
 import { usePageStore } from "@/hooks/store";
+import { useLinkPageToModule } from "@/components/majelan/pages/page-ties";
 // local imports
 import { PageForm } from "./page-form";
 
@@ -44,8 +45,10 @@ export function CreatePageModal(props: Props) {
     name: "",
     logo_props: undefined,
   });
+  const [moduleId, setModuleId] = useState<string | null>(null);
   // router
   const router = useAppRouter();
+  const linkPageToModule = useLinkPageToModule();
   // store hooks
   const { createPage } = usePageStore(storeType);
   const handlePageFormData = <T extends keyof TPage>(key: T, value: TPage[T]) =>
@@ -58,6 +61,7 @@ export function CreatePageModal(props: Props) {
 
   const handleStateClear = () => {
     setPageFormData({ id: undefined, name: "", access: pageAccess });
+    setModuleId(null);
     handleModalClose();
   };
 
@@ -67,6 +71,7 @@ export function CreatePageModal(props: Props) {
     try {
       const pageData = await createPage(pageFormData);
       if (pageData) {
+        if (moduleId) await linkPageToModule(workspaceSlug, projectId, moduleId, pageData);
         handleStateClear();
         if (redirectionEnabled) router.push(`/${workspaceSlug}/projects/${projectId}/pages/${pageData.id}`);
       }
@@ -88,6 +93,8 @@ export function CreatePageModal(props: Props) {
           handleFormData={handlePageFormData}
           handleModalClose={handleStateClear}
           handleFormSubmit={handleFormSubmit}
+          moduleId={moduleId}
+          handleModuleChange={setModuleId}
         />
       </DialogContent>
     </Dialog>

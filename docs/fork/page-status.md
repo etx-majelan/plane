@@ -9,6 +9,7 @@ A project page has a status: Draft, In review, Changes requested, Approved or Re
 - A page with open [comment threads](page-comments.md) cannot be set to Approved: resolve them first. The menu says how many are open and opens the Comments tab.
 - A key written in the page body only links the page: it shows in that work item's Pages section and moves nothing, so a plan can cite the work items it plans without moving them.
 - Each work item has a Pages section, after Development, listing the pages of its project that cite its key and that you can open, with their status. Pages whose title names the work item come first, marked "Moves this work item". Guests do not see the section.
+- The Pages list filters on modules and epics (Filters menu). A page belongs to a module when the module has a link to the page, and to an epic when it cites the epic's key, title or body, as in the epic's Pages section. Pages tied only to the epic's child work items do not match. "Add page" opens the creation form, whose optional Module field adds that link for you.
 
 ## What moves, and when
 
