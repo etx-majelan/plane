@@ -109,6 +109,11 @@ export const coreRoutes: RouteConfigEntry[] = [
           ),
         ]),
 
+        // Roadmap
+        layout("./(all)/[workspaceSlug]/(projects)/roadmap/layout.tsx", [
+          route(":workspaceSlug/roadmap", "./(all)/[workspaceSlug]/(projects)/roadmap/page.tsx"),
+        ]),
+
         // Stickies
         layout("./(all)/[workspaceSlug]/(projects)/stickies/layout.tsx", [
           route(":workspaceSlug/stickies", "./(all)/[workspaceSlug]/(projects)/stickies/page.tsx"),
