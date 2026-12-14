@@ -19,6 +19,6 @@ Writes that skip the serializers are not checked: the GitHub and page-status aut
 Automatic creators bring their own label:
 
 - Slack: the modal's Labels field is required. `:ticket:` and `@Plane` add the project label named `Slack`, else the workspace label `Slack`, created on first use. An Edit from a link preview on an item with no label tells the person to label it in Plane first.
-- Kiln: its sub-tickets take the parent's labels; any other item it files gets `Kiln`. Kiln finds the workspace label `Kiln`; without it, Kiln creates a project label of that name.
+- Kiln: an item it files with no label, sub-tickets included, gets `Kiln`. Kiln finds the workspace label `Kiln`; without it, Kiln creates a project label of that name.
 
 The rule lives in `plane/majelan/labels.py` (`check_has_label`, `usable_labels`, `fallback_label`).
