@@ -465,7 +465,8 @@
     "checks": {
       "success": "Checks passed",
       "failure": "Checks failed",
-      "pending": "Checks running"
+      "pending": "Checks running",
+      "failing": "{name} failing"
     },
     "review": {
       "approved": "approved",

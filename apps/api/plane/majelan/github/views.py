@@ -75,6 +75,7 @@ def _pull_request(pr: GitPullRequest, automation: bool) -> dict:
         "state": pr.state,
         "approved": approved and all(review == "APPROVED" for review in pr.reviews.values()),
         "checks_conclusion": pr.checks_conclusion,
+        "failing_required_checks": pr.failing_required_checks,
         "requested_reviewers": pr.requested_reviewers,
         "reviews": pr.reviews,
         "commits_count": pr.commits_count,

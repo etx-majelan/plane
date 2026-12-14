@@ -76,6 +76,8 @@ class GitPullRequest(BaseModel):
     # login -> latest review state
     reviews = models.JSONField(default=dict)
     checks_conclusion = models.CharField(max_length=16, choices=Checks.choices, null=True, blank=True)
+    # Names of the head commit's failing checks that the base branch requires
+    failing_required_checks = models.JSONField(default=list)
     commits_count = models.IntegerField(default=0)
     github_updated_at = models.DateTimeField()
     bot_comment_id = models.BigIntegerField(null=True, blank=True)

@@ -465,7 +465,8 @@
     "checks": {
       "success": "Vérifications réussies",
       "failure": "Vérifications en échec",
-      "pending": "Vérifications en cours"
+      "pending": "Vérifications en cours",
+      "failing": "{name} en échec"
     },
     "review": {
       "approved": "approuvé",
