@@ -28,9 +28,11 @@ export function ArchiveModuleModal(props: Props) {
   // states
   const [isArchiving, setIsArchiving] = useState(false);
   // store hooks
-  const { getModuleNameById, archiveModule } = useModule();
+  const { getModuleById, getModuleNameById, archiveModule, updateModuleDetails } = useModule();
 
   const moduleName = getModuleNameById(moduleId);
+  // Archiving is offered for a module at 100% that is still open: it is marked completed first (INFRA-119).
+  const needsCompletion = !["completed", "cancelled"].includes(getModuleById(moduleId)?.status?.toLowerCase() ?? "");
 
   const onClose = () => {
     setIsArchiving(false);
@@ -40,6 +42,7 @@ export function ArchiveModuleModal(props: Props) {
   const handleArchiveModule = async () => {
     setIsArchiving(true);
     try {
+      if (needsCompletion) await updateModuleDetails(workspaceSlug, projectId, moduleId, { status: "completed" });
       await archiveModule(workspaceSlug, projectId, moduleId);
       setToast({
         type: "success",
@@ -67,7 +70,11 @@ export function ArchiveModuleModal(props: Props) {
       isSubmitting={isArchiving}
       variant="primary"
       title={`Archive module ${moduleName}`}
-      content="Are you sure you want to archive the module? All your archives can be restored later."
+      content={
+        needsCompletion
+          ? "All work items of this module are done. It will be marked as completed, then archived. All your archives can be restored later."
+          : "Are you sure you want to archive the module? All your archives can be restored later."
+      }
       primaryButtonText={{ loading: "Archiving", default: "Archive" }}
       secondaryButtonText="Cancel"
     />
