@@ -43,6 +43,7 @@ from plane.bgtasks.webhook_task import model_activity, webhook_activity
 from plane.utils.exception_logger import log_exception
 from .base import BaseAPIView
 from plane.utils.host import base_host
+from plane.majelan.workspace_states import adopt_template
 from plane.utils.order_queryset import PROJECT_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.api.serializers import (
     ProjectSerializer,
@@ -283,6 +284,7 @@ class ProjectListCreateAPIEndpoint(BaseAPIView):
                             for state in DEFAULT_STATES
                         ]
                     )
+                    adopt_template(serializer.instance)  # majelanX: the workspace state template (INFRA-125)
 
                     project = self.get_queryset().filter(pk=serializer.instance.id).first()
 

@@ -10,6 +10,7 @@ import { useTranslation } from "@plane/i18n";
 // components
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
+import { ImposedStatesNotice, useWorkspaceStates } from "@/components/majelan/workspace-states";
 import { ProjectStateRoot } from "@/components/project-states";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
@@ -27,6 +28,8 @@ function StatesSettingsPage({ params }: Route.ComponentProps) {
   const { workspaceUserInfo, allowPermissions } = useUserPermissions();
 
   const { t } = useTranslation();
+  const { data: workspaceStates } = useWorkspaceStates(workspaceSlug);
+  const imposed = !!workspaceStates?.length;
 
   // derived values
   const pageTitle = currentProjectDetails?.name ? `${currentProjectDetails?.name} - States` : undefined;
@@ -49,8 +52,9 @@ function StatesSettingsPage({ params }: Route.ComponentProps) {
           description={t("project_settings.states.description")}
           docHref={SETTINGS_DOCS_URLS.states}
         />
+        {imposed && <ImposedStatesNotice workspaceSlug={workspaceSlug} />}
         <div className="mt-6">
-          <ProjectStateRoot workspaceSlug={workspaceSlug} projectId={projectId} />
+          <ProjectStateRoot workspaceSlug={workspaceSlug} projectId={projectId} readOnly={imposed} />
         </div>
       </div>
     </SettingsContentWrapper>

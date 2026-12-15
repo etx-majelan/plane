@@ -4,6 +4,7 @@
 
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 
 from plane.db.models.base import BaseModel
 
@@ -174,6 +175,48 @@ class ForkSetting(BaseModel):
             ),
         ]
         db_table = "majelan_fork_settings"
+
+
+class WorkspaceState(BaseModel):
+    """A state of the workspace template (INFRA-125): every project holds a linked copy, kept in sync"""
+
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_states", on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True)
+    color = models.CharField(max_length=255)
+    group = models.CharField(max_length=20)  # a db.StateGroup value other than triage
+    sequence = models.FloatField(default=65535)
+    default = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                "workspace",
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_workspace_state_unique_name",
+            )
+        ]
+        db_table = "majelan_workspace_states"
+        ordering = ("sequence",)
+
+
+class ProjectStateLink(BaseModel):
+    """Ties a project's State row to its template state; (template, project) resolves a template state per project"""
+
+    template = models.ForeignKey(WorkspaceState, related_name="links", on_delete=models.CASCADE)
+    project = models.ForeignKey("db.Project", related_name="majelan_state_links", on_delete=models.CASCADE)
+    state = models.OneToOneField("db.State", related_name="majelan_template_link", on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["template", "project"],
+                condition=Q(deleted_at__isnull=True),
+                name="majelan_project_state_link_unique_template_project",
+            )
+        ]
+        db_table = "majelan_project_state_links"
 
 
 # Registers the GitHub integration, page status and Slack models under this app.

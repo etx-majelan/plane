@@ -21,6 +21,9 @@ from plane.app.permissions import ROLE, allow_permission
 from plane.db.models import State, Issue
 from plane.utils.cache import invalidate_cache
 
+# majelanX: a workspace with a state template (INFRA-125) owns its projects' states
+from plane.majelan.workspace_states import workspace_owned
+
 
 class StateViewSet(BaseViewSet):
     serializer_class = StateSerializer
@@ -55,6 +58,7 @@ class StateViewSet(BaseViewSet):
 
     @allow_permission([ROLE.ADMIN])
     @invalidate_cache(path="workspaces/:slug/states/", url_params=True, user=False)
+    @workspace_owned
     def create(self, request, slug, project_id):
         try:
             serializer = StateSerializer(data=request.data)
@@ -71,6 +75,7 @@ class StateViewSet(BaseViewSet):
             raise
 
     @allow_permission([ROLE.ADMIN])
+    @workspace_owned
     def partial_update(self, request, slug, project_id, pk):
         try:
             state = self.get_queryset().get(pk=pk)
@@ -116,6 +121,7 @@ class StateViewSet(BaseViewSet):
 
     @allow_permission([ROLE.ADMIN])
     @invalidate_cache(path="workspaces/:slug/states/", url_params=True, user=False)
+    @workspace_owned
     def mark_as_default(self, request, slug, project_id, pk):
         state = self.get_queryset().get(pk=pk)
         # One UPDATE, so concurrent calls can't leave the project with zero or two defaults
@@ -126,6 +132,7 @@ class StateViewSet(BaseViewSet):
 
     @allow_permission([ROLE.ADMIN])
     @invalidate_cache(path="workspaces/:slug/states/", url_params=True, user=False)
+    @workspace_owned
     def destroy(self, request, slug, project_id, pk):
         state = State.objects.get(is_triage=False, pk=pk, project_id=project_id, workspace__slug=slug)
 

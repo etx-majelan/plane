@@ -42,6 +42,7 @@ from plane.db.models import (
 )
 from plane.db.models.intake import IntakeIssueStatus
 from plane.utils.host import base_host
+from plane.majelan.workspace_states import adopt_template
 from plane.utils.order_queryset import PROJECT_ORDER_BY_ALLOWLIST, sanitize_order_by
 
 
@@ -294,6 +295,7 @@ class ProjectViewSet(BaseViewSet):
                     for state in DEFAULT_STATES
                 ]
             )
+            adopt_template(serializer.instance)  # majelanX: the workspace state template (INFRA-125)
 
             project = self.get_queryset().filter(pk=serializer.data["id"]).first()
 

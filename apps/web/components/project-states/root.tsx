@@ -19,10 +19,12 @@ import { useUserPermissions } from "@/hooks/store/user";
 type TProjectState = {
   workspaceSlug: string;
   projectId: string;
+  // majelanX: the workspace imposes its states (INFRA-125)
+  readOnly?: boolean;
 };
 
 export const ProjectStateRoot = observer(function ProjectStateRoot(props: TProjectState) {
-  const { workspaceSlug, projectId } = props;
+  const { workspaceSlug, projectId, readOnly = false } = props;
   // hooks
   const {
     groupedProjectStates,
@@ -35,12 +37,8 @@ export const ProjectStateRoot = observer(function ProjectStateRoot(props: TProje
   } = useProjectState();
   const { allowPermissions } = useUserPermissions();
   // derived values
-  const isEditable = allowPermissions(
-    [EUserProjectRoles.ADMIN],
-    EUserPermissionsLevel.PROJECT,
-    workspaceSlug,
-    projectId
-  );
+  const isEditable =
+    !readOnly && allowPermissions([EUserProjectRoles.ADMIN], EUserPermissionsLevel.PROJECT, workspaceSlug, projectId);
 
   // Fetching all project states
   useSWR(
