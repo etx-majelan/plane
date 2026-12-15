@@ -11,6 +11,7 @@ from plane.app.permissions import ROLE, allow_permission
 from plane.app.views.base import BaseAPIView
 from plane.db.models import State, Workspace
 from plane.majelan.models import WorkspaceState
+from plane.majelan.workspace_automations import references
 from plane.majelan.workspace_states import GROUPS, Conflict, has_items, set_default, sync_workspace
 from plane.utils.cache import invalidate_cache
 
@@ -95,6 +96,11 @@ class WorkspaceStateEndpoint(BaseAPIView):
         template = WorkspaceState.objects.get(workspace__slug=slug, pk=state_id)
         if template.default:
             return Response({"error": "Default state cannot be deleted"}, status=status.HTTP_400_BAD_REQUEST)
+        if references(template):
+            return Response(
+                {"error": "The state is used by the workspace automations, change them first"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         states = State.objects.filter(majelan_template_link__template=template)
         if has_items(states):
             return Response(

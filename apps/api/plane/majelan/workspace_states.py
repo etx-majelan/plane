@@ -15,6 +15,7 @@ from rest_framework.response import Response
 
 from plane.db.models import Issue, Project, State, StateGroup
 from plane.majelan.models import ProjectStateLink, WorkspaceState
+from plane.majelan.workspace_automations import apply_automations
 
 SYNCED = ("name", "description", "color", "group", "sequence")
 GROUPS = tuple(group for group in StateGroup.values if group != StateGroup.TRIAGE.value)
@@ -139,3 +140,4 @@ def adopt_template(project):
     plan = plan_project(project, templates)
     apply_plan(plan)
     State.objects.filter(pk__in=[state.pk for state in plan.extra]).delete(soft=False)
+    apply_automations(project)

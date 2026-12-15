@@ -68,4 +68,6 @@ export type TWorkItemPage = {
 /** page status -> state id, or null for no change */
 export type TPageStatusSettings = {
   state_mapping: Record<TPageStatus, string | null>;
+  /** The workspace sets the mapping (INFRA-125): read-only here. */
+  imposed?: boolean;
 };

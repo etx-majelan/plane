@@ -27,6 +27,7 @@ from plane.majelan.pages.automation import (
 from plane.majelan.pages import reviews
 from plane.majelan.pages.comments import is_project_admin
 from plane.majelan.pages.models import PageReviewer, PageStatus, PageStatusSettings
+from plane.majelan.workspace_automations import IMPOSED, PAGES, imposed
 
 
 def visible_pages(user, project_id):
@@ -268,18 +269,24 @@ class IssuePagesEndpoint(BaseAPIView):
         return Response(sorted(rows, key=lambda page: (not page["drives"], page["name"].lower())))
 
 
+def page_status_settings(project) -> dict:
+    return {"state_mapping": effective_mapping(project), "imposed": imposed(project.workspace_id, PAGES)}
+
+
 class PageStatusSettingsEndpoint(BaseAPIView):
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     def get(self, request, slug, project_id):
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
-        return Response({"state_mapping": effective_mapping(project)})
+        return Response(page_status_settings(project))
 
     @allow_permission([ROLE.ADMIN])
     def patch(self, request, slug, project_id):
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
         mapping = request.data.get("state_mapping") if isinstance(request.data, dict) else None
+        if imposed(project.workspace_id, PAGES):
+            return bad_request(IMPOSED)
         error = validate_state_mapping(project, mapping, STATUSES, "page statuses")
         if error:
             return bad_request(error)
         PageStatusSettings.objects.update_or_create(project=project, defaults={"state_mapping": mapping})
-        return Response({"state_mapping": effective_mapping(project)})
+        return Response(page_status_settings(project))

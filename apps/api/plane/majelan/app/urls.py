@@ -24,6 +24,7 @@ from .move import IssueMoveEndpoint
 from .labels import WorkspaceLabelEndpoint, WorkspaceLabelsEndpoint
 from .project_label import WorkspaceProjectLabelEndpoint
 from .session import SessionMixin
+from .workspace_automations import WorkspaceAutomationsEndpoint
 from .workspace_states import WorkspaceStateEndpoint, WorkspaceStatesEndpoint
 
 # v1 route name -> (session route, or None to keep the v1 one; as_view overrides)
@@ -126,6 +127,11 @@ urlpatterns = (
             name="workspace-label-edit",
         ),
         path("workspaces/<str:slug>/majelan/states/", WorkspaceStatesEndpoint.as_view(), name="workspace-states"),
+        path(
+            "workspaces/<str:slug>/majelan/automations/",
+            WorkspaceAutomationsEndpoint.as_view(),
+            name="workspace-automations",
+        ),
         path(
             "workspaces/<str:slug>/majelan/states/<uuid:state_id>/",
             WorkspaceStateEndpoint.as_view(),

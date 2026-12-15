@@ -82,4 +82,6 @@ export type TGithubRepository = {
 export type TGithubProjectSettings = {
   repository_ids: number[];
   state_mapping: Record<TGithubAutomationEvent, string | null>;
+  /** The workspace sets the mapping (INFRA-125): read-only here. */
+  state_mapping_imposed: boolean;
 };

@@ -13,6 +13,7 @@ import type { IProject } from "@plane/types";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { AutoArchiveAutomation, AutoCloseAutomation } from "@/components/automation";
 import { PageHead } from "@/components/core/page-title";
+import { ImposedAutomationsNotice, useWorkspaceAutomations } from "@/components/majelan/workspace-automations";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
 // hooks
@@ -30,6 +31,9 @@ function AutomationSettingsPage({ params }: Route.ComponentProps) {
   const { currentProjectDetails: projectDetails, updateProject } = useProject();
 
   const { t } = useTranslation();
+  // majelanX: the workspace may impose these values (INFRA-125)
+  const { data: workspaceAutomations } = useWorkspaceAutomations(workspaceSlug);
+  const imposed = !!workspaceAutomations?.automations;
 
   // derived values
   const canPerformProjectAdminActions = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT);
@@ -63,7 +67,8 @@ function AutomationSettingsPage({ params }: Route.ComponentProps) {
           title={t("project_settings.automations.heading")}
           description={t("project_settings.automations.description")}
         />
-        <div className="mt-6 flex flex-col gap-4">
+        {imposed && <ImposedAutomationsNotice workspaceSlug={workspaceSlug} />}
+        <div className={`mt-6 flex flex-col gap-4 ${imposed ? "opacity-60" : ""}`} inert={imposed}>
           <AutoArchiveAutomation handleChange={handleChange} />
           <AutoCloseAutomation handleChange={handleChange} />
         </div>

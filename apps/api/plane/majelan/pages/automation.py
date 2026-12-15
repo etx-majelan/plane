@@ -11,6 +11,7 @@ from plane.majelan.github.automation import _first_state_id, advance
 from plane.majelan.github.keys import find_keys, resolve_keys
 from plane.majelan.pages.comments import open_thread_count
 from plane.majelan.pages.models import PageStatus, PageStatusSettings
+from plane.majelan.workspace_automations import PAGES, project_mapping
 
 STATUSES = tuple(PageStatus.Status.values)
 # An item in this state (matched by name) waits for its discovery page: only Approved (to Todo) or Rejected move it.
@@ -28,6 +29,9 @@ def default_mapping(project) -> dict[str, str | None]:
 
 
 def effective_mapping(project) -> dict[str, str | None]:
+    imposed = project_mapping(project, PAGES, STATUSES)
+    if imposed is not None:
+        return imposed
     stored = PageStatusSettings.objects.filter(project=project).values_list("state_mapping", flat=True).first() or {}
     return {**default_mapping(project), **{status: stored[status] for status in STATUSES if status in stored}}
 

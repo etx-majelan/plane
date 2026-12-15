@@ -14,6 +14,7 @@ import { useTranslation } from "@plane/i18n";
 import type { TGithubAutomationEvent, TGithubProjectSettings, TGithubRepository } from "@plane/types";
 // components
 import { StateMappingList } from "@/components/majelan/state-mapping-list";
+import { ImposedAutomationsNotice } from "@/components/majelan/workspace-automations";
 import { SettingsHeading } from "@/components/settings/heading";
 // services
 import { GithubService, githubProjectSettingsKey, githubRepositoriesKey } from "@/services/majelan/github.service";
@@ -115,8 +116,10 @@ export const ProjectGithubSettings = observer(function ProjectGithubSettings(pro
           title={t("project_settings.github.state_mapping.title")}
           description={t("project_settings.github.state_mapping.description")}
         />
+        {settings.state_mapping_imposed && <ImposedAutomationsNotice workspaceSlug={workspaceSlug} />}
         <StateMappingList
           projectId={projectId}
+          disabled={settings.state_mapping_imposed}
           keys={GITHUB_AUTOMATION_EVENTS}
           mapping={settings.state_mapping}
           onChange={(mapping) => void update({ state_mapping: mapping })}

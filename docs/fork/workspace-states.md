@@ -1,6 +1,6 @@
 # Workspace states
 
-A workspace can impose one set of states on all its projects (INFRA-125, part 1 of 3; automations, the GitHub mapping and estimates come next). The workspace keeps a template of states, and each project keeps its own `State` rows, each one linked to a template state. Work items still point at their project's state, so nothing upstream changes for them.
+A workspace can impose one set of states on all its projects (INFRA-125, part 1 of 3), then the automations that point at them (part 2, [below](#automations)); estimates come next. The workspace keeps a template of states, and each project keeps its own `State` rows, each one linked to a template state. Work items still point at their project's state, so nothing upstream changes for them.
 
 ## Behaviour
 
@@ -15,7 +15,7 @@ Triage states are left out of the template, the sync and the lock.
 
 ## Data
 
-`majelan_workspace_states` (`WorkspaceState`: name, description, color, group, sequence, default; name unique per workspace, case-insensitive) and `majelan_project_state_links` (`ProjectStateLink`: template, project, state; one link per state and per template and project). The pair (template, project) resolves a template state in a project, which is how part 2 will key the workspace GitHub mapping. Routes: `GET/POST /api/workspaces/<slug>/majelan/states/`, `PATCH/DELETE .../majelan/states/<id>/` (PATCH `{"default": true}` marks the default). Code: `plane/majelan/workspace_states.py`.
+`majelan_workspace_states` (`WorkspaceState`: name, description, color, group, sequence, default; name unique per workspace, case-insensitive) and `majelan_project_state_links` (`ProjectStateLink`: template, project, state; one link per state and per template and project). The pair (template, project) resolves a template state in a project, which is how the workspace automations below are keyed. Routes: `GET/POST /api/workspaces/<slug>/majelan/states/`, `PATCH/DELETE .../majelan/states/<id>/` (PATCH `{"default": true}` marks the default). Code: `plane/majelan/workspace_states.py`.
 
 ## Backfill
 
@@ -27,3 +27,14 @@ python manage.py workspace_states_backfill --workspace <slug> --from-project <ID
 ```
 
 It copies the source project's states into the template, then per project links states by name, aligns their colour, group, order and description, creates the missing ones and lists the extra ones, which stay in place (no state deleted, no item moved). It stops without writing on any conflict. New states can change which state is first in a group, which is the default target of the GitHub connector and the page status: the backfill stores the old targets of each project whose targets would move. A second run changes nothing.
+
+## Automations
+
+Once the workspace has states, admins set in Workspace settings > Automations what every project follows (part 2):
+
+- the GitHub state mapping (event -> workspace state) and the page-status mapping (status -> workspace state);
+- auto-archive and auto-close (months, 0 = off) and the auto-close state (a cancelled workspace state, or none for each project's first cancelled state).
+
+The values live in the fork settings table at workspace scope (keys `github_state_mapping`, `page_status_mapping`, `automations`), so no migration. A mapping holds workspace state ids and is resolved per project through `ProjectStateLink(template, project)` each time it is read; a template state with no copy in a project resolves to no change. Auto-archive and auto-close are written onto every project's `archive_in`, `close_in` and `default_state` (archived projects included, new projects at creation), where upstream's daily task reads them.
+
+There is no per-project override. Until the workspace stores a mapping, each project keeps its own (a workspace without states keeps upstream behaviour). Once it is stored, the project's mapping PATCH (GitHub `state_mapping`, page-status settings) answers 400 and the project settings show it read-only with a link; repositories stay per project. Once auto-archive/auto-close are stored, a project PATCH (app or v1) that changes `archive_in`, `close_in` or `default_state` answers 400; unchanged values and other fields go through. A template state used by a workspace mapping or as the auto-close state cannot be deleted. Route: `GET/PATCH /api/workspaces/<slug>/majelan/automations/` (PATCH by workspace admins, any of the three keys; a mapping is replaced whole). Code: `plane/majelan/workspace_automations.py`.
