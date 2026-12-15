@@ -33,6 +33,7 @@ from plane.utils.content_validator import (
 )
 
 from plane.majelan.labels import check_has_label, usable_labels
+from plane.majelan.state_lock import check_state_change
 from .base import BaseSerializer
 from .cycle import CycleLiteSerializer, CycleSerializer
 from .module import ModuleLiteSerializer, ModuleSerializer
@@ -158,6 +159,9 @@ class IssueSerializer(BaseSerializer):
             data.get("is_draft", False),
             self.context.get("allow_triage_state", False),
         )
+
+        # majelanX: a state an automation drives is locked for non-admins (INFRA-123)
+        check_state_change("state", self.instance, data.get("state"))
 
         # Check state is from the project only else raise validation error
         if (

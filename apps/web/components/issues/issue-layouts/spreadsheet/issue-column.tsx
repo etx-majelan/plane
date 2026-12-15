@@ -6,12 +6,15 @@
 
 import { useRef } from "react";
 import { observer } from "mobx-react";
+import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 // types
 import type { IIssueDisplayProperties, TIssue } from "@plane/types";
 // constants
 import { SPREADSHEET_COLUMNS } from "../utils";
 // components
 import { shouldRenderColumn } from "@/helpers/issue-filter.helper";
+import { stateLockSource } from "@/services/majelan/error";
 import { WithDisplayPropertiesHOC } from "../properties/with-display-properties-HOC";
 
 type Props = {
@@ -27,6 +30,7 @@ export const IssueColumn = observer(function IssueColumn(props: Props) {
   const { displayProperties, issueDetail, disableUserActions, property, updateIssue } = props;
   // router
   const tableCellRef = useRef<HTMLTableCellElement | null>(null);
+  const { t } = useTranslation();
 
   const shouldRenderProperty = shouldRenderColumn(property);
 
@@ -35,7 +39,12 @@ export const IssueColumn = observer(function IssueColumn(props: Props) {
   if (!Column) return null;
 
   const handleUpdateIssue = async (issue: TIssue, data: Partial<TIssue>) => {
-    if (updateIssue) await updateIssue(issue.project_id, issue.id, data);
+    if (updateIssue)
+      await updateIssue(issue.project_id, issue.id, data).catch((error) => {
+        const lockSource = stateLockSource(error);
+        if (!lockSource) throw error;
+        setToast({ type: "error", title: t("toast.error"), message: t(`work_item_state_lock.${lockSource}`) });
+      });
   };
 
   return (

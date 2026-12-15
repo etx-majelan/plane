@@ -68,6 +68,9 @@ export const WorkItemDevelopmentPanel = observer(function WorkItemDevelopmentPan
           ) : undefined
         }
       >
+        {data.state_lock && (
+          <p className="mb-2 text-caption-md-regular text-tertiary">{t(`work_item_state_lock.${data.state_lock}`)}</p>
+        )}
         <DevelopmentLists development={data} />
       </EntityDetailWidgetSection>
       <CreateBranchModal

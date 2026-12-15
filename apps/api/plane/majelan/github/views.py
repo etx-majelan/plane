@@ -23,6 +23,7 @@ from plane.majelan.github.models import (
     GitWorkItemLink,
     GitWorkItemStage,
 )
+from plane.majelan.state_lock import state_lock
 
 REPOSITORIES_KEY = "majelan:github:repositories"
 
@@ -126,6 +127,8 @@ def development(issue: Issue) -> dict:
             }
             for commit in commits
         ],
+        # Source of the state lock (INFRA-123), or None
+        "state_lock": state_lock(issue),
         "stages": [
             {
                 "stage": stage.stage,

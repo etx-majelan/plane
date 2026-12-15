@@ -46,6 +46,12 @@ Two backward moves follow review rounds:
 - a changes request moves a work item back from the state mapped to Approved to the state mapped to Changes requested;
 - a new review request moves it back from the state mapped to Changes requested to the state mapped to Review requested.
 
+### State lock
+
+Once an event from Review requested onwards (Review requested, Changes requested, Approved, Merged, Reached staging, Reached production) has moved a work item, its state follows the pull request: a project member or guest who changes it by hand, in the web app or through the API, gets a 400 saying GitHub drives it (`state_id` or `state`, plus `"state_lock": ["github"]`). The web app shows that message in a toast and a line in the Development section. Project admins can still change the state, for a pull request abandoned without being closed for example. Events keep moving the work item, and so does the page status automation: automations save the state directly. Other edits that resend the current state go through.
+
+The lock holds while the work item has a pull request linked for automation (by title or by head branch) that is not closed without merging. Closing it frees the state, and reopening it locks the state again. A work item with no such pull request, or whose pull request is still before review, stays free. The lock is the fork setting `state_lock` on the work item (`{"source": "github"}`); `plane.majelan.state_lock` holds the rule, and another automation adds its own source there.
+
 ### Deployments
 
 A successful GitHub deployment counts when its environment name matches `MX_GITHUB_PRODUCTION_ENV_REGEX`, by default `(^|[-_])(production|prod)$`, or `MX_GITHUB_STAGING_ENV_REGEX`, by default `(^|[-_])staging$`, case ignored: `prod`, `eu-prod` and `api_staging` all count. Only deployments of the default branch or of a tag count, since pull request jobs create deployments too.

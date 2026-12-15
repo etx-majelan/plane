@@ -25,7 +25,7 @@ import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
 // local components
-import { isLabelRequiredError } from "@/services/majelan/error";
+import { isLabelRequiredError, stateLockSource } from "@/services/majelan/error";
 import { IssuePeekOverview } from "../peek-overview";
 import { IssueMainContent } from "./main-content";
 import { IssueDetailsSidebar } from "./sidebar";
@@ -99,12 +99,15 @@ export const IssueDetailRoot = observer(function IssueDetailRoot(props: TIssueDe
           await updateIssue(workspaceSlug, projectId, issueId, data);
         } catch (error) {
           console.log("Error in updating issue:", error);
+          const lockSource = stateLockSource(error);
           setToast({
             title: t("common.error.label"),
             type: "error",
-            message: isLabelRequiredError(error)
-              ? t("workspace_settings.labels.required")
-              : t("entity.update.failed", { entity: t("issue.label") }),
+            message: lockSource
+              ? t(`work_item_state_lock.${lockSource}`)
+              : isLabelRequiredError(error)
+                ? t("workspace_settings.labels.required")
+                : t("entity.update.failed", { entity: t("issue.label") }),
           });
         }
       },

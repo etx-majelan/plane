@@ -15,6 +15,7 @@ from rest_framework import serializers
 from .base import BaseSerializer, DynamicBaseSerializer
 from plane.majelan.epic_type import check_issue_update
 from plane.majelan.labels import check_has_label, usable_labels
+from plane.majelan.state_lock import check_state_change
 from .asset import validate_uploaded_file
 from .user import UserLiteSerializer
 from .state import StateLiteSerializer
@@ -185,6 +186,9 @@ class IssueCreateSerializer(BaseSerializer):
             attrs.get("is_draft", False),
             allow_triage,
         )
+
+        # majelanX: a state an automation drives is locked for non-admins (INFRA-123)
+        check_state_change("state_id", self.instance, attrs.get("state"))
 
         # Check state is from the project only else raise validation error
         if (

@@ -23,6 +23,7 @@ import {
 } from "@makeplane/propel/icons";
 // i18n
 import { useTranslation } from "@plane/i18n";
+import { setToast } from "@plane/blocks/toast";
 import { Icon } from "@makeplane/propel/components/icon";
 import { LabelPropertyIcon, PriorityIcon, StateGroupIcon } from "@plane/blocks/icons";
 import type { DateRangeValue } from "@plane/blocks/property-select";
@@ -63,6 +64,7 @@ import { useUserProfile } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { stateLockSource } from "@/services/majelan/error";
 // local components
 import { buildLabelStepDownVariants, LabelsStepDownChip } from "./label-step-down";
 import { IssuePropertyLabels } from "./labels";
@@ -155,7 +157,12 @@ export const IssueProperties = observer(function IssueProperties(props: IIssuePr
   );
 
   const handleState = async (stateId: string) => {
-    if (updateIssue) await updateIssue(issue.project_id, issue.id, { state_id: stateId });
+    if (updateIssue)
+      await updateIssue(issue.project_id, issue.id, { state_id: stateId }).catch((error) => {
+        const lockSource = stateLockSource(error);
+        if (!lockSource) throw error;
+        setToast({ type: "error", title: t("toast.error"), message: t(`work_item_state_lock.${lockSource}`) });
+      });
   };
 
   const handlePriority = async (value: TIssuePriorities) => {
