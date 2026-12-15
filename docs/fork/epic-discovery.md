@@ -10,10 +10,10 @@ Turning the toggle off only records it: the item, the run and the page stay. Tur
 
 ## Configuration
 
-| Variable             | Value                                                                                                                        |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `MX_AI_AGENTS_URL`   | the controller's base URL, `https://ai-agents-controller.majelanx.com` in production                                         |
-| `MX_AI_AGENTS_TOKEN` | Plane's bearer token for the controller, whose client `plane` may only start `ai-agent-plane-discovery` and see its own runs |
+| Variable             | Value                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `MX_AI_AGENTS_URL`   | the controller's base URL, `https://ai-agents-controller.majelanx.com` in production                             |
+| `MX_AI_AGENTS_TOKEN` | Plane's bearer token for the controller, whose client `plane` may only start Plane's agents and see its own runs |
 
 Without either one, the toggle still files the item, with a blank page. plane-infrastructure sets both in production from the Secrets Manager secret `plane-infrastructure/ai-agents` and leaves them out on staging.
 

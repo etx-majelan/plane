@@ -37,9 +37,16 @@ SLACK_LABEL = "Slack"
 
 
 def create_work_item(
-    project, user, title: str, description_html: str, permalink: str | None = None, as_intake=False, **fields
+    project,
+    user,
+    title: str,
+    description_html: str,
+    permalink: str | None = None,
+    as_intake=False,
+    link_title="Slack thread",
+    **fields,
 ) -> Issue:
-    """Create the work item or intake request as user, with its Slack link; history and webhooks follow the commit"""
+    """Create the work item or intake request as user, linked to its source; history and webhooks follow the commit"""
     data = {"name": title, "description_html": description_html, **fields}
     if as_intake:
         data["state_id"] = str(triage_state(project).id)
@@ -57,7 +64,7 @@ def create_work_item(
         )
         serializer.is_valid(raise_exception=True)
         issue = serializer.save()
-        link = permalink and IssueLink.objects.create(issue=issue, project=project, title="Slack thread", url=permalink)
+        link = permalink and IssueLink.objects.create(issue=issue, project=project, title=link_title, url=permalink)
         intake_issue = None
         if as_intake:
             # The web assumes the Intake row exists; projects that never opened Intake have none

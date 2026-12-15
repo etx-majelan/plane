@@ -194,5 +194,17 @@
       "changes_requested": "requested changes on your page",
       "page_approved": "completed the review: your page is now approved"
     }
+  },
+  "page_work_items": {
+    "button": "Generate work items",
+    "title": "Work items from this page",
+    "running": "An AI agent is reading the page and writing proposals. This takes a few minutes; you can close this window and come back.",
+    "ready": "Nothing is created yet. Untick what you don’t want, open a title to read it, then create the rest in your name.",
+    "failed": "The agent gave no usable proposal.",
+    "labels": "Labels: {labels}",
+    "again": "Generate again",
+    "create": "{count, plural, one {Create # work item} other {Create # work items}}",
+    "created": "{count, plural, one {# work item created} other {# work items created}}",
+    "request_failed": "The request failed. Try again."
   }
 }

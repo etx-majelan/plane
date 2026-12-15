@@ -15,6 +15,7 @@ from plane.majelan.slack.urls import urlpatterns as slack_urlpatterns
 from plane.majelan.pages import category_views as categories
 from plane.majelan.pages import comment_views as comments
 from plane.majelan.pages import views as pages
+from plane.majelan.pages import work_item_views as page_work_items
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
 from . import epics
@@ -212,6 +213,16 @@ urlpatterns = (
             name="page-reviewer",
         ),
         path(P + "pages/<uuid:page_id>/review/", pages.PageReviewEndpoint.as_view(), name="page-review"),
+        path(
+            P + "pages/<uuid:page_id>/work-items/",
+            page_work_items.PageWorkItemsEndpoint.as_view(),
+            name="page-work-items",
+        ),
+        path(
+            P + "pages/<uuid:page_id>/work-items/accept/",
+            page_work_items.PageWorkItemsAcceptEndpoint.as_view(),
+            name="page-work-items-accept",
+        ),
         path(P + "issues/<uuid:issue_id>/pages/", pages.IssuePagesEndpoint.as_view(), name="issue-pages"),
         path(P + "page-status/", pages.PageStatusSettingsEndpoint.as_view(), name="page-status-settings"),
         path(P + "page-categories/", categories.PageCategoriesEndpoint.as_view(), name="page-categories"),

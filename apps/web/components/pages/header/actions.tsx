@@ -19,6 +19,7 @@ import { PageLockControl } from "./lock-control";
 import { PageCategoryControl, PageTagsControl } from "@/components/majelan/pages/page-categories";
 import { PageReviewersControl } from "@/components/majelan/pages/reviewers-control";
 import { PageStatusControl } from "@/components/majelan/pages/status-control";
+import { PageWorkItemsControl } from "@/components/majelan/pages/work-items-control";
 
 type Props = {
   page: TPageInstance;
@@ -36,6 +37,7 @@ export const PageHeaderActions = observer(function PageHeaderActions(props: Prop
       <PageTagsControl page={page} />
       <PageStatusControl page={page} />
       <PageReviewersControl page={page} />
+      <PageWorkItemsControl page={page} />
       <PageLockControl page={page} />
       <PageCopyLinkControl page={page} />
       <PageFavoriteControl page={page} />
