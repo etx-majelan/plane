@@ -33,6 +33,7 @@ from plane.utils.content_validator import (
 )
 
 from plane.majelan.labels import check_has_label, usable_labels
+from plane.majelan.work_item_template import apply_template
 from plane.majelan.state_lock import check_state_change
 from .base import BaseSerializer
 from .cycle import CycleLiteSerializer, CycleSerializer
@@ -208,6 +209,7 @@ class IssueSerializer(BaseSerializer):
             issue_type = IssueType.objects.filter(project_issue_types__project_id=project_id, is_default=True).first()
             issue_type = issue_type
 
+        apply_template(validated_data, labels)  # majelanX
         issue = Issue.objects.create(**validated_data, project_id=project_id, type=issue_type)
 
         # Issue Audit Users

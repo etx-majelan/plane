@@ -30,6 +30,7 @@ import { IssueService } from "@/services/issue";
 const fileService = new FileService();
 const epicService = new IssueService(EIssueServiceType.EPICS);
 // local imports
+import { WORK_ITEM_TEMPLATE_HTML } from "@/components/majelan/work-items/template";
 import { useCreateIssueToastActions } from "../create-issue-toast-action-items";
 import { DraftIssueLayout } from "./draft-issue-layout";
 import { IssueFormRoot } from "./form";
@@ -96,7 +97,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
 
     if (!projectId || issueId === undefined || !fetchIssueDetails) {
       // Set description to the issue description from the props if available
-      setDescription(data?.description_html || "<p></p>");
+      // majelanX: a new work item starts from the default template (INFRA-122)
+      setDescription(data?.description_html || (issueId === undefined ? WORK_ITEM_TEMPLATE_HTML : "<p></p>"));
       return;
     }
     const response = await fetchIssue(workspaceSlug.toString(), projectId.toString(), issueId);

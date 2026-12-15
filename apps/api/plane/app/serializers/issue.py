@@ -16,6 +16,7 @@ from .base import BaseSerializer, DynamicBaseSerializer
 from plane.majelan.epic_type import check_issue_update
 from plane.majelan.labels import check_has_label, usable_labels
 from plane.majelan.state_lock import check_state_change
+from plane.majelan.work_item_template import apply_template
 from .asset import validate_uploaded_file
 from .user import UserLiteSerializer
 from .state import StateLiteSerializer
@@ -229,6 +230,7 @@ class IssueCreateSerializer(BaseSerializer):
         workspace_id = self.context["workspace_id"]
         default_assignee_id = self.context["default_assignee_id"]
 
+        apply_template(validated_data, labels)  # majelanX
         # Create Issue
         issue = Issue.objects.create(**validated_data, project_id=project_id)
 
