@@ -42,8 +42,10 @@ If live does not answer step 1, the API returns 502 and changes nothing. If step
 
 Text typed at the same time in another block is kept. Comment highlights stay on blocks whose text does not change. A client that sends back `data-comment-thread-id` spans keeps them too. The comment threads themselves are never deleted.
 
+The HTML sanitizer removes work item embeds, so a `PUT` of `description_html` drops any the page had. No page of ours had one on 2026-12-15.
+
 A new page has no document until someone opens it or the API changes it. Live converts the HTML to the same document each time, so two conversions of the same page merge without duplicating its text.
 
 ## Configuration
 
-The API and the worker need `LIVE_BASE_URL` (for us, the in-cluster address of the live service) and `LIVE_SERVER_SECRET_KEY`, the same key as live. Without `LIVE_BASE_URL`, reading, creating, archiving and deleting work and `PUT` answers 502. Setting it also makes page duplication in the web app call live, which upstream skips when the variable is empty.
+The API and the worker need `LIVE_BASE_URL` (for us, the in-cluster address of the live service) and `LIVE_SERVER_SECRET_KEY`, the same key as live. Without `LIVE_BASE_URL`, reading, creating, archiving and deleting work and `PUT` answers 502. Page duplication in the web app does not call live: the copy is converted when someone opens it.

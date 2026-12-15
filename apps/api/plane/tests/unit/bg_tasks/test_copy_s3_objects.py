@@ -5,7 +5,7 @@
 import uuid
 
 import pytest
-from plane.db.models import Project, ProjectMember, Issue, FileAsset
+from plane.db.models import Project, ProjectMember, Issue, FileAsset, Page
 from unittest.mock import patch, MagicMock
 from plane.bgtasks.copy_s3_object import (
     extract_asset_ids,
@@ -99,6 +99,31 @@ class TestCopyS3Objects:
 
         # Verify new assets were created
         assert new_assets.count() == 4  # 2 original + 2 copied
+
+    @pytest.mark.django_db
+    @patch("plane.bgtasks.copy_s3_object.requests.post")
+    @patch("plane.bgtasks.copy_s3_object.S3Storage")
+    def test_duplicated_page_is_left_for_live_to_convert(
+        self, mock_s3_storage, mock_post, settings, create_user, workspace, project, file_asset
+    ):
+        """The copy gets its own image and no document, even when the API knows the live server"""
+        settings.LIVE_URL = "http://live.test/live"
+        file_asset.entity_type = "PAGE_DESCRIPTION"
+        file_asset.save()
+        page = Page.objects.create(
+            name="Page (Copy)",
+            workspace=workspace,
+            owned_by=create_user,
+            description_html=f'<p>Body</p><image-component src="{file_asset.id}"></image-component>',
+        )
+
+        copy_s3_objects_of_description_and_assets("PAGE", page.id, project.id, "test-workspace", create_user.id)
+
+        mock_post.assert_not_called()
+        page.refresh_from_db()
+        assert page.description_binary is None
+        assert "<p>Body</p>" in page.description_html
+        assert str(file_asset.id) not in page.description_html
 
     @pytest.mark.django_db
     @patch("plane.bgtasks.copy_s3_object.S3Storage")

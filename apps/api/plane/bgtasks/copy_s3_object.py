@@ -67,10 +67,13 @@ def update_description(entity, duplicated_assets, tag):
 
 # Get the description binary and description from the live server
 def sync_with_external_service(entity_name, description_html):
+    # Live builds a page's document when it first opens; writing one here could overwrite an open editor
+    if entity_name == "PAGE":
+        return {}
     try:
         data = {
             "description_html": description_html,
-            "variant": "rich" if entity_name == "PAGE" else "document",
+            "variant": "rich",
         }
 
         live_url = settings.LIVE_URL
