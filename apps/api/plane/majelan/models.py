@@ -137,6 +137,45 @@ class WorkspaceProjectLabel(BaseModel):
         db_table = "majelan_workspace_project_labels"
 
 
+class ForkSetting(BaseModel):
+    """A fork setting or toggle stored as JSON per scope and key; read and write it with plane.majelan.fork_settings"""
+
+    # Scope: workspace alone, a project of it, or a work item (project left null)
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_fork_settings", on_delete=models.CASCADE)
+    project = models.ForeignKey(
+        "db.Project", related_name="majelan_fork_settings", on_delete=models.CASCADE, null=True, blank=True
+    )
+    issue = models.ForeignKey(
+        "db.Issue", related_name="majelan_fork_settings", on_delete=models.CASCADE, null=True, blank=True
+    )
+    key = models.CharField(max_length=100)
+    value = models.JSONField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(project__isnull=True) | Q(issue__isnull=True),
+                name="majelan_fork_setting_one_scope",
+            ),
+            models.UniqueConstraint(
+                fields=["workspace", "key"],
+                condition=Q(project__isnull=True, issue__isnull=True, deleted_at__isnull=True),
+                name="majelan_fork_setting_unique_workspace_key",
+            ),
+            models.UniqueConstraint(
+                fields=["project", "key"],
+                condition=Q(project__isnull=False, deleted_at__isnull=True),
+                name="majelan_fork_setting_unique_project_key",
+            ),
+            models.UniqueConstraint(
+                fields=["issue", "key"],
+                condition=Q(issue__isnull=False, deleted_at__isnull=True),
+                name="majelan_fork_setting_unique_issue_key",
+            ),
+        ]
+        db_table = "majelan_fork_settings"
+
+
 # Registers the GitHub integration, page status and Slack models under this app.
 from plane.majelan.github.models import *  # noqa: E402, F401, F403
 from plane.majelan.pages.models import *  # noqa: E402, F401, F403

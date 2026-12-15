@@ -1,0 +1,50 @@
+# Copyright (c) 2026-present majelanX and contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+# Fails when a model change has no migration or migrations_lockfile.txt is stale.
+# The upstream migration-check.yml stays disabled: it targets preview, not the fork's main.
+name: Fork migration check
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths: ["apps/api/**", ".github/workflows/fork-migration-check.yml"]
+  push:
+    branches: ["main"]
+    paths: ["apps/api/**", ".github/workflows/fork-migration-check.yml"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  makemigrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DJANGO_SETTINGS_MODULE: plane.settings.production
+      # Only parsed: makemigrations --check reads the migration graph off disk.
+      SECRET_KEY: ci-migration-check
+      REDIS_URL: redis://127.0.0.1:6379/0
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The repository allows GitHub-owned actions only (plus the image build ones), so no setup-uv.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install uv at the version pyproject.toml requires
+        working-directory: apps/api
+        run: pip install "uv$(sed -n 's/^required-version = "\(.*\)"$/\1/p' pyproject.toml)"
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: uv sync --locked --no-default-groups --group production --python "$(which python)"
+      - name: makemigrations --check
+        working-directory: apps/api
+        run: uv run --no-sync python manage.py makemigrations --check --dry-run
