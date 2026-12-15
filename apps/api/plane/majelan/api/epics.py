@@ -68,7 +68,7 @@ def track(request, slug, project_id, issue_id, data, current_instance):
     )
 
 
-def track_as(actor_id, origin, slug, project_id, issue_id, data, current_instance):
+def track_as(actor_id, origin, slug, project_id, issue_id, data, current_instance, subscriber=True):
     """History rows and outgoing webhooks for a change, without a request (the GitHub integration's bot)"""
     activity_type = "issue.activity.updated" if current_instance else "issue.activity.created"
     issue_activity.delay(
@@ -80,6 +80,7 @@ def track_as(actor_id, origin, slug, project_id, issue_id, data, current_instanc
         current_instance=current_instance,
         epoch=int(timezone.now().timestamp()),
         notification=True,
+        subscriber=subscriber,
         origin=origin,
     )
     model_activity.delay(

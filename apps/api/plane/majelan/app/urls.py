@@ -24,6 +24,7 @@ from .move import IssueMoveEndpoint
 from .labels import WorkspaceLabelEndpoint, WorkspaceLabelsEndpoint
 from .project_label import WorkspaceProjectLabelEndpoint
 from .session import SessionMixin
+from .workflow_rules import WorkflowRuleEndpoint, WorkflowRulesEndpoint
 from .workspace_automations import WorkspaceAutomationsEndpoint
 from .workspace_estimates import WorkspaceEstimateEndpoint
 from .workspace_states import WorkspaceStateEndpoint, WorkspaceStatesEndpoint
@@ -118,6 +119,10 @@ urlpatterns = (
     + [epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES]
     + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
     + [path(P + "issues/<uuid:issue_id>/move/", IssueMoveEndpoint.as_view(), name="issue-move")]
+    + [
+        path(P + "workflow-rules/", WorkflowRulesEndpoint.as_view(), name="workflow-rules"),
+        path(P + "workflow-rules/<uuid:rule_id>/", WorkflowRuleEndpoint.as_view(), name="workflow-rule"),
+    ]
     + [path(P + "epics/<uuid:issue_id>/discovery/", EpicDiscoveryEndpoint.as_view(), name="epic-discovery")]
     + [path(P + "epics/<uuid:issue_id>/target-month/", EpicTargetMonthEndpoint.as_view(), name="epic-target-month")]
     + [

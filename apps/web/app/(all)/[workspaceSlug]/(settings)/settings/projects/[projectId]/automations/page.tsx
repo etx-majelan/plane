@@ -13,6 +13,7 @@ import type { IProject } from "@plane/types";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { AutoArchiveAutomation, AutoCloseAutomation } from "@/components/automation";
 import { PageHead } from "@/components/core/page-title";
+import { ProjectWorkflowRules } from "@/components/majelan/workflow-rules";
 import { ImposedAutomationsNotice, useWorkspaceAutomations } from "@/components/majelan/workspace-automations";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 import { SettingsHeading } from "@/components/settings/heading";
@@ -72,6 +73,8 @@ function AutomationSettingsPage({ params }: Route.ComponentProps) {
           <AutoArchiveAutomation handleChange={handleChange} />
           <AutoCloseAutomation handleChange={handleChange} />
         </div>
+        {/* majelanX: workflow rules (INFRA-131) stay per project */}
+        <ProjectWorkflowRules workspaceSlug={workspaceSlug} projectId={projectId} />
       </section>
     </SettingsContentWrapper>
   );

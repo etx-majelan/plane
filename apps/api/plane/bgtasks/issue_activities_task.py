@@ -1647,6 +1647,14 @@ def issue_activity(
         except Exception as e:
             log_exception(e)
 
+        # majelanX: the project's workflow rules run in their own task, so a failing rule never loses the history rows
+        try:
+            from plane.majelan.workflow_rules import on_activities as run_workflow_rules
+
+            run_workflow_rules(type, issue_id, project, actor_id, issue_activities_created)
+        except Exception as e:
+            log_exception(e)
+
         if notification:
             notifications.delay(
                 type=type,
