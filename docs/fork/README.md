@@ -81,9 +81,9 @@ A tag `vX.Y.Z-mx.N` on `main` (`X.Y.Z` = the upstream tag `main` is based on, `N
 
 The CI credentials come from security-iam-management (`configs/projects/plane`), the repositories from plane-infrastructure (`ecr.tf`). Every release goes to staging first, then to production, both from plane-infrastructure (its README, Staging and Upgrades):
 
-1. Set `plane-ce.planeVersion` to the new tag in `charts/plane/values-staging.yaml`, merge, delete the `plane-api-migrate-1` Job on majelanx-staging and sync `plane-app-staging`. Production does not move: it renders `values.yaml` in another cluster.
+1. Set `plane-ce.planeVersion` to the new tag in `charts/plane/values-staging.yaml`, merge and sync `plane-app-staging` (patch its `operation.sync`). The `plane-api-migrate-1` Job is an ArgoCD Sync hook that every sync recreates and runs, so no Job is deleted first; an app whose Job predates that hook needs two syncs, the first only removes the old Job. Production does not move: it renders `values.yaml` in another cluster.
 2. Try the release at https://plane.staging.majelanx.com (VPN, same Google sign-in). Staging holds a copy of the production data from 2026-12-14, with GitHub, Slack, email and webhooks switched off.
-3. Set the same tag in `charts/plane/values.yaml`, merge, delete the Job on devops-shared-services and sync `plane-app`.
+3. Set the same tag in `charts/plane/values.yaml`, merge and sync `plane-app` on devops-shared-services the same way.
 
 Upstream workflows stay in `.github/workflows` (deleting them would conflict at every upstream merge) but are disabled in the repository settings; only the fork's own `fork-images.yml` and `fork-migration-check.yml` are enabled.
 
