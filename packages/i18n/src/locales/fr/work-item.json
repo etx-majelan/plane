@@ -499,6 +499,13 @@
     "drives": "Fait avancer cet élément de travail",
     "untitled": "Sans titre"
   },
+  "epic_discovery": {
+    "title": "Discovery technique",
+    "description": "Crée sous cet epic un work item Discovery, avec une page rédigée par un agent IA",
+    "page": "Page brouillon",
+    "drafting": "L'agent rédige la page",
+    "error": "La discovery technique n'a pas pu être mise à jour. Réessayez."
+  },
   "work_item_move": {
     "action": "Déplacer vers un projet",
     "title": "Déplacer {key} vers un autre projet",

@@ -17,6 +17,7 @@ from plane.majelan.pages import views as pages
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
 
 from . import epics
+from .discovery import EpicDiscoveryEndpoint
 from .issue_type import IssueTypeEndpoint
 from .move import IssueMoveEndpoint
 from .labels import WorkspaceLabelEndpoint, WorkspaceLabelsEndpoint
@@ -113,6 +114,7 @@ urlpatterns = (
     + [epic_route(p) for p in issue_urlpatterns if str(p.pattern) in EPIC_ROUTES]
     + [path(P + "issues/<uuid:issue_id>/type/", IssueTypeEndpoint.as_view(), name="issue-type")]
     + [path(P + "issues/<uuid:issue_id>/move/", IssueMoveEndpoint.as_view(), name="issue-move")]
+    + [path(P + "epics/<uuid:issue_id>/discovery/", EpicDiscoveryEndpoint.as_view(), name="epic-discovery")]
     + [
         path("workspaces/<str:slug>/majelan/labels/", WorkspaceLabelsEndpoint.as_view(), name="workspace-labels-edit"),
         path(

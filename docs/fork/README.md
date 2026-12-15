@@ -102,6 +102,6 @@ A value belongs to the exact scope it was set on: a project does not inherit its
 
 ## Documents
 
-- Guides: [github-integration.md](github-integration.md), [slack.md](slack.md), [page-status.md](page-status.md), [page-comments.md](page-comments.md), [cycles.md](cycles.md). Design specs, one per feature: `docs/superpowers/specs/`.
+- Guides: [github-integration.md](github-integration.md), [slack.md](slack.md), [page-status.md](page-status.md), [page-comments.md](page-comments.md), [cycles.md](cycles.md), [epic-discovery.md](epic-discovery.md). Design specs, one per feature: `docs/superpowers/specs/`.
 - Reference: [upstream-patches.md](upstream-patches.md) (every patch to an upstream file, and why), [api-contract.md](api-contract.md) (what the official SDK and MCP server expect).
 - Working notes for agents, not meant for reading: [plan.md](plan.md), [findings.md](findings.md), and the implementation plans in `docs/superpowers/plans/`.
