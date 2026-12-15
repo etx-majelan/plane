@@ -44,6 +44,7 @@ from plane.utils.exception_logger import log_exception
 from .base import BaseAPIView
 from plane.utils.host import base_host
 from plane.majelan.workspace_automations import automations_owned
+from plane.majelan.workspace_estimates import estimate_owned
 from plane.majelan.workspace_states import adopt_template
 from plane.utils.order_queryset import PROJECT_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.api.serializers import (
@@ -562,6 +563,7 @@ class ProjectDetailAPIEndpoint(BaseAPIView):
         },
     )
     @automations_owned  # majelanX: workspace automations (INFRA-125)
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def patch(self, request, slug, pk):
         """Update project
 

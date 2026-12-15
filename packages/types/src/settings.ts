@@ -19,7 +19,8 @@ export type TWorkspaceSettingsTabs =
   | "integrations"
   | "labels"
   | "states"
-  | "automations";
+  | "automations"
+  | "estimates";
 export type TWorkspaceSettingsItem = {
   key: TWorkspaceSettingsTabs;
   i18n_label: string;

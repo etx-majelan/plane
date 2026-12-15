@@ -13,6 +13,7 @@ from plane.api.views.base import BaseAPIView
 from plane.db.models import Estimate, EstimatePoint, Project, Workspace
 from plane.api.serializers import EstimateSerializer, EstimatePointSerializer
 from plane.utils.openapi.decorators import estimate_docs, estimate_point_docs
+from plane.majelan.workspace_estimates import estimate_owned
 from plane.utils.openapi import (
     ESTIMATE_CREATE_EXAMPLE,
     ESTIMATE_UPDATE_EXAMPLE,
@@ -44,6 +45,7 @@ class ProjectEstimateAPIEndpoint(BaseAPIView):
             examples=[ESTIMATE_CREATE_EXAMPLE],
         ),
     )
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def post(self, request, slug, project_id):
         project = Project.objects.filter(id=project_id, workspace__slug=slug).first()
         if not project:
@@ -103,6 +105,7 @@ class ProjectEstimateAPIEndpoint(BaseAPIView):
             ),
         },
     )
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def patch(self, request, slug, project_id):
         ALLOWED_FIELDS = ["name", "description"]
         estimate = self.get_queryset().first()
@@ -126,6 +129,7 @@ class ProjectEstimateAPIEndpoint(BaseAPIView):
             204: DELETED_RESPONSE,
         },
     )
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def delete(self, request, slug, project_id):
         estimate = self.get_queryset().first()
         if not estimate:
@@ -193,6 +197,7 @@ class EstimatePointListCreateAPIEndpoint(BaseAPIView):
             ),
         },
     )
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def post(self, request, slug, project_id, estimate_id):
         estimate = Estimate.objects.filter(
             id=estimate_id,
@@ -263,6 +268,7 @@ class EstimatePointDetailAPIEndpoint(BaseAPIView):
             ),
         },
     )
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def patch(self, request, slug, project_id, estimate_id, estimate_point_id):
         estimate_point = self.get_queryset().filter(id=estimate_point_id).first()
         if not estimate_point:
@@ -285,6 +291,7 @@ class EstimatePointDetailAPIEndpoint(BaseAPIView):
             204: DELETED_RESPONSE,
         },
     )
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def delete(self, request, slug, project_id, estimate_id, estimate_point_id):
         estimate_point = self.get_queryset().filter(id=estimate_point_id).first()
         if not estimate_point:

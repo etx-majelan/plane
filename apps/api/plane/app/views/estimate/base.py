@@ -25,6 +25,7 @@ from plane.app.serializers import (
 from plane.utils.cache import invalidate_cache
 from plane.utils.estimate import NON_NUMERIC_ESTIMATE_ERROR, is_numeric_estimate
 from plane.bgtasks.issue_activities_task import issue_activity
+from plane.majelan.workspace_estimates import estimate_owned
 
 
 def generate_random_name(length=10):
@@ -62,6 +63,7 @@ class BulkEstimatePointEndpoint(BaseViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @invalidate_cache(path="/api/workspaces/:slug/estimates/", url_params=True, user=False)
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def create(self, request, slug, project_id):
         estimate = request.data.get("estimate")
         estimate_name = estimate.get("name", generate_random_name())
@@ -109,6 +111,7 @@ class BulkEstimatePointEndpoint(BaseViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @invalidate_cache(path="/api/workspaces/:slug/estimates/", url_params=True, user=False)
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def partial_update(self, request, slug, project_id, estimate_id):
         if not len(request.data.get("estimate_points", [])):
             return Response(
@@ -154,6 +157,7 @@ class BulkEstimatePointEndpoint(BaseViewSet):
         return Response(estimate_serializer.data, status=status.HTTP_200_OK)
 
     @invalidate_cache(path="/api/workspaces/:slug/estimates/", url_params=True, user=False)
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def destroy(self, request, slug, project_id, estimate_id):
         estimate = Estimate.objects.get(pk=estimate_id, workspace__slug=slug, project_id=project_id)
         estimate.delete()
@@ -162,6 +166,7 @@ class BulkEstimatePointEndpoint(BaseViewSet):
 
 class EstimatePointEndpoint(BaseViewSet):
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def create(self, request, slug, project_id, estimate_id):
         #  TODO: add a key validation if the same key already exists
         if not request.data.get("key") or not request.data.get("value"):
@@ -191,6 +196,7 @@ class EstimatePointEndpoint(BaseViewSet):
         return Response(serializer, status=status.HTTP_200_OK)
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def partial_update(self, request, slug, project_id, estimate_id, estimate_point_id):
         #  TODO: add a key validation if the same key already exists
         estimate_point = EstimatePoint.objects.get(
@@ -206,6 +212,7 @@ class EstimatePointEndpoint(BaseViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def destroy(self, request, slug, project_id, estimate_id, estimate_point_id):
         new_estimate_id = request.data.get("new_estimate_id", None)
         estimate_points = EstimatePoint.objects.filter(

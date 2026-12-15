@@ -25,6 +25,7 @@ from .labels import WorkspaceLabelEndpoint, WorkspaceLabelsEndpoint
 from .project_label import WorkspaceProjectLabelEndpoint
 from .session import SessionMixin
 from .workspace_automations import WorkspaceAutomationsEndpoint
+from .workspace_estimates import WorkspaceEstimateEndpoint
 from .workspace_states import WorkspaceStateEndpoint, WorkspaceStatesEndpoint
 
 # v1 route name -> (session route, or None to keep the v1 one; as_view overrides)
@@ -131,6 +132,11 @@ urlpatterns = (
             "workspaces/<str:slug>/majelan/automations/",
             WorkspaceAutomationsEndpoint.as_view(),
             name="workspace-automations",
+        ),
+        path(
+            "workspaces/<str:slug>/majelan/estimate/",
+            WorkspaceEstimateEndpoint.as_view(),
+            name="workspace-estimate-imposed",
         ),
         path(
             "workspaces/<str:slug>/majelan/states/<uuid:state_id>/",
