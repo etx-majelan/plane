@@ -6,7 +6,7 @@ A workspace can impose one set of states on all its projects (INFRA-125, part 1 
 
 - Workspace admins edit the template in Workspace settings > States: add, rename, recolour, move to another group, reorder, mark as default. Each change reaches every project of the workspace (archived ones included) in the same request.
 - Adding a template state links a project state of the same name (case-insensitive) when the project has one, otherwise it creates the state in the project.
-- Deleting a template state is refused while any project still has work items in its copy (archived and draft items count). Otherwise every copy is deleted with it. The default state cannot be deleted.
+- Deleting a template state is refused while any project still has work items in its copy (archived and draft items count), or a [workflow rule](workflow-rules.md) names it. Otherwise every copy is deleted with it. The default state cannot be deleted.
 - A change that would break a project is refused with 400 and the project named: a rename onto the name of another state the project has, or linking a project state that holds work items in another group.
 - A new project gets the template instead of Plane's default states (Triage stays, intake needs it).
 - Once the workspace has a template, project state settings are read-only and link to the workspace page, and the project state routes refuse writes with 400 (`StateViewSet` create, update, mark default, delete; v1 `states/` POST, PATCH, DELETE). A workspace without a template keeps upstream behaviour.

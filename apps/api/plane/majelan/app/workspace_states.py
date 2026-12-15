@@ -11,6 +11,7 @@ from plane.app.permissions import ROLE, allow_permission
 from plane.app.views.base import BaseAPIView
 from plane.db.models import State, Workspace
 from plane.majelan.models import WorkspaceState
+from plane.majelan.workflow_rules import projects_using
 from plane.majelan.workspace_automations import references
 from plane.majelan.workspace_states import GROUPS, Conflict, has_items, set_default, sync_workspace
 from plane.utils.cache import invalidate_cache
@@ -102,6 +103,11 @@ class WorkspaceStateEndpoint(BaseAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         states = State.objects.filter(majelan_template_link__template=template)
+        if projects := projects_using(states.values_list("id", flat=True)):
+            return Response(
+                {"error": f"The state is used by workflow rules, change them first: {', '.join(projects)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if has_items(states):
             return Response(
                 {"error": "The state is not empty, only empty states can be deleted"},
