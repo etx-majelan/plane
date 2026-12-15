@@ -514,6 +514,12 @@
         "description": "Trouvez toutes vos importations précédentes ici et téléchargez-les."
       }
     },
+    "github": {
+      "title": "GitHub",
+      "description": "Reliez branches, pull requests et commits aux éléments de travail et faites avancer leur état. Les états se règlent pour l’espace de travail dans Automatisations ; chaque projet choisit ses dépôts dans ses propres réglages.",
+      "connected": "Connecté à {organization} : {count, plural, one{# dépôt} other{# dépôts}}.",
+      "no_repositories": "L’App GitHub est connectée mais n’a accès à aucun dépôt."
+    },
     "slack": {
       "title": "Slack",
       "description": "Créez des éléments de travail depuis des messages Slack, synchronisez les fils avec les éléments de travail et recevez l'activité de Plane dans Slack.",

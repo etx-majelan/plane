@@ -85,6 +85,10 @@ Plane creates the branch from the repository's default branch, fires Opened, and
 
 Once a pull request is linked to a work item, the App comments on it with "Linked work items in Plane:" and one line per work item (key and title, linked to the work item), the ones the pull request can move first. The App edits that comment when links change, and it reads "No linked work items in Plane." once every link is gone.
 
+## Workspace settings
+
+Workspace settings > Integrations (admins and members) shows the GitHub organization the App is connected to and the number of repositories it reaches, or says that GitHub is not configured. Its Configure button opens Workspace settings > Automations, where admins can set one state mapping for every project ([workspace-states.md](workspace-states.md)).
+
 ## Project settings
 
 Project admins configure the integration in Project settings > GitHub; other roles do not see the page.
