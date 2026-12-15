@@ -218,6 +218,7 @@ export const PageWorkItemsControl = observer(function PageWorkItemsControl({ pag
             </DialogBody>
           </DialogMain>
           <DialogActions>
+            <Button variant="secondary" size="sm" stretch="auto" onClick={() => setIsOpen(false)} label={t("close")} />
             {(data.state === "ready" || data.state === "failed") && (
               <Button
                 variant="secondary"
@@ -237,15 +238,6 @@ export const PageWorkItemsControl = observer(function PageWorkItemsControl({ pag
                 disabled={!chosen.length || isSubmitting}
                 loading={isSubmitting}
                 label={t("page_work_items.create", { count: chosen.length })}
-              />
-            )}
-            {data.state !== "ready" && (
-              <Button
-                variant="secondary"
-                size="sm"
-                stretch="auto"
-                onClick={() => setIsOpen(false)}
-                label={t("close")}
               />
             )}
           </DialogActions>
