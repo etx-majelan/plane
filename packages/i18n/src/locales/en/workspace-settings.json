@@ -514,6 +514,12 @@
         "description": "Find all your previous imports here and download them."
       }
     },
+    "github": {
+      "title": "GitHub",
+      "description": "Link branches, pull requests and commits to work items and move them through their states. Automations set the states for the workspace; each project picks its repositories in its own settings.",
+      "connected": "Connected to {organization}: {count, plural, one{# repository} other{# repositories}}.",
+      "no_repositories": "The GitHub App is connected but has no repository."
+    },
     "slack": {
       "title": "Slack",
       "description": "Create work items from Slack messages, sync threads with work items and get Plane activity in Slack.",
