@@ -110,6 +110,8 @@ ATTRIBUTES = {
         "data-emoji-url",
         "data-logo-in-use",
         "data-block-type",
+        # page comment marks (majelanX)
+        "data-comment-thread-id",
     },
     "a": {"href", "target"},
     # editor node/tag attributes

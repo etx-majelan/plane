@@ -65,6 +65,7 @@ export enum AdminCommand {
   FORCE_CLOSE = "force_close",
   HEALTH_CHECK = "health_check",
   RESTART_DOCUMENT = "restart_document",
+  APPLY_UPDATE = "apply_update",
 }
 
 /**
@@ -89,9 +90,19 @@ export interface HealthCheckCommandData {
 }
 
 /**
+ * Apply update command data structure: a change already saved by the API, for the copies open in editors
+ */
+export interface ApplyUpdateCommandData {
+  command: AdminCommand.APPLY_UPDATE;
+  docId: string;
+  /** Yjs update, base64 */
+  update: string;
+}
+
+/**
  * Union type for all admin commands
  */
-export type AdminCommandData = ForceCloseCommandData | HealthCheckCommandData;
+export type AdminCommandData = ForceCloseCommandData | HealthCheckCommandData | ApplyUpdateCommandData;
 
 /**
  * Client force close message structure (sent to clients via sendStateless)
