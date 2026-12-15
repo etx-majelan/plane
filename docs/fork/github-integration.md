@@ -6,7 +6,7 @@ The code lives in `apps/api/plane/majelan/github/` (webhook, linking, automation
 
 ## Linking work items to code
 
-A key is a project identifier, a dash and a work item number, such as `PROJ-12`. Case does not matter (`proj-12` works), but the key must stand apart from the text around it: `feat/PROJ-12-login` works, `feat_PROJ-12` does not. Keys resolve in one workspace, `MX_GITHUB_WORKSPACE_SLUG`, and a key that matches no work item there is ignored. Work items imported from Jira also answer to their Jira key.
+A key is a project identifier, a dash and a work item number, such as `PROJ-12`. Case does not matter (`proj-12` works), but the key must stand apart from the text around it: `feat/PROJ-12-login` works, `feat_PROJ-12` does not. Keys resolve in one workspace, `MX_GITHUB_WORKSPACE_SLUG`, and a key that matches no work item there is ignored. Work items imported from Jira also answer to their Jira key. A work item moved to another project keeps answering to its old key (`PROJ-12` still reaches it as `MOBILE-40`), so branches and pull requests named before the move keep moving it; page titles resolve keys the same way.
 
 | Where the key is written | What it links                                   | Can move the work item |
 | ------------------------ | ----------------------------------------------- | ---------------------- |
@@ -60,7 +60,7 @@ When a repository has had no production deployment in the last 90 days, Plane as
 
 Every work item has a Development section after its attachments, on the full page and in the peek view. Guests do not see it. It shows:
 
-- the pull requests, each with its state (Draft, Open, Approved, Merged, Closed), the result of its checks, its commit count and each reviewer's status;
+- the pull requests, each with its state (Draft, Open, Approved, Merged, Closed), the result of its checks, its commit count and each reviewer's status. The checks result turns red only when a check the base branch requires (branch protection or ruleset) fails, and each such check shows by name, as "lint failing"; a failing optional check does not count. The result is recomputed on each check suite event and cleared when a new commit is pushed;
 - the branches still present in the repository that have no pull request yet (a branch with a pull request shows as that pull request);
 - the commits whose message carries the key;
 - the environments the change has reached. GitHub marks a deployment successful when its job ends, which for a GitOps deployment can come before the new version runs.
@@ -102,7 +102,7 @@ The module is off while `MX_GITHUB_APP_ID` is unset. The API reads:
 | `MX_GITHUB_LINK_ONLY_REPOSITORIES`                              | Optional: comma-separated `owner/repo` names that link without moving work items |
 | `MX_GITHUB_PRODUCTION_ENV_REGEX`, `MX_GITHUB_STAGING_ENV_REGEX` | Optional: the environment names that count as production and staging             |
 
-The App needs the repository permissions Contents and Pull requests (read and write), Checks, Deployments and Metadata (read), and the events Create, Delete, Push, Pull request, Pull request review, Check suite and Deployment status. Its webhook URL is `https://<Plane host>/api/majelan/github/webhook/`.
+The App needs the repository permissions Contents and Pull requests (read and write), Checks, Deployments and Metadata (read), and the events Create, Delete, Push, Pull request, Pull request review, Check suite and Deployment status. Its webhook URL is `https://<Plane host>/api/majelan/github/webhook/`. Required checks are read through the GraphQL API with the same installation token. A required check that reports as a commit status rather than a check run needs Commit statuses (read) to be seen, and is only refreshed when a check suite event arrives for the same commit.
 
 ## Operations
 

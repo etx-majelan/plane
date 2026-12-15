@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from slack_sdk import WebClient
 
 from plane.db.models import Cycle, Issue, IssueAssignee, Module, Page, Project, ProjectMember
+from plane.majelan.github.keys import resolve_keys
 from plane.majelan.progress import progress
 from plane.majelan.slack import escape, reply
 from plane.majelan.slack.cards import button, work_item_blocks
@@ -80,7 +81,12 @@ def find(kind: str, params: dict, user, workspace_slug: str):
         issues = readable_issues(user, workspace_slug).select_related("project", "workspace", "state")
         if params.get("id"):
             return issues.filter(pk=params["id"], project_id=params["project"]).first()
-        return issues.filter(project__identifier__iexact=params["identifier"], sequence_id=params["sequence"]).first()
+        issue = issues.filter(project__identifier__iexact=params["identifier"], sequence_id=params["sequence"]).first()
+        if issue is None:
+            # The old key of a moved work item (INFRA-133)
+            moved = resolve_keys(workspace_slug, [f"{params['identifier']}-{params['sequence']}"])
+            issue = issues.filter(pk__in=[moved_issue.id for moved_issue in moved.values()]).first()
+        return issue
     projects = readable_projects(user, workspace_slug).filter(pk=params["project"])
     if kind == "project":
         return projects.select_related("project_lead").first()

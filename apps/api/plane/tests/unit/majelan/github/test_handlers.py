@@ -8,6 +8,7 @@ import pytest
 from django.utils import timezone
 
 from plane.majelan.github.automation import advance
+from plane.majelan.github.client import GithubError
 from plane.majelan.github.config import get_config
 from plane.majelan.github.handlers import HANDLERS
 from plane.majelan.github.models import GitBranch, GitCommit, GitPullRequest, GitRepository, GitWorkItemLink
@@ -210,30 +211,59 @@ def test_push_stores_unknown_keyed_branch(issues):
 
 def test_new_head_resets_checks(issues):
     handle("pull_request", pr_event("opened", title="MJP-1"))
-    GitPullRequest.objects.update(checks_conclusion="success")
+    GitPullRequest.objects.update(checks_conclusion="failure", failing_required_checks=["lint"])
     handle("pull_request", pr_event("synchronize", title="MJP-1", head_sha="b" * 40, updated_at=later(5)))
     pr = GitPullRequest.objects.get()
-    assert (pr.head_sha, pr.checks_conclusion) == ("b" * 40, None)
+    assert (pr.head_sha, pr.checks_conclusion, pr.failing_required_checks) == ("b" * 40, None, [])
+
+
+def run(name, status="COMPLETED", conclusion="SUCCESS", required=False):
+    return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion, "isRequired": required}
+
+
+def rollup(*contexts):
+    commit = {"commit": {"statusCheckRollup": {"contexts": {"nodes": list(contexts)}}}}
+    return {"data": {"repository": {"pullRequest": {"commits": {"nodes": [commit]}}}}}
+
+
+def check_suite_event():
+    return {"action": "completed", "check_suite": {"head_sha": "a" * 40}, "repository": payloads.repo()}
 
 
 @pytest.mark.parametrize(
-    "suites, conclusion",
+    "contexts, expected",
     [
-        ([("completed", "success", 1), ("in_progress", None, 1)], "pending"),
-        ([("completed", "success", 1), ("completed", "failure", 1)], "failure"),
-        ([("completed", "success", 1), ("queued", None, 0)], "success"),
+        ([run("lint", conclusion="FAILURE", required=True), run("sonar", conclusion="FAILURE")], ("failure", ["lint"])),
+        ([run("lint", required=True), run("sonar", conclusion="FAILURE")], ("success", [])),
+        ([run("lint", status="IN_PROGRESS", conclusion=None, required=True)], ("pending", [])),
+        (
+            [{"__typename": "StatusContext", "context": "ci/legacy", "state": "ERROR", "isRequired": True}],
+            ("failure", ["ci/legacy"]),
+        ),
     ],
 )
-def test_check_suite_aggregates(issues, gh, suites, conclusion):
+def test_check_suite_stores_failing_required_checks(issues, gh, contexts, expected):
     handle("pull_request", pr_event("opened", title="MJP-1"))
-    gh.return_value.json.return_value = {
-        "check_suites": [
-            {"status": status, "conclusion": result, "latest_check_runs_count": runs} for status, result, runs in suites
-        ]
-    }
-    handle(
-        "check_suite",
-        {"action": "completed", "check_suite": {"head_sha": "a" * 40}, "repository": payloads.repo()},
-    )
-    assert gh.call_args.args[:2] == ("GET", f"/repos/example-org/app/commits/{'a' * 40}/check-suites")
-    assert GitPullRequest.objects.get().checks_conclusion == conclusion
+    gh.return_value.json.return_value = rollup(*contexts)
+    handle("check_suite", check_suite_event())
+    assert gh.call_args.args[:2] == ("POST", "/graphql")
+    assert gh.call_args.kwargs["json"]["variables"] == {"owner": "example-org", "name": "app", "number": 1}
+    pr = GitPullRequest.objects.get()
+    assert (pr.checks_conclusion, pr.failing_required_checks) == expected
+
+
+def test_check_suite_clears_failure_once_the_check_passes(issues, gh):
+    handle("pull_request", pr_event("opened", title="MJP-1"))
+    gh.return_value.json.return_value = rollup(run("lint", conclusion="FAILURE", required=True))
+    handle("check_suite", check_suite_event())
+    gh.return_value.json.return_value = rollup(run("lint", required=True))
+    handle("check_suite", check_suite_event())
+    pr = GitPullRequest.objects.get()
+    assert (pr.checks_conclusion, pr.failing_required_checks) == ("success", [])
+
+
+def test_check_suite_graphql_errors_raise(issues, gh):
+    handle("pull_request", pr_event("opened", title="MJP-1"))
+    gh.return_value.json.return_value = {"errors": [{"message": "boom"}]}
+    with pytest.raises(GithubError):
+        handle("check_suite", check_suite_event())

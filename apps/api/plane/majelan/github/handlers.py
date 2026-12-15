@@ -23,7 +23,23 @@ from plane.utils.exception_logger import log_exception
 HANDLERS: dict[str, Callable[[GithubConfig, dict], None]] = {}
 
 REVIEW_STATES = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")
-FAILED_CHECKS = ("failure", "timed_out", "cancelled", "action_required")
+FAILED_RUN_CONCLUSIONS = ("FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE")
+FAILED_STATUS_STATES = ("FAILURE", "ERROR")
+# isRequired answers for the base branch's branch protection and rulesets alike.
+# shortcut: reads the first 100 checks only; paginate if a repository ever runs more.
+CHECKS_QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+        __typename
+        ... on CheckRun { name status conclusion isRequired(pullRequestNumber: $number) }
+        ... on StatusContext { context state isRequired(pullRequestNumber: $number) }
+      } } } } } }
+    }
+  }
+}
+"""
 
 
 def handles(event):
@@ -121,6 +137,7 @@ def sync_pull_request(config: GithubConfig, payload: dict) -> GitPullRequest | N
             return stored
         if stored.head_sha != fields["head_sha"]:
             stored.checks_conclusion = None
+            stored.failing_required_checks = []
         for name, value in fields.items():
             setattr(stored, name, value)
         stored.save()
@@ -276,14 +293,22 @@ def on_push(config: GithubConfig, payload: dict):
         link(issue_ids, automation=False, commit=stored)
 
 
-def checks_conclusion(suites: list[dict]) -> str:
-    # Suites of apps that never create a run stay queued forever.
-    suites = [suite for suite in suites if suite.get("latest_check_runs_count", 1)]
-    if any(suite["status"] == "completed" and suite["conclusion"] in FAILED_CHECKS for suite in suites):
-        return GitPullRequest.Checks.FAILURE
-    if any(suite["status"] != "completed" for suite in suites):
-        return GitPullRequest.Checks.PENDING
-    return GitPullRequest.Checks.SUCCESS
+def pull_request_checks(contexts: list[dict]) -> tuple[str, list[str]]:
+    """The checks conclusion and the failing required check names; a failing optional check counts as done"""
+    failing, pending = set(), False
+    for context in contexts:
+        if context["__typename"] == "CheckRun":
+            name, done = context["name"], context["status"] == "COMPLETED"
+            failed = context.get("conclusion") in FAILED_RUN_CONCLUSIONS
+        else:
+            name, done = context["context"], context["state"] not in ("PENDING", "EXPECTED")
+            failed = context["state"] in FAILED_STATUS_STATES
+        pending = pending or not done
+        if failed and context["isRequired"]:
+            failing.add(name)
+    if failing:
+        return GitPullRequest.Checks.FAILURE, sorted(failing)
+    return (GitPullRequest.Checks.PENDING if pending else GitPullRequest.Checks.SUCCESS), []
 
 
 @handles("check_suite")
@@ -291,9 +316,19 @@ def on_check_suite(config: GithubConfig, payload: dict):
     if payload.get("action") not in ("requested", "rerequested", "completed"):
         return
     sha = payload["check_suite"]["head_sha"]
-    pull_requests = GitPullRequest.objects.filter(repository__github_id=payload["repository"]["id"], head_sha=sha)
-    if not pull_requests.exists():
-        return
-    full_name = payload["repository"]["full_name"]
-    suites = client.gh("GET", f"/repos/{full_name}/commits/{sha}/check-suites", config=config).json()
-    pull_requests.update(checks_conclusion=checks_conclusion(suites.get("check_suites", [])))
+    pull_requests = GitPullRequest.objects.filter(
+        repository__github_id=payload["repository"]["id"], head_sha=sha
+    ).select_related("repository")
+    for pull_request in pull_requests:
+        owner, name = pull_request.repository.full_name.split("/", 1)
+        variables = {"owner": owner, "name": name, "number": pull_request.number}
+        data = client.gh("POST", "/graphql", config=config, json={"query": CHECKS_QUERY, "variables": variables}).json()
+        if data.get("errors"):
+            raise client.GithubError(200, data["errors"])
+        commits = data["data"]["repository"]["pullRequest"]["commits"]["nodes"]
+        rollup = commits[0]["commit"]["statusCheckRollup"] if commits else None
+        conclusion, failing = pull_request_checks(rollup["contexts"]["nodes"] if rollup else [])
+        # The head may have moved since the lookup: its own event reset the checks.
+        GitPullRequest.objects.filter(pk=pull_request.pk, head_sha=sha).update(
+            checks_conclusion=conclusion, failing_required_checks=failing
+        )

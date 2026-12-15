@@ -11,6 +11,7 @@ import { getValidKeysFromObject } from "@plane/utils";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useTimeLineRelationOptions } from "@/components/relations";
 import { IssueTypeActivity } from "@/components/majelan/epics/type-activity";
+import { IssueMoveActivity } from "@/components/majelan/move-activity";
 // local components
 import {
   IssueDefaultActivity,
@@ -91,6 +92,8 @@ export const IssueActivityItem = observer(function IssueActivityItem(props: TIss
       return <IssueArchivedAtActivity {...componentDefaultProps} />;
     case "type":
       return <IssueTypeActivity {...componentDefaultProps} />;
+    case "project":
+      return <IssueMoveActivity {...componentDefaultProps} />;
     case "intake":
     case "inbox":
       return <IssueInboxActivity {...componentDefaultProps} />;

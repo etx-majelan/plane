@@ -88,6 +88,11 @@ function PullRequestRow({ pullRequest: pr }: { pullRequest: TGithubPullRequest }
         )}
       </div>
       <div className="flex flex-wrap gap-x-3 pl-6 text-tertiary">
+        {pr.failing_required_checks.map((name) => (
+          <span key={name} className="text-danger-primary">
+            {t("development.checks.failing", { name })}
+          </span>
+        ))}
         {reviewers.length > 0 && <span>{reviewers.join(", ")}</span>}
         <span>{t("development.commits_count", { count: pr.commits_count })}</span>
       </div>

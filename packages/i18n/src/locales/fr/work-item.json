@@ -465,7 +465,8 @@
     "checks": {
       "success": "Vérifications réussies",
       "failure": "Vérifications en échec",
-      "pending": "Vérifications en cours"
+      "pending": "Vérifications en cours",
+      "failing": "{name} en échec"
     },
     "review": {
       "approved": "approuvé",
@@ -497,5 +498,14 @@
     "title": "Pages",
     "drives": "Fait avancer cet élément de travail",
     "untitled": "Sans titre"
+  },
+  "work_item_move": {
+    "action": "Déplacer vers un projet",
+    "title": "Déplacer {key} vers un autre projet",
+    "description": "L'élément de travail reçoit une clé dans le nouveau projet ; son ancienne clé l'ouvre toujours. Cycles, modules et estimation sont retirés, étiquettes et état sont repris par leur nom.",
+    "placeholder": "Choisir un projet",
+    "submit": "Déplacer",
+    "moved": "Déplacé vers {key}",
+    "failed": "L'élément de travail n'a pas pu être déplacé."
   }
 }

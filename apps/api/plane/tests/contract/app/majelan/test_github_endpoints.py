@@ -135,6 +135,7 @@ def test_development_lists_linked_objects(session_client, issue):
         "automation": True,
     }
     assert pull_request["requested_reviewers"] == ["bob"]
+    assert pull_request["failing_required_checks"] == []
     assert [(b["name"], b["repository"], b["automation"]) for b in data["branches"]] == [
         ("MJP-1-other", "example-org/app", True)
     ]

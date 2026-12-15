@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('db', '0125_reset_project_deploy_board_identity'),
-        ('majelan', '0008_slack_posted_messages'),
+        ('majelan', '0009_github_failing_required_checks'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
