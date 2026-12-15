@@ -13,6 +13,7 @@ from plane.app.views.base import BaseAPIView
 from plane.db.models import Issue, Project, State
 from plane.majelan.github import client
 from plane.majelan.github.automation import EVENTS, advance, effective_mapping
+from plane.majelan.workspace_automations import GITHUB, IMPOSED, imposed
 from plane.majelan.github.branch_names import branch_suffix, is_valid_branch_name
 from plane.majelan.github.config import GithubConfig, get_config
 from plane.majelan.github.handlers import is_link_only, link, upsert_repository
@@ -212,6 +213,7 @@ def project_settings(project: Project) -> dict:
     return {
         "repository_ids": sorted(stored.repositories.values_list("github_id", flat=True)) if stored else [],
         "state_mapping": effective_mapping(project),
+        "state_mapping_imposed": imposed(project.workspace_id, GITHUB),
     }
 
 
@@ -230,6 +232,8 @@ class ProjectSettingsEndpoint(BaseAPIView):
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
         data = request.data if isinstance(request.data, dict) else {}
         mapping, repository_ids = data.get("state_mapping"), data.get("repository_ids")
+        if mapping is not None and imposed(project.workspace_id, GITHUB):
+            return bad_request(IMPOSED)
         if mapping is not None:
             error = validate_state_mapping(project, mapping, EVENTS, "automation events")
             if error:

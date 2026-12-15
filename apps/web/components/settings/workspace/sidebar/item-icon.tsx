@@ -13,6 +13,7 @@ import {
   LabelsOutline,
   MembersOutline,
   StateOutline,
+  TriggerOutline,
   WebhooksOutline,
 } from "@makeplane/propel/icons";
 // plane imports
@@ -28,4 +29,5 @@ export const WORKSPACE_SETTINGS_ICONS: Record<TWorkspaceSettingsTabs, IconGlyph 
   integrations: IntegrationsOutline,
   labels: LabelsOutline,
   states: StateOutline,
+  automations: TriggerOutline,
 };

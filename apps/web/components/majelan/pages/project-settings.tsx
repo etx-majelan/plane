@@ -12,6 +12,7 @@ import { useTranslation } from "@plane/i18n";
 import type { TPageStatusSettings } from "@plane/types";
 // components
 import { StateMappingList } from "@/components/majelan/state-mapping-list";
+import { ImposedAutomationsNotice } from "@/components/majelan/workspace-automations";
 // services
 import type { TMajelanServiceError } from "@/services/majelan/error";
 import { PageStatusService, pageStatusSettingsKey } from "@/services/majelan/page-status.service";
@@ -58,14 +59,18 @@ export const ProjectPageStatusSettings = observer(function ProjectPageStatusSett
     );
 
   return (
-    <StateMappingList
-      projectId={projectId}
-      keys={PAGE_STATUSES}
-      mapping={settings.state_mapping}
-      onChange={(mapping) => void update({ state_mapping: mapping })}
-      label={(status) => t(`page_status.${status}`)}
-      hint={(status) => t(`project_settings.page_status.hints.${status}`)}
-      noChangeLabel={t("project_settings.page_status.no_change")}
-    />
+    <>
+      {settings.imposed && <ImposedAutomationsNotice workspaceSlug={workspaceSlug} />}
+      <StateMappingList
+        projectId={projectId}
+        disabled={settings.imposed}
+        keys={PAGE_STATUSES}
+        mapping={settings.state_mapping}
+        onChange={(mapping) => void update({ state_mapping: mapping })}
+        label={(status) => t(`page_status.${status}`)}
+        hint={(status) => t(`project_settings.page_status.hints.${status}`)}
+        noChangeLabel={t("project_settings.page_status.no_change")}
+      />
+    </>
   );
 });

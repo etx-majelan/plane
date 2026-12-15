@@ -14,6 +14,7 @@ from django.db import transaction
 from plane.db.models import Issue, State, User
 from plane.majelan.api.epics import track_as
 from plane.majelan.github.models import GitProjectSettings
+from plane.majelan.workspace_automations import GITHUB, project_mapping
 
 EVENTS = ("opened", "review_requested", "changes_requested", "approved", "merged", "staging", "production")
 # The only backward moves, following review rounds: event -> the event whose mapped state it may leave.
@@ -51,6 +52,9 @@ def default_mapping(project) -> dict[str, str | None]:
 
 
 def effective_mapping(project) -> dict[str, str | None]:
+    imposed = project_mapping(project, GITHUB, EVENTS)
+    if imposed is not None:
+        return imposed
     stored = GitProjectSettings.objects.filter(project=project).values_list("state_mapping", flat=True).first() or {}
     return {**default_mapping(project), **{event: stored[event] for event in EVENTS if event in stored}}
 

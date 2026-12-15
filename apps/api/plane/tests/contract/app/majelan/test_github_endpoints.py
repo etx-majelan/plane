@@ -20,6 +20,7 @@ from plane.majelan.github.models import (
     GitWorkItemLink,
     GitWorkItemStage,
 )
+from plane.majelan.workspace_automations import GITHUB, set_mapping
 from plane.tests.contract.api.majelan.conftest import foreign_project  # noqa: F401
 from plane.tests.unit.majelan.github.conftest import gh, github_env, paginate, private_key_pem  # noqa: F401
 
@@ -240,6 +241,7 @@ def test_settings_defaults(session_client, project, states, github):  # noqa: F8
             "staging": None,
             "production": str(states["completed"].id),
         },
+        "state_mapping_imposed": False,
     }
 
 
@@ -269,6 +271,15 @@ def test_settings_patch_rejects_other_project_state(session_client, project, oth
     assert session_client.get(url).json()["state_mapping"]["merged"] is None
 
 
+def test_settings_mapping_imposed_by_workspace(session_client, project, states, github):  # noqa: F811
+    set_mapping(project.workspace, GITHUB, ("opened",), {"opened": None})
+    url = settings_url(project)
+    assert session_client.get(url).json()["state_mapping_imposed"] is True
+    response = session_client.patch(url, {"state_mapping": {"opened": None}}, format="json")
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert session_client.patch(url, {"repository_ids": [1]}, format="json").status_code == status.HTTP_200_OK
+
+
 def test_settings_patch_roundtrip(session_client, project, states, github):  # noqa: F811
     url = settings_url(project)
     body = {"repository_ids": [1], "state_mapping": {"merged": str(states["completed"].id), "opened": None}}
@@ -287,6 +298,7 @@ def test_settings_patch_roundtrip(session_client, project, states, github):  # n
             "staging": None,
             "production": str(states["completed"].id),
         },
+        "state_mapping_imposed": False,
     }
     assert response.json() == expected
     assert session_client.get(url).json() == expected

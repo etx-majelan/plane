@@ -578,6 +578,20 @@
       "imposed": "Ce workspace définit les états de tous les projets, ils ne se modifient donc pas ici.",
       "open_settings": "Ouvrir les états du workspace"
     },
+    "automations": {
+      "description": "Tous les projets du workspace suivent ces réglages. Un état choisi ici est l'état du workspace, et chaque projet utilise sa propre copie.",
+      "needs_states": "Définissez d'abord les états du workspace : ces réglages s'y réfèrent.",
+      "not_set": "Pas encore défini : chaque projet garde son propre mapping. La première modification ici définit le mapping complet pour tous les projets.",
+      "off": "Désactivé",
+      "page_status": {
+        "title": "Statut de page",
+        "description": "L'état vers lequel chaque statut de page déplace les work items nommés dans le titre de la page."
+      },
+      "close_state_hint": "Tant qu'aucun état n'est choisi, chaque projet utilise son premier état annulé.",
+      "first_cancelled": "Premier état annulé",
+      "imposed": "Ce workspace définit ce réglage pour tous les projets, il ne se modifie donc pas ici.",
+      "open_settings": "Ouvrir les automatisations du workspace"
+    },
     "project_label": {
       "title": "Vocabulaire de l'espace de travail",
       "description": "Le mot que l'application affiche partout à la place de {singular} et {plural}, en anglais et en français. Laissez une langue vide pour garder son mot par défaut. Le mot français doit être un nom masculin commençant par une consonne, car les articles ne sont pas adaptés.",

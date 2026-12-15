@@ -578,6 +578,20 @@
       "imposed": "This workspace sets the states of every project, so they cannot be changed here.",
       "open_settings": "Open the workspace states"
     },
+    "automations": {
+      "description": "Every project of the workspace follows these settings. A state picked here is the workspace state, and each project uses its own copy of it.",
+      "needs_states": "Set the workspace states first: these settings point at them.",
+      "not_set": "Not set yet: each project keeps its own mapping. The first change here sets the whole mapping for every project.",
+      "off": "Off",
+      "page_status": {
+        "title": "Page status",
+        "description": "The state each page status moves the work items named in the page title to."
+      },
+      "close_state_hint": "Until a state is picked, each project uses its first cancelled state.",
+      "first_cancelled": "First cancelled state",
+      "imposed": "This workspace sets this for every project, so it cannot be changed here.",
+      "open_settings": "Open the workspace automations"
+    },
     "project_label": {
       "title": "Workspace vocabulary",
       "description": "The word the app shows everywhere in place of {singular} and {plural}, in English and French. Leave a language empty to keep its default word. The French word should be a masculine noun starting with a consonant, as articles are not adapted.",
