@@ -8,6 +8,7 @@ from plane.app.permissions import ROLE, allow_permission
 from plane.app.views.base import BaseAPIView
 from plane.db.models import Issue
 from plane.majelan.discovery import status, turn_off, turn_on
+from plane.majelan import epic_month
 
 
 class EpicDiscoveryEndpoint(BaseAPIView):
@@ -24,3 +25,18 @@ class EpicDiscoveryEndpoint(BaseAPIView):
     def post(self, request, slug, project_id, issue_id):
         epic = self.epic(slug, project_id, issue_id)
         return Response(turn_on(epic, request.user) if request.data.get("enabled") else turn_off(epic))
+
+
+class EpicTargetMonthEndpoint(EpicDiscoveryEndpoint):
+    """The epic's target month (INFRA-127), with the quarter and the monthly cycle it falls in"""
+
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
+    def get(self, request, slug, project_id, issue_id):
+        return Response(epic_month.status(self.epic(slug, project_id, issue_id)))
+
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
+    def post(self, request, slug, project_id, issue_id):
+        month = request.data.get("month")
+        if month is not None and not epic_month.is_month(month):
+            return Response({"month": "Expected YYYY-MM or null"}, status=400)
+        return Response(epic_month.set_month(self.epic(slug, project_id, issue_id), month))

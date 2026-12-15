@@ -10,6 +10,8 @@ from plane.api.serializers.base import BaseSerializer
 from plane.db.models import Issue, IssueType, WorkspaceMember
 from plane.db.models.issue_type import ProjectIssueType
 from plane.majelan.models import Initiative, InitiativeLabel, InitiativeLabelAssociation
+from plane.majelan import epic_month
+from plane.majelan.fork_settings import get_setting
 from plane.majelan.progress import progress
 from plane.majelan.visibility import visible_issues, visible_projects
 from plane.utils.content_validator import validate_html_content
@@ -61,9 +63,19 @@ class WorkItemTypeSerializer(BaseSerializer):
 
 class EpicSerializer(IssueSerializer):
     progress = serializers.SerializerMethodField()
+    target_month = serializers.SerializerMethodField()
+    quarter = serializers.SerializerMethodField()
 
     def get_progress(self, obj):
         return progress(Issue.issue_objects.filter(parent=obj))
+
+    def get_target_month(self, obj):
+        # Lists pass every epic's month in the context (epic_month.months) to save a query per epic.
+        months = self.context.get("target_months")
+        return months.get(obj.id) if months is not None else get_setting(obj, epic_month.KEY)
+
+    def get_quarter(self, obj):
+        return epic_month.quarter(obj, self.get_target_month(obj))
 
     def validate_parent(self, parent):
         if parent is not None and parent.type is not None and parent.type.is_epic:

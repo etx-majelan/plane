@@ -83,7 +83,12 @@ export type TV1WorkItem = {
   deleted_at: string | null;
 };
 
-export type TEpicWithProgress = TV1WorkItem & { progress: TProgress };
+// target_month (YYYY-MM) and quarter ("Q1 2027"): INFRA-127
+export type TEpicWithProgress = TV1WorkItem & {
+  progress: TProgress;
+  target_month: string | null;
+  quarter: string | null;
+};
 
 // The fields of the v1 ProjectSerializer the web reads (it returns every Project column).
 export type TV1Project = {

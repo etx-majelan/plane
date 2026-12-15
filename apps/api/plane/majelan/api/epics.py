@@ -18,6 +18,7 @@ from plane.app.permissions import ProjectEntityPermission
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.bgtasks.webhook_task import model_activity
 from plane.db.models import Issue, IssueActivity, Project
+from plane.majelan import epic_month
 from plane.majelan.epic_type import epic_queryset, get_epic_type
 from plane.utils.host import base_host
 from plane.utils.serializers import writable_data
@@ -117,7 +118,13 @@ class EpicListCreateEndpoint(BaseAPIView):
         return self.paginate(
             request=request,
             queryset=visible(request, slug, project_id, epics(slug, project_id)).order_by("-created_at"),
-            on_results=lambda issues: EpicSerializer(issues, many=True, fields=self.fields, expand=self.expand).data,
+            on_results=lambda issues: EpicSerializer(
+                issues,
+                many=True,
+                fields=self.fields,
+                expand=self.expand,
+                context={"target_months": epic_month.months([issue.id for issue in issues])},
+            ).data,
         )
 
     def post(self, request, slug, project_id):

@@ -506,6 +506,16 @@
     "drafting": "Agent drafting the page",
     "error": "The tech discovery could not be updated. Try again."
   },
+  "epic_month": {
+    "title": "Planning",
+    "month": "Target month",
+    "hint": "Plan the epic by month, or with its start and due dates.",
+    "quarter": "Quarter",
+    "cycle": "Cycle",
+    "cycle_missing": "not created yet",
+    "no_quarter": "No quarter",
+    "error": "The target month could not be saved. Try again."
+  },
   "work_item_move": {
     "action": "Move to project",
     "title": "Move {key} to another project",
