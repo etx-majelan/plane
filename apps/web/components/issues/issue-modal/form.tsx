@@ -260,7 +260,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             type_id: getValues<"type_id">("type_id"),
             description_html: data?.description_html ?? "<p></p>",
           });
-          editorRef?.current?.clearEditor();
+          // majelanX: "create more" starts the next item from the template again (INFRA-122)
+          if (!data?.id && data?.description_html) editorRef?.current?.setEditorValue(data.description_html);
+          else editorRef?.current?.clearEditor();
         }
       })
       .catch((error) => {
