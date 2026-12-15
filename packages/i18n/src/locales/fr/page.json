@@ -194,5 +194,17 @@
       "changes_requested": "a demandé des modifications sur votre page",
       "page_approved": "a finalisé la relecture : votre page est maintenant approuvée"
     }
+  },
+  "page_work_items": {
+    "button": "Générer les éléments de travail",
+    "title": "Éléments de travail de cette page",
+    "running": "Un agent IA lit la page et rédige des propositions. Cela prend quelques minutes ; vous pouvez fermer cette fenêtre et revenir.",
+    "ready": "Rien n’est encore créé. Décochez ce dont vous ne voulez pas, ouvrez un titre pour le lire, puis créez le reste en votre nom.",
+    "failed": "L’agent n’a donné aucune proposition utilisable.",
+    "labels": "Étiquettes : {labels}",
+    "again": "Générer à nouveau",
+    "create": "{count, plural, one {Créer # élément de travail} other {Créer # éléments de travail}}",
+    "created": "{count, plural, one {# élément de travail créé} other {# éléments de travail créés}}",
+    "request_failed": "La demande a échoué. Réessayez."
   }
 }

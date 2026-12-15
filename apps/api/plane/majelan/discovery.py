@@ -193,15 +193,21 @@ def poll_draft(item_id: str):
     poll_draft.apply_async((item_id,), countdown=POLL_SECONDS)
 
 
-def draft_html(logs: str) -> str | None:
-    """The sanitized html of the agent's last json block, from the run's result line; None when absent"""
+def json_answer(logs: str) -> dict | None:
+    """The agent's last json block, from the run's result line; None when absent"""
     lines = [line for line in logs.splitlines() if line.startswith('{"status"')]
     try:
         answer = json.loads(lines[-1])["data"]["result"]
-        blocks = JSON_BLOCK.findall(answer) if isinstance(answer, str) else []
-        html = json.loads(blocks[-1])["html"] if blocks else answer["html"]
+        if isinstance(answer, str):
+            answer = json.loads(JSON_BLOCK.findall(answer)[-1])
     except (IndexError, KeyError, TypeError, ValueError):
         return None
+    return answer if isinstance(answer, dict) else None
+
+
+def draft_html(logs: str) -> str | None:
+    """The sanitized html of the agent's answer; None when absent"""
+    html = (json_answer(logs) or {}).get("html")
     valid, _, clean = validate_html_content(html) if isinstance(html, str) else (False, None, None)
     return clean if valid and clean and strip_tags(clean).strip() else None
 
