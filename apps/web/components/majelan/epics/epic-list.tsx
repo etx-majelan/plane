@@ -4,13 +4,14 @@
  * See the LICENSE file for details.
  */
 
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 // plane imports
 import { StateGroupIcon } from "@plane/blocks/icons";
 import { Icon } from "@makeplane/propel/components/icon";
 import { Tooltip } from "@makeplane/propel/components/tooltip";
+import { useTranslation } from "@plane/i18n";
 import type { TEpicWithProgress } from "@plane/types";
 import { generateWorkItemLink } from "@plane/utils";
 // components
@@ -27,6 +28,9 @@ import { EpicService } from "@/services/majelan/epic.service";
 import { getEpicsProgressKey } from "./keys";
 
 const epicService = new EpicService();
+
+// "Q1 2027" sorts as "2027 Q1"; epics without a quarter last.
+const quarterSortKey = (quarter: string | null) => (quarter ? `${quarter.slice(3)} ${quarter.slice(0, 2)}` : "~");
 
 type Props = {
   workspaceSlug: string;
@@ -93,16 +97,35 @@ export const EpicList = observer(function EpicList(props: Props) {
     epicService.listWithProgress(workspaceSlug, projectId)
   );
 
+  const { t } = useTranslation();
+
   if (!epics) return null;
   if (epics.length === 0) return <ProjectEpicsEmptyState />;
 
   // oxlint-disable-next-line unicorn/no-array-sort
   const sortedEpics = [...epics].sort((a, b) => a.sequence_id - b.sequence_id);
+  // Grouped by quarter (INFRA-127) once one epic has one.
+  const quarters = [...new Set(sortedEpics.map((epic) => epic.quarter))];
+  // oxlint-disable-next-line unicorn/no-array-sort
+  const groups = quarters.some(Boolean)
+    ? quarters.sort((a, b) => quarterSortKey(a).localeCompare(quarterSortKey(b)))
+    : [undefined];
 
   return (
     <div className="flex h-full w-full flex-col overflow-y-auto">
-      {sortedEpics.map((epic) => (
-        <EpicListRow key={epic.id} workspaceSlug={workspaceSlug} epic={epic} />
+      {groups.map((quarter) => (
+        <Fragment key={quarter ?? "none"}>
+          {quarter !== undefined && (
+            <div className="sticky top-0 z-[1] border-b border-subtle bg-surface-1 px-6 py-2 text-caption-md-medium text-secondary">
+              {quarter ?? t("epic_month.no_quarter")}
+            </div>
+          )}
+          {sortedEpics
+            .filter((epic) => quarter === undefined || epic.quarter === quarter)
+            .map((epic) => (
+              <EpicListRow key={epic.id} workspaceSlug={workspaceSlug} epic={epic} />
+            ))}
+        </Fragment>
       ))}
     </div>
   );

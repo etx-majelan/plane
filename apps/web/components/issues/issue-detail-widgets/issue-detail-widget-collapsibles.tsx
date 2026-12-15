@@ -13,6 +13,7 @@ import type { TIssueServiceType, TWorkItemWidgets } from "@plane/types";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useTimeLineRelationOptions } from "@/components/relations";
 import { EpicDiscoveryPanel } from "@/components/majelan/epics/discovery-panel";
+import { EpicMonthPanel } from "@/components/majelan/epics/month-panel";
 import { WorkItemDevelopmentPanel } from "@/components/majelan/github/development-panel";
 import { WorkItemPagesPanel } from "@/components/majelan/pages/work-item-pages-panel";
 // local imports
@@ -99,6 +100,9 @@ export const IssueDetailWidgetCollapsibles = observer(function IssueDetailWidget
         issueServiceType={issueServiceType}
       />
       <WorkItemPagesPanel workspaceSlug={workspaceSlug} projectId={projectId} issueId={issueId} />
+      {issueServiceType === EIssueServiceType.EPICS && (
+        <EpicMonthPanel workspaceSlug={workspaceSlug} projectId={projectId} epicId={issueId} disabled={disabled} />
+      )}
       {issueServiceType === EIssueServiceType.EPICS && (
         <EpicDiscoveryPanel workspaceSlug={workspaceSlug} projectId={projectId} epicId={issueId} disabled={disabled} />
       )}

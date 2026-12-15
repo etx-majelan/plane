@@ -506,6 +506,16 @@
     "drafting": "L'agent rédige la page",
     "error": "La discovery technique n'a pas pu être mise à jour. Réessayez."
   },
+  "epic_month": {
+    "title": "Planification",
+    "month": "Mois cible",
+    "hint": "Planifiez l'epic par mois, ou avec ses dates de début et d'échéance.",
+    "quarter": "Trimestre",
+    "cycle": "Cycle",
+    "cycle_missing": "pas encore créé",
+    "no_quarter": "Sans trimestre",
+    "error": "Le mois cible n'a pas pu être enregistré. Réessayez."
+  },
   "work_item_move": {
     "action": "Déplacer vers un projet",
     "title": "Déplacer {key} vers un autre projet",

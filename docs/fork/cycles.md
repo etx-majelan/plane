@@ -14,3 +14,18 @@ The description gives both phases, e.g. `Work: 1-21 Feb. Buffer: 22-28 Feb.` The
 The task owns the cycles it creates through `external_source = "majelan-monthly"` and `external_id = "YYYY-MM"`. It skips a month when another cycle of the project overlaps it (the same rule as the cycle API's date check) and logs it, and it does not recreate a monthly cycle someone deleted. Owner and author: the project lead, else the workspace owner.
 
 Code: `plane/majelan/cycles.py`. Tests: `plane/tests/unit/majelan/test_monthly_cycles.py`, which checks the 2027 dates agreed on 2026-12-14.
+
+## Target month on epics
+
+An epic can be planned by month (INFRA-127). Its Planning section, in the detail page and the peek view, has a target month picker next to the epic's start and due dates, which stay: the team fills one or the other (decision of 2026-12-15). The section shows:
+
+- the quarter, `Q1 2027`, taken from the target month, else from the start date, else from the due date;
+- the project's monthly cycle for that month, linked, or "not created yet" until the daily task creates it (a month's cycle exists from the start of the previous month).
+
+The epic list groups epics by quarter, oldest first, with the epics that have no quarter last, as soon as one epic has a quarter.
+
+Setting the month does not add the epic to the cycle and does not record a history entry. The month is the fork setting `target_month` on the epic (`"YYYY-MM"`, or null once cleared); no migration.
+
+API: `GET` and `POST {"month": "2027-03" | null}` on `/api/workspaces/<slug>/projects/<id>/epics/<epic id>/target-month/` (POST: admins and members; 400 for anything but `YYYY-MM` or null; 404 for a work item that is not an epic), answering `{"month", "quarter", "cycle": {"id", "name"} | null}`. The epic list (`epics-progress/`, and the v1 `epics/` endpoints) carries `target_month` and `quarter` on each epic.
+
+Code: `plane/majelan/epic_month.py`, web `components/majelan/epics/month-panel.tsx` and `epic-list.tsx`. Tests: `plane/tests/contract/app/majelan/test_epic_target_month.py`.
