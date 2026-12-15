@@ -10,6 +10,7 @@ import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { NotAuthorizedView } from "@/components/auth-screens/not-authorized-view";
 import { PageHead } from "@/components/core/page-title";
 import { EstimateRoot } from "@/components/estimates";
+import { ImposedEstimateNotice, useWorkspaceEstimate } from "@/components/majelan/workspace-estimate";
 import { SettingsContentWrapper } from "@/components/settings/content-wrapper";
 // hooks
 import { useProject } from "@/hooks/store/use-project";
@@ -23,6 +24,9 @@ function EstimatesSettingsPage({ params }: Route.ComponentProps) {
   // store
   const { currentProjectDetails } = useProject();
   const { workspaceUserInfo, allowPermissions } = useUserPermissions();
+  // majelanX: the workspace may impose the estimate (INFRA-125)
+  const { data: workspaceEstimate } = useWorkspaceEstimate(workspaceSlug);
+  const imposed = !!workspaceEstimate?.estimate;
 
   // derived values
   const pageTitle = currentProjectDetails?.name ? `${currentProjectDetails?.name} - Estimates` : undefined;
@@ -35,7 +39,11 @@ function EstimatesSettingsPage({ params }: Route.ComponentProps) {
   return (
     <SettingsContentWrapper header={<EstimatesProjectSettingsHeader />}>
       <PageHead title={pageTitle} />
-      <div className={`w-full ${canPerformProjectAdminActions ? "" : "pointer-events-none opacity-60"}`}>
+      {imposed && <ImposedEstimateNotice workspaceSlug={workspaceSlug} />}
+      <div
+        className={`w-full ${canPerformProjectAdminActions && !imposed ? "" : "pointer-events-none opacity-60"}`}
+        inert={imposed}
+      >
         <EstimateRoot workspaceSlug={workspaceSlug} projectId={projectId} isAdmin={canPerformProjectAdminActions} />
       </div>
     </SettingsContentWrapper>

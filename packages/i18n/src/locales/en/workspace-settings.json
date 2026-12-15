@@ -592,6 +592,17 @@
       "imposed": "This workspace sets this for every project, so it cannot be changed here.",
       "open_settings": "Open the workspace automations"
     },
+    "estimates": {
+      "description": "Every project of the workspace uses this estimate system and these points. A change reaches every project at once, and work items keep their estimate.",
+      "not_set": "Not set yet: each project keeps its own estimates. Saving here sets them for every project.",
+      "system": "Estimate system",
+      "add_point": "Add a point",
+      "remove_point": "Remove this point",
+      "save": "Save estimates",
+      "saved": "Estimates saved for every project.",
+      "imposed": "This workspace sets the estimates of every project, so they cannot be changed here.",
+      "open_settings": "Open the workspace estimates"
+    },
     "project_label": {
       "title": "Workspace vocabulary",
       "description": "The word the app shows everywhere in place of {singular} and {plural}, in English and French. Leave a language empty to keep its default word. The French word should be a masculine noun starting with a consonant, as articles are not adapted.",

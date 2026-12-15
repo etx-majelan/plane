@@ -6,6 +6,7 @@
 
 import type { IconGlyph } from "@makeplane/propel/components/icon";
 import {
+  EstimateOutline,
   BillingsOutline,
   BuildingOutline,
   ExportOutline,
@@ -30,4 +31,5 @@ export const WORKSPACE_SETTINGS_ICONS: Record<TWorkspaceSettingsTabs, IconGlyph 
   labels: LabelsOutline,
   states: StateOutline,
   automations: TriggerOutline,
+  estimates: EstimateOutline,
 };

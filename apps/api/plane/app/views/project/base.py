@@ -43,6 +43,7 @@ from plane.db.models import (
 from plane.db.models.intake import IntakeIssueStatus
 from plane.utils.host import base_host
 from plane.majelan.workspace_automations import automations_owned
+from plane.majelan.workspace_estimates import estimate_owned
 from plane.majelan.workspace_states import adopt_template
 from plane.utils.order_queryset import PROJECT_ORDER_BY_ALLOWLIST, sanitize_order_by
 
@@ -316,6 +317,7 @@ class ProjectViewSet(BaseViewSet):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @automations_owned  # majelanX: workspace automations (INFRA-125)
+    @estimate_owned  # majelanX: the workspace estimate (INFRA-125)
     def partial_update(self, request, slug, pk=None):
         # try:
         is_workspace_admin = WorkspaceMember.objects.filter(

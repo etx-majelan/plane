@@ -592,6 +592,17 @@
       "imposed": "Ce workspace définit ce réglage pour tous les projets, il ne se modifie donc pas ici.",
       "open_settings": "Ouvrir les automatisations du workspace"
     },
+    "estimates": {
+      "description": "Tous les projets du workspace utilisent ce système d'estimation et ces points. Une modification s'applique à tous les projets à la fois, et les work items gardent leur estimation.",
+      "not_set": "Pas encore défini : chaque projet garde ses propres estimations. Enregistrer ici les définit pour tous les projets.",
+      "system": "Système d'estimation",
+      "add_point": "Ajouter un point",
+      "remove_point": "Supprimer ce point",
+      "save": "Enregistrer les estimations",
+      "saved": "Estimations enregistrées pour tous les projets.",
+      "imposed": "Ce workspace définit les estimations de tous les projets, elles ne se modifient donc pas ici.",
+      "open_settings": "Ouvrir les estimations du workspace"
+    },
     "project_label": {
       "title": "Vocabulaire de l'espace de travail",
       "description": "Le mot que l'application affiche partout à la place de {singular} et {plural}, en anglais et en français. Laissez une langue vide pour garder son mot par défaut. Le mot français doit être un nom masculin commençant par une consonne, car les articles ne sont pas adaptés.",

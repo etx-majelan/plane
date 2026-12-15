@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from plane.db.models import Issue, Project, State, StateGroup
 from plane.majelan.models import ProjectStateLink, WorkspaceState
 from plane.majelan.workspace_automations import apply_automations
+from plane.majelan.workspace_estimates import apply_estimate
 
 SYNCED = ("name", "description", "color", "group", "sequence")
 GROUPS = tuple(group for group in StateGroup.values if group != StateGroup.TRIAGE.value)
@@ -134,6 +135,7 @@ def sync_workspace(workspace, templates=None):
 
 def adopt_template(project):
     """A new project of a workspace with a template takes its states instead of the defaults"""
+    apply_estimate(project)  # the workspace estimate (INFRA-125 part 3), set with or without states
     templates = list(WorkspaceState.objects.filter(workspace_id=project.workspace_id))
     if not templates:
         return
