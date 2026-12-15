@@ -24,6 +24,8 @@ export type TGithubPullRequest = {
   state: "draft" | "open" | "merged" | "closed";
   approved: boolean;
   checks_conclusion: "success" | "failure" | "pending" | null;
+  /** names of the failing checks the base branch requires */
+  failing_required_checks: string[];
   requested_reviewers: string[];
   /** reviewer login -> latest review state (APPROVED, CHANGES_REQUESTED...) */
   reviews: Record<string, string>;
