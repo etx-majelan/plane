@@ -82,6 +82,9 @@ export const shouldFilterPage = (page: TPage, filters: TPageFilterProps | undefi
     }
   });
   if (filters?.favorites && !page.is_favorite) fallsInFilters = false;
+  // majelan: tags are the page's labels; a page matches when it carries one of them (INFRA-130)
+  if (filters?.labels && filters.labels.length > 0 && !filters.labels.some((id) => page.label_ids?.includes(id)))
+    fallsInFilters = false;
 
   return fallsInFilters;
 };

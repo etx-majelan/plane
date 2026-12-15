@@ -116,8 +116,9 @@ export class ProjectPageStore implements IProjectPageStore {
       (projectId) => {
         if (!projectId) return;
         this.filters.searchQuery = "";
-        // majelan: modules and epics belong to one project
-        if (this.filters.filters) this.filters.filters = { ...this.filters.filters, modules: [], epics: [] };
+        // majelan: modules, epics and labels belong to one project
+        if (this.filters.filters)
+          this.filters.filters = { ...this.filters.filters, modules: [], epics: [], labels: [] };
       }
     );
   }

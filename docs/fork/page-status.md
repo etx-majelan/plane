@@ -11,6 +11,15 @@ A project page has a status: Draft, In review, Changes requested, Approved or Re
 - Each work item has a Pages section, after Development, listing the pages of its project that cite its key and that you can open, with their status. Pages whose title names the work item come first, marked "Moves this work item". Guests do not see the section.
 - The Pages list filters on modules and epics (Filters menu). A page belongs to a module when the module has a link to the page, and to an epic when it cites the epic's key, title or body, as in the epic's Pages section. Pages tied only to the epic's child work items do not match. "Add page" opens the creation form, whose optional Module field adds that link for you.
 
+## Categories and tags
+
+Pages of a project can be filed in categories and tagged (INFRA-130).
+
+- A category is a list of its own, per project, not a parent page. A page has at most one. The page header shows a Category menu next to the status: project admins and members pick the category there, and project admins also create one (type its name in the search and press Enter) or delete the page's current one. Deleting a category keeps its pages, without a category.
+- In the sidebar, under each project's Pages entry, the categories that hold pages you can open are listed as a tree: click a category to show its pages. Pages without a category and archived pages are only in the Pages list.
+- Tags are the project's labels, the ones work items use. The page header shows a Labels menu next to the category, and the Pages list filters on them (Filters menu > Labels; a page matches when it carries one of the selected labels).
+- Neither changes on a locked or archived page. Guests see both menus but cannot change them.
+
 ## What moves, and when
 
 Only a status change moves work items. It moves every work item the title names, in those of the page's projects where you are a member or an admin, to the state the project maps to the new status:

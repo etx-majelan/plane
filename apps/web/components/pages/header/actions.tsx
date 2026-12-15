@@ -16,6 +16,7 @@ import { PageCopyLinkControl } from "./copy-link-control";
 import { PageFavoriteControl } from "./favorite-control";
 import { PageOfflineBadge } from "./offline-badge";
 import { PageLockControl } from "./lock-control";
+import { PageCategoryControl, PageTagsControl } from "@/components/majelan/pages/page-categories";
 import { PageReviewersControl } from "@/components/majelan/pages/reviewers-control";
 import { PageStatusControl } from "@/components/majelan/pages/status-control";
 
@@ -31,6 +32,8 @@ export const PageHeaderActions = observer(function PageHeaderActions(props: Prop
     <div className="flex items-center gap-1">
       <PageArchivedBadge page={page} />
       <PageOfflineBadge page={page} />
+      <PageCategoryControl page={page} />
+      <PageTagsControl page={page} />
       <PageStatusControl page={page} />
       <PageReviewersControl page={page} />
       <PageLockControl page={page} />

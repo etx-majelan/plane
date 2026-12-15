@@ -30,6 +30,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 import { useProjectEpics } from "@/hooks/use-project-epics";
+import { PageCategoryTree } from "@/components/majelan/pages/page-categories";
 
 export type TNavigationItem = {
   name: string;
@@ -206,17 +207,21 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
         if (!hasAccess) return null;
 
         return (
-          <ListItem key={item.key} density="compact">
-            <ListItemLink
-              href={item.href}
-              render={<Link href={item.href} />}
-              onClick={handleProjectClick}
-              aria-current={isActive(item) ? "page" : undefined}
-            >
-              <item.icon className={`size-4 flex-shrink-0 ${item.name === "Intake" ? "stroke-1" : "stroke-[1.5]"}`} />
-              <ListItemLabel>{t(item.i18n_key)}</ListItemLabel>
-            </ListItemLink>
-          </ListItem>
+          <React.Fragment key={item.key}>
+            <ListItem density="compact">
+              <ListItemLink
+                href={item.href}
+                render={<Link href={item.href} />}
+                onClick={handleProjectClick}
+                aria-current={isActive(item) ? "page" : undefined}
+              >
+                <item.icon className={`size-4 flex-shrink-0 ${item.name === "Intake" ? "stroke-1" : "stroke-[1.5]"}`} />
+                <ListItemLabel>{t(item.i18n_key)}</ListItemLabel>
+              </ListItemLink>
+            </ListItem>
+            {/* majelan: page categories as a tree under Pages (INFRA-130) */}
+            {item.key === "pages" && <PageCategoryTree workspaceSlug={workspaceSlug} projectId={project.id} />}
+          </React.Fragment>
         );
       })}
     </>

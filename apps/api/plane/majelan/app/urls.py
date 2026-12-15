@@ -12,6 +12,7 @@ from plane.majelan.slack import settings_views as slack_settings
 from plane.majelan.slack import views as slack
 from plane.majelan.slack.events import SlackEventsEndpoint
 from plane.majelan.slack.urls import urlpatterns as slack_urlpatterns
+from plane.majelan.pages import category_views as categories
 from plane.majelan.pages import comment_views as comments
 from plane.majelan.pages import views as pages
 from plane.majelan.api.urls import urlpatterns as v1_urlpatterns
@@ -189,6 +190,17 @@ urlpatterns = (
         path(P + "pages/<uuid:page_id>/review/", pages.PageReviewEndpoint.as_view(), name="page-review"),
         path(P + "issues/<uuid:issue_id>/pages/", pages.IssuePagesEndpoint.as_view(), name="issue-pages"),
         path(P + "page-status/", pages.PageStatusSettingsEndpoint.as_view(), name="page-status-settings"),
+        path(P + "page-categories/", categories.PageCategoriesEndpoint.as_view(), name="page-categories"),
+        path(
+            P + "page-categories/<uuid:category_id>/",
+            categories.PageCategoryEndpoint.as_view(),
+            name="page-category",
+        ),
+        path(
+            P + "pages/<uuid:page_id>/category/",
+            categories.PageCategoryOfPageEndpoint.as_view(),
+            name="page-category-of-page",
+        ),
         path(P + "pages/<uuid:page_id>/comment-threads/", comments.PageThreadsEndpoint.as_view(), name="page-threads"),
         path(
             P + "pages/<uuid:page_id>/comment-threads/<uuid:thread_id>/",
