@@ -5,7 +5,7 @@
 from django.db.models import Q
 from rest_framework.serializers import ValidationError
 
-from plane.db.models import IssueLabel, Label
+from plane.db.models import IssueLabel, Label, Project
 from plane.db.models.state import StateGroup
 
 LABEL_REQUIRED = "A work item needs at least one label"
@@ -13,7 +13,9 @@ LABEL_REQUIRED = "A work item needs at least one label"
 
 def usable_labels_q(project_id):
     """Labels a work item of the project may carry: the project's own and the workspace's (project NULL)."""
-    return Q(project_id=project_id) | Q(project__isnull=True, workspace__workspace_project__id=project_id)
+    # A subquery: a join on the workspace's projects would return each label once per project
+    workspace = Project.objects.filter(pk=project_id).values("workspace_id")
+    return Q(project_id=project_id) | Q(project__isnull=True, workspace_id__in=workspace)
 
 
 def usable_labels(project_id):

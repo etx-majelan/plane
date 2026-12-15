@@ -29,6 +29,12 @@ export class Redis extends HocuspocusRedis {
 
   constructor() {
     super({ redis: getRedisClient() });
+    // The base class reads every channel as page updates, and fails on the JSON of the admin channel
+    const onPageMessage = this["handleIncomingMessage"];
+    this.sub.off("messageBuffer", onPageMessage);
+    this.sub.on("messageBuffer", async (channel: Buffer, data: Buffer) => {
+      if (channel.toString() !== this.ADMIN_CHANNEL) await onPageMessage(channel, data);
+    });
   }
 
   async onConfigure(payload: onConfigurePayload) {
