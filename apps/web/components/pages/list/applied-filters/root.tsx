@@ -15,6 +15,7 @@ import { replaceUnderscoreIfSnakeCase } from "@plane/utils";
 // components
 import { AppliedDateFilters } from "@/components/common/applied-filters/date";
 import { AppliedMembersFilters } from "@/components/common/applied-filters/members";
+import { AppliedPageTagFilters } from "@/components/majelan/pages/page-categories";
 import { AppliedPageTieFilters, PAGE_TIE_FILTERS } from "@/components/majelan/pages/page-ties";
 
 type Props = {
@@ -74,6 +75,13 @@ export function PageAppliedFiltersList(props: Props) {
               {PAGE_TIE_FILTERS.has(filterKey) && (
                 <AppliedPageTieFilters
                   filterKey={filterKey}
+                  editable={isEditingAllowed}
+                  handleRemove={(val) => handleRemoveFilter(filterKey, val)}
+                  values={Array.isArray(value) ? value : []}
+                />
+              )}
+              {filterKey === "labels" && (
+                <AppliedPageTagFilters
                   editable={isEditingAllowed}
                   handleRemove={(val) => handleRemoveFilter(filterKey, val)}
                   values={Array.isArray(value) ? value : []}

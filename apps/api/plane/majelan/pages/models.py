@@ -93,3 +93,39 @@ class PageComment(BaseModel):
 
     class Meta:
         db_table = "majelan_page_comments"
+
+
+class PageCategory(BaseModel):
+    """A category of a project's pages (INFRA-130): a list of its own, not parent pages"""
+
+    project = models.ForeignKey("db.Project", related_name="majelan_page_categories", on_delete=models.CASCADE)
+    workspace = models.ForeignKey("db.Workspace", related_name="majelan_page_categories", on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+
+    class Meta:
+        db_table = "majelan_page_categories"
+        ordering = ("name",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "name"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="majelan_page_category_unique_name",
+            )
+        ]
+
+
+class PageCategoryPage(BaseModel):
+    """The category of a page; a page without a row has none"""
+
+    page = models.ForeignKey("db.Page", related_name="majelan_category_links", on_delete=models.CASCADE)
+    category = models.ForeignKey(PageCategory, related_name="page_links", on_delete=models.CASCADE)
+
+    class Meta:
+        db_table = "majelan_page_category_pages"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["page"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="majelan_page_category_page_unique",
+            )
+        ]

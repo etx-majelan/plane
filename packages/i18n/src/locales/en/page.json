@@ -128,6 +128,15 @@
   "page_ties": {
     "link_failed": "The page was created but could not be linked to the module."
   },
+  "page_categories": {
+    "label": "Category",
+    "none": "No category",
+    "search": "Search categories",
+    "create_hint": "Press Enter to create “{name}”",
+    "delete": "Delete “{name}”",
+    "delete_confirm": "Delete the category “{name}”? Its pages stay, without a category.",
+    "update_failed": "The page could not be updated."
+  },
   "page_status": {
     "label": "Page status",
     "draft": "Draft",

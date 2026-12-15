@@ -128,6 +128,15 @@
   "page_ties": {
     "link_failed": "La page a été créée, mais n'a pas pu être liée au module."
   },
+  "page_categories": {
+    "label": "Catégorie",
+    "none": "Aucune catégorie",
+    "search": "Rechercher une catégorie",
+    "create_hint": "Appuyez sur Entrée pour créer « {name} »",
+    "delete": "Supprimer « {name} »",
+    "delete_confirm": "Supprimer la catégorie « {name} » ? Ses pages restent, sans catégorie.",
+    "update_failed": "La page n'a pas pu être mise à jour."
+  },
   "page_status": {
     "label": "Statut de la page",
     "draft": "Brouillon",
