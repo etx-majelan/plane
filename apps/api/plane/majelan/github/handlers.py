@@ -34,7 +34,7 @@ CHECKS_QUERY = """
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+      commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes {
         __typename
         ... on CheckRun { name status conclusion isRequired(pullRequestNumber: $number) }
         ... on StatusContext { context state isRequired(pullRequestNumber: $number) }
@@ -328,11 +328,16 @@ def on_check_suite(config: GithubConfig, payload: dict):
         owner, name = pull_request.repository.full_name.split("/", 1)
         variables = {"owner": owner, "name": name, "number": pull_request.number}
         data = client.gh("POST", "/graphql", config=config, json={"query": CHECKS_QUERY, "variables": variables}).json()
-        if data.get("errors"):
-            raise client.GithubError(200, data["errors"])
+        errors = data.get("errors") or []
+        # Without Commit statuses (read), GitHub nulls each commit status and answers the rest.
+        if any(e.get("type") != "FORBIDDEN" or e.get("path", [])[-3:-1] != ["contexts", "nodes"] for e in errors):
+            raise client.GithubError(200, errors)
         commits = data["data"]["repository"]["pullRequest"]["commits"]["nodes"]
         rollup = commits[0]["commit"]["statusCheckRollup"] if commits else None
-        conclusion, failing = pull_request_checks(rollup["contexts"]["nodes"] if rollup else [])
+        contexts = rollup["contexts"]["nodes"] if rollup else []
+        conclusion, failing = pull_request_checks([context for context in contexts if context])
+        if errors and conclusion == GitPullRequest.Checks.SUCCESS and rollup["state"] != "SUCCESS":
+            conclusion = None  # the unreadable status may be a required one that fails
         # The head may have moved since the lookup: its own event reset the checks.
         GitPullRequest.objects.filter(pk=pull_request.pk, head_sha=sha).update(
             checks_conclusion=conclusion, failing_required_checks=failing

@@ -262,6 +262,26 @@ def test_check_suite_clears_failure_once_the_check_passes(issues, gh):
     assert (pr.checks_conclusion, pr.failing_required_checks) == ("success", [])
 
 
+@pytest.mark.parametrize(
+    "state, contexts, expected",
+    [
+        ("SUCCESS", [run("lint", required=True)], ("success", [])),
+        ("FAILURE", [run("lint", conclusion="FAILURE", required=True)], ("failure", ["lint"])),
+        ("FAILURE", [run("lint", required=True)], (None, [])),
+    ],
+)
+def test_check_suite_without_the_commit_statuses_permission(issues, gh, state, contexts, expected):
+    handle("pull_request", pr_event("opened", title="MJP-1"))
+    data = rollup(*contexts, None)
+    data["data"]["repository"]["pullRequest"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] = state
+    path = ["repository", "pullRequest", "commits", "nodes", 0, "commit", "statusCheckRollup", "contexts", "nodes", 1]
+    data["errors"] = [{"type": "FORBIDDEN", "path": path, "message": "Resource not accessible by integration"}]
+    gh.return_value.json.return_value = data
+    handle("check_suite", check_suite_event())
+    pr = GitPullRequest.objects.get()
+    assert (pr.checks_conclusion, pr.failing_required_checks) == expected
+
+
 def test_check_suite_graphql_errors_raise(issues, gh):
     handle("pull_request", pr_event("opened", title="MJP-1"))
     gh.return_value.json.return_value = {"errors": [{"message": "boom"}]}

@@ -108,7 +108,7 @@ The module is off while `MX_GITHUB_APP_ID` is unset. The API reads:
 | `MX_GITHUB_LINK_ONLY_REPOSITORIES`                              | Optional: comma-separated `owner/repo` names that link without moving work items |
 | `MX_GITHUB_PRODUCTION_ENV_REGEX`, `MX_GITHUB_STAGING_ENV_REGEX` | Optional: the environment names that count as production and staging             |
 
-The App needs the repository permissions Contents and Pull requests (read and write), Checks, Deployments and Metadata (read), and the events Create, Delete, Push, Pull request, Pull request review, Check suite and Deployment status. Its webhook URL is `https://<Plane host>/api/majelan/github/webhook/`. Required checks are read through the GraphQL API with the same installation token. A required check that reports as a commit status rather than a check run needs Commit statuses (read) to be seen, and is only refreshed when a check suite event arrives for the same commit.
+The App needs the repository permissions Contents and Pull requests (read and write), Checks, Commit statuses, Deployments and Metadata (read), and the events Create, Delete, Push, Pull request, Pull request review, Check suite and Deployment status. Its webhook URL is `https://<Plane host>/api/majelan/github/webhook/`. Required checks are read through the GraphQL API with the same installation token. A check that reports as a commit status rather than a check run is only refreshed when a check suite event arrives for the same commit. Without Commit statuses (read), Plane works from the check runs alone, and shows no result when they all pass but GitHub's overall state is not a success.
 
 ## Operations
 
