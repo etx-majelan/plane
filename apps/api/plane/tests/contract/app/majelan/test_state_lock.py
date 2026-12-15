@@ -131,3 +131,19 @@ def test_closed_pull_request_frees_the_state(member, issue, states, in_review):
 
     assert state_lock(issue) is None
     assert move(member, issue, states["started"]).status_code == status.HTTP_204_NO_CONTENT
+
+
+def test_key_dropped_from_title_frees_the_state(member, issue, states, in_review):
+    to_review(issue)
+
+    HANDLERS["pull_request"](
+        get_config(),
+        {
+            "action": "edited",
+            "pull_request": payloads.pull_request(title="Add export", updated_at="2026-12-07T10:02:00Z"),
+            "repository": payloads.repo(),
+        },
+    )
+
+    assert state_lock(issue) is None
+    assert move(member, issue, states["started"]).status_code == status.HTTP_204_NO_CONTENT

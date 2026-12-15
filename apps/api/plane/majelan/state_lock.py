@@ -11,12 +11,12 @@ serializers that call check_state_change, so they keep moving the item."""
 from collections.abc import Iterable
 
 from crum import get_current_user
-from django.db.models import F, Q
+from django.db.models import Q
 from rest_framework.serializers import ValidationError
 
 from plane.db.models import Issue, ProjectMember
 from plane.majelan.fork_settings import get_setting, set_setting
-from plane.majelan.github.models import GitPullRequest
+from plane.majelan.github.models import GitPullRequest, GitWorkItemLink
 
 LOCK_KEY = "state_lock"
 ADMIN = 20
@@ -24,16 +24,15 @@ ADMIN = 20
 
 def _github_drives(issue) -> bool:
     """A pull request linked for automation (directly or by its head branch) that is not closed unmerged"""
+    # From the links' own manager, so that a soft-deleted link (key dropped from a title) no longer counts
+    links = GitWorkItemLink.objects.filter(issue=issue, automation=True)
+    heads = Q()
+    for repository_id, name in links.filter(branch__isnull=False).values_list("branch__repository_id", "branch__name"):
+        heads |= Q(repository_id=repository_id, head_ref=name)
+    pull_request_ids = links.filter(pull_request__isnull=False).values("pull_request_id")
     return (
         GitPullRequest.objects.exclude(state=GitPullRequest.State.CLOSED)
-        .filter(
-            Q(links__issue=issue, links__automation=True)
-            | Q(
-                repository__branches__links__issue=issue,
-                repository__branches__links__automation=True,
-                repository__branches__name=F("head_ref"),
-            )
-        )
+        .filter(Q(id__in=pull_request_ids) | heads)
         .exists()
     )
 
