@@ -572,6 +572,12 @@
       "delete_failed": "Le label n'a pas pu être supprimé. Réessayez.",
       "required": "Ajoutez au moins un label."
     },
+    "states": {
+      "description": "Les états utilisés par tous les projets. Chaque projet garde sa propre copie de chaque état, et les modifications faites ici s'appliquent à tous les projets. Un état qui contient encore des work items dans un projet ne peut pas être supprimé.",
+      "empty": "Aucun état de workspace pour l'instant : chaque projet gère ses propres états.",
+      "imposed": "Ce workspace définit les états de tous les projets, ils ne se modifient donc pas ici.",
+      "open_settings": "Ouvrir les états du workspace"
+    },
     "project_label": {
       "title": "Vocabulaire de l'espace de travail",
       "description": "Le mot que l'application affiche partout à la place de {singular} et {plural}, en anglais et en français. Laissez une langue vide pour garder son mot par défaut. Le mot français doit être un nom masculin commençant par une consonne, car les articles ne sont pas adaptés.",

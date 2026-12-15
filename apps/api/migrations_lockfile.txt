@@ -8,4 +8,4 @@ db: 0126_alter_estimate_type
 
 license: 0006_instance_is_current_version_deprecated
 
-majelan: 0012_page_categories
+majelan: 0013_workspace_states

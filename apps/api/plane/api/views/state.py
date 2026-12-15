@@ -16,6 +16,9 @@ from plane.api.serializers import StateSerializer
 from plane.app.permissions import ProjectAdminPermission, ProjectEntityPermission
 from plane.db.models import Issue, State
 from .base import BaseAPIView
+
+# majelanX: a workspace with a state template (INFRA-125) owns its projects' states
+from plane.majelan.workspace_states import workspace_owned
 from plane.utils.openapi import (
     state_docs,
     STATE_ID_PARAMETER,
@@ -83,6 +86,7 @@ class StateListCreateAPIEndpoint(BaseAPIView):
             409: STATE_NAME_EXISTS_RESPONSE,
         },
     )
+    @workspace_owned
     def post(self, request, slug, project_id):
         """Create state
 
@@ -233,6 +237,7 @@ class StateDetailAPIEndpoint(BaseAPIView):
             400: STATE_CANNOT_DELETE_RESPONSE,
         },
     )
+    @workspace_owned
     def delete(self, request, slug, project_id, state_id):
         """Delete state
 
@@ -280,6 +285,7 @@ class StateDetailAPIEndpoint(BaseAPIView):
             409: EXTERNAL_ID_EXISTS_RESPONSE,
         },
     )
+    @workspace_owned
     def patch(self, request, slug, project_id, state_id):
         """Update state
 

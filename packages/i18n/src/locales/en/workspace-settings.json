@@ -572,6 +572,12 @@
       "delete_failed": "The label could not be deleted. Try again.",
       "required": "Add at least one label."
     },
+    "states": {
+      "description": "States every project uses. A project keeps its own copy of each state, and changes made here reach every project. A state that still holds work items in a project cannot be deleted.",
+      "empty": "No workspace states yet: each project manages its own states.",
+      "imposed": "This workspace sets the states of every project, so they cannot be changed here.",
+      "open_settings": "Open the workspace states"
+    },
     "project_label": {
       "title": "Workspace vocabulary",
       "description": "The word the app shows everywhere in place of {singular} and {plural}, in English and French. Leave a language empty to keep its default word. The French word should be a masculine noun starting with a consonant, as articles are not adapted.",
