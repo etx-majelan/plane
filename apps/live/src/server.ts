@@ -21,6 +21,7 @@ import { CONTROLLERS } from "@/controllers";
 import { env } from "@/env";
 // hocuspocus server
 import { HocusPocusServerManager } from "@/hocuspocus";
+import { requireSecretKey } from "@/lib/auth-middleware";
 import { drainCollaborationServer, withinShutdownDeadline } from "@/lib/drain-server";
 // redis
 import { redisManager } from "@/redis";
@@ -65,6 +66,8 @@ export class Server {
     this.app.use(compression({ level: env.COMPRESSION_LEVEL, threshold: env.COMPRESSION_THRESHOLD }));
     // Logging middleware
     this.app.use(loggerMiddleware);
+    // Page documents are larger than the default 100kb. Before the global parser, and only for callers with the secret.
+    this.app.use(`${env.LIVE_BASE_PATH}/page-content`, requireSecretKey, express.json({ limit: "25mb" }));
     // Body parsing middleware
     this.app.use(express.json());
     this.app.use(express.urlencoded({ extended: true }));

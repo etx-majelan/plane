@@ -19,6 +19,7 @@ export const {
   getBinaryDataFromDocumentEditorHTMLString,
   getAllDocumentFormatsFromRichTextEditorBinaryData,
   getAllDocumentFormatsFromDocumentEditorBinaryData,
+  updateDocumentEditorBinaryData,
   convertHTMLDocumentToAllFormats,
   extractTextFromHTML,
 } = createDocumentCodecs({ generateHTML, generateJSON });

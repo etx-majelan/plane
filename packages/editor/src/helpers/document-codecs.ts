@@ -7,10 +7,13 @@
 import { Buffer } from "buffer";
 import type { Extensions, JSONContent } from "@tiptap/core";
 import { getSchema } from "@tiptap/core";
-import { prosemirrorJSONToYDoc, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
+import type { Node as ProseMirrorNode, Schema } from "@tiptap/pm/model";
+import { Transform } from "@tiptap/pm/transform";
+import { prosemirrorJSONToYDoc, prosemirrorToYXmlFragment, yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 // extensions
 import type { TDocumentPayload } from "@plane/types";
+import { CORE_EXTENSIONS } from "@/constants/extension";
 import {
   CoreEditorExtensionsWithoutProps,
   DocumentEditorExtensionsWithoutProps,
@@ -45,6 +48,60 @@ const generateTitleProsemirrorJson = (text: string): JSONContent => {
   };
 };
 
+/** FNV-1a, as an unsigned 32-bit integer */
+const hash32 = (text: string) => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
+};
+
+/**
+ * Like prosemirrorJSONToYDoc, but the same content always gives the same Yjs items. A page without a stored binary
+ * is converted by whoever opens it first, and two conversions must merge instead of doubling the text.
+ */
+const toDeterministicYDoc = (schema: Schema, content: JSONContent, field: string) => {
+  const yDoc = new Y.Doc();
+  yDoc.clientID = hash32(`${field}:${JSON.stringify(content)}`);
+  prosemirrorToYXmlFragment(schema.nodeFromJSON(content), yDoc.getXmlFragment(field));
+  return yDoc;
+};
+
+/** The text blocks of a document, each with its text (one character per position) and the position of its content */
+const textBlocks = (doc: ProseMirrorNode) => {
+  const blocks: { node: ProseMirrorNode; start: number; text: string }[] = [];
+  doc.descendants((node, pos) => {
+    if (!node.isTextblock) return;
+    blocks.push({ node, start: pos + 1, text: node.textBetween(0, node.content.size, undefined, "\ufffc") });
+  });
+  return blocks;
+};
+
+const commentThreadIds = (node: ProseMirrorNode) =>
+  node.marks.filter((mark) => mark.type.name === CORE_EXTENSIONS.PAGE_COMMENT).map((mark) => mark.attrs.threadId);
+
+/**
+ * HTML stored before comment marks passed the API's sanitizer has none, so a client that sends it back would
+ * detach every thread. Put the marks of `current` back on the blocks of `next` whose text did not change.
+ */
+const keepCommentMarks = (current: ProseMirrorNode, next: ProseMirrorNode): ProseMirrorNode => {
+  const sent = new Set<string>();
+  next.descendants((node) => commentThreadIds(node).forEach((id) => sent.add(id)));
+  const starts = new Map<string, number[]>();
+  textBlocks(next).forEach(({ text, start }) => starts.set(text, [...(starts.get(text) ?? []), start]));
+  const transform = new Transform(next);
+  textBlocks(current).forEach(({ node: block, text }) => {
+    const start = starts.get(text)?.shift();
+    if (start === undefined) return;
+    block.forEach((node, offset) =>
+      node.marks.forEach((mark) => {
+        if (mark.type.name !== CORE_EXTENSIONS.PAGE_COMMENT || sent.has(mark.attrs.threadId)) return;
+        transform.addMark(start + offset, start + offset + node.nodeSize, mark);
+      })
+    );
+  });
+  return transform.doc;
+};
+
 /**
  * Tiptap v3 ships separate browser and server (happy-dom) HTML codecs, so the document helpers are built
  * around whichever one the entry point provides.
@@ -57,6 +114,7 @@ export const createDocumentCodecs = ({ generateHTML, generateJSON }: HTMLCodec) 
   // editor schemas
   const richTextEditorSchema = getSchema(RICH_TEXT_EDITOR_EXTENSIONS);
   const documentEditorSchema = getSchema(DOCUMENT_EDITOR_EXTENSIONS);
+  const titleEditorSchema = getSchema(TITLE_EDITOR_EXTENSIONS);
 
   /**
    * @description apply updates to a doc and return the updated doc in binary format
@@ -114,12 +172,12 @@ export const createDocumentCodecs = ({ generateHTML, generateJSON }: HTMLCodec) 
     // convert HTML to JSON
     const contentJSON = generateJSON(descriptionHTML ?? "<p></p>", DOCUMENT_EDITOR_EXTENSIONS);
     // convert JSON to Y.Doc format
-    const transformedData = prosemirrorJSONToYDoc(documentEditorSchema, contentJSON, "default");
+    const transformedData = toDeterministicYDoc(documentEditorSchema, contentJSON, "default");
 
     // If title is provided, merge it into the document
     if (title != null) {
       const titleJSON = generateTitleProsemirrorJson(title);
-      const titleField = prosemirrorJSONToYDoc(documentEditorSchema, titleJSON, "title");
+      const titleField = toDeterministicYDoc(documentEditorSchema, titleJSON, "title");
       // Encode the title YDoc to updates and apply them to the main document
       const titleUpdates = Y.encodeStateAsUpdate(titleField);
       Y.applyUpdate(transformedData, titleUpdates);
@@ -203,6 +261,42 @@ export const createDocumentCodecs = ({ generateHTML, generateJSON }: HTMLCodec) 
     }
   };
 
+  type TUpdateDocumentEditorBinaryDataArgs = {
+    /** The stored document */
+    binary: Uint8Array;
+    /** The new body, left as it is when undefined */
+    html?: string;
+    /** The new title, left as it is when undefined */
+    name?: string;
+  };
+
+  /**
+   * @description Changes the body and/or the title of a stored document in place: what did not change keeps its Yjs
+   * identity, so the returned `update` merges into the copies open in editors.
+   */
+  const updateDocumentEditorBinaryData = ({
+    binary,
+    html,
+    name,
+  }: TUpdateDocumentEditorBinaryDataArgs): { binary: Uint8Array; update: Uint8Array } => {
+    const yDoc = new Y.Doc();
+    Y.applyUpdate(yDoc, binary);
+    const stateBefore = Y.encodeStateVector(yDoc);
+    if (html !== undefined) {
+      const body = yDoc.getXmlFragment("default");
+      const current = yXmlFragmentToProseMirrorRootNode(body, documentEditorSchema);
+      const next = documentEditorSchema.nodeFromJSON(generateJSON(html || "<p></p>", DOCUMENT_EDITOR_EXTENSIONS));
+      prosemirrorToYXmlFragment(keepCommentMarks(current, next), body);
+    }
+    if (name !== undefined) {
+      prosemirrorToYXmlFragment(
+        titleEditorSchema.nodeFromJSON(generateTitleProsemirrorJson(name)),
+        yDoc.getXmlFragment("title")
+      );
+    }
+    return { binary: Y.encodeStateAsUpdate(yDoc), update: Y.encodeStateAsUpdate(yDoc, stateBefore) };
+  };
+
   type TConvertHTMLDocumentToAllFormatsArgs = {
     document_html: string;
     variant: "rich" | "document";
@@ -270,6 +364,7 @@ export const createDocumentCodecs = ({ generateHTML, generateJSON }: HTMLCodec) 
     getBinaryDataFromDocumentEditorHTMLString,
     getAllDocumentFormatsFromRichTextEditorBinaryData,
     getAllDocumentFormatsFromDocumentEditorBinaryData,
+    updateDocumentEditorBinaryData,
     convertHTMLDocumentToAllFormats,
     extractTextFromHTML,
   };

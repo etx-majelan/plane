@@ -13,6 +13,7 @@ from .initiative_labels import (
 )
 from .initiative_links import InitiativeProjectsEndpoint, InitiativeWorkItemsEndpoint
 from .initiatives import InitiativeDetailEndpoint, InitiativeListCreateEndpoint
+from .pages import PageArchiveEndpoint, PageDetailEndpoint, PageListCreateEndpoint
 from .work_item_types import WorkItemTypeDetailEndpoint, WorkItemTypeListCreateEndpoint
 
 urlpatterns = [
@@ -94,3 +95,20 @@ urlpatterns = [
         name="initiative-label-links",
     ),
 ]
+
+# The same pages at workspace and at project scope
+for scope, name in (("", "workspace"), ("projects/<uuid:project_id>/", "project")):
+    prefix = f"workspaces/<str:slug>/{scope}pages/"
+    urlpatterns += [
+        path(prefix, PageListCreateEndpoint.as_view(http_method_names=["get", "post"]), name=f"{name}-pages"),
+        path(
+            f"{prefix}<uuid:page_id>/",
+            PageDetailEndpoint.as_view(http_method_names=["get", "put", "delete"]),
+            name=f"{name}-page-detail",
+        ),
+        path(
+            f"{prefix}<uuid:page_id>/archive/",
+            PageArchiveEndpoint.as_view(http_method_names=["post", "delete"]),
+            name=f"{name}-page-archive",
+        ),
+    ]

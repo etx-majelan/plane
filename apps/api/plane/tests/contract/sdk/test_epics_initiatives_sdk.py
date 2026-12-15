@@ -39,6 +39,8 @@ def _load_sdk():
             CreateInitiative=m["plane.models.initiatives"].CreateInitiative,
             UpdateInitiative=m["plane.models.initiatives"].UpdateInitiative,
             CreateInitiativeLabel=m["plane.models.initiatives"].CreateInitiativeLabel,
+            CreatePage=m["plane.models.pages"].CreatePage,
+            UpdatePage=m["plane.models.pages"].UpdatePage,
             ProjectFeature=m["plane.models.projects"].ProjectFeature,
             CreateWorkItemType=m["plane.models.work_item_types"].CreateWorkItemType,
         )
