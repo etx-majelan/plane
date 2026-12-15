@@ -499,6 +499,13 @@
     "drives": "Moves this work item",
     "untitled": "Untitled"
   },
+  "epic_discovery": {
+    "title": "Tech discovery",
+    "description": "Files a Discovery work item under this epic, with a page drafted by an AI agent",
+    "page": "Draft page",
+    "drafting": "Agent drafting the page",
+    "error": "The tech discovery could not be updated. Try again."
+  },
   "work_item_move": {
     "action": "Move to project",
     "title": "Move {key} to another project",
