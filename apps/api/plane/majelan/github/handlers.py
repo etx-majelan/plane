@@ -17,6 +17,7 @@ from plane.majelan.github.automation import advance
 from plane.majelan.github.config import GithubConfig
 from plane.majelan.github.keys import find_keys, resolve_keys
 from plane.majelan.github.models import GitBranch, GitCommit, GitPullRequest, GitRepository, GitWorkItemLink
+from plane.majelan.state_lock import lock_state
 from plane.utils.exception_logger import log_exception
 
 # GitHub event -> handler(config, payload)
@@ -25,6 +26,8 @@ HANDLERS: dict[str, Callable[[GithubConfig, dict], None]] = {}
 REVIEW_STATES = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")
 FAILED_RUN_CONCLUSIONS = ("FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE")
 FAILED_STATUS_STATES = ("FAILURE", "ERROR")
+# From ready for review onwards, a state the connector sets can no longer be changed by hand (INFRA-123).
+LOCKING_EVENTS = ("review_requested", "changes_requested", "approved", "merged", "staging", "production")
 # isRequired answers for the base branch's branch protection and rulesets alike.
 # shortcut: reads the first 100 checks only; paginate if a repository ever runs more.
 CHECKS_QUERY = """
@@ -194,7 +197,9 @@ def _advance(issue_ids, *events):
     issue_ids = list(issue_ids)
     if issue_ids:
         for event in events:
-            advance(issue_ids, event)
+            moved = advance(issue_ids, event)
+            if event in LOCKING_EVENTS:
+                lock_state(moved, "github")
 
 
 @handles("pull_request")

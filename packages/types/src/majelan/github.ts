@@ -68,6 +68,8 @@ export type TGithubDevelopment = {
   branches: TGithubBranch[];
   commits: TGithubCommit[];
   stages: TGithubStage[];
+  // Source of the state lock (INFRA-123), or null
+  state_lock: string | null;
 };
 
 export type TGithubRepository = {

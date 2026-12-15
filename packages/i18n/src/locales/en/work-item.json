@@ -514,5 +514,8 @@
     "submit": "Move",
     "moved": "Moved to {key}",
     "failed": "The work item could not be moved."
+  },
+  "work_item_state_lock": {
+    "github": "The state follows the linked pull request: GitHub drives it. Only a project admin can change it."
   }
 }

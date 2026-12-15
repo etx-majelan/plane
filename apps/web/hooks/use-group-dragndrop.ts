@@ -6,10 +6,12 @@
 
 import { useParams } from "next/navigation";
 import { setToast } from "@plane/blocks/toast";
+import { useTranslation } from "@plane/i18n";
 import type { SetToastProps } from "@plane/blocks/toast";
 import type { EIssuesStoreType, TIssue, TIssueGroupByOptions, TIssueOrderByOptions } from "@plane/types";
 import type { GroupDropLocation } from "@/components/issues/issue-layouts/utils";
 import { handleGroupDragDrop } from "@/components/issues/issue-layouts/utils";
+import { stateLockSource } from "@/services/majelan/error";
 import { ISSUE_FILTER_DEFAULT_DATA } from "@/store/issue/helpers/base-issues.store";
 import { useIssueDetail } from "./store/use-issue-detail";
 import { useIssues } from "./store/use-issues";
@@ -40,6 +42,7 @@ export const useGroupIssuesDragNDrop = (
     issue: { getIssueById },
   } = useIssueDetail();
   const { updateIssue } = useIssuesActions(storeType);
+  const { t } = useTranslation();
   const {
     issues: { getIssueIds, addCycleToIssue, removeCycleFromIssue, changeModulesInIssue },
   } = useIssues(storeType);
@@ -95,7 +98,13 @@ export const useGroupIssuesDragNDrop = (
       delete data[moduleKey];
     }
 
-    updateIssue && updateIssue(projectId, issueId, data).catch(() => setToast(errorToastProps));
+    if (updateIssue)
+      updateIssue(projectId, issueId, data).catch((error) => {
+        const lockSource = stateLockSource(error);
+        setToast(
+          lockSource ? { ...errorToastProps, message: t(`work_item_state_lock.${lockSource}`) } : errorToastProps
+        );
+      });
   };
 
   const handleOnDrop = async (source: GroupDropLocation, destination: GroupDropLocation) => {

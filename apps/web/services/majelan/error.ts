@@ -16,3 +16,9 @@ export const isLabelRequiredError = (err: unknown): boolean => {
   const body = err as { label_ids?: unknown; labels?: unknown } | null | undefined;
   return !!body && (Array.isArray(body.label_ids) || Array.isArray(body.labels));
 };
+
+/** The source of a state lock when an issue service error is the API's refusal to change that state (INFRA-123). */
+export const stateLockSource = (err: unknown): string | undefined => {
+  const body = err as { state_lock?: unknown } | null | undefined;
+  return Array.isArray(body?.state_lock) ? String(body.state_lock[0]) : undefined;
+};

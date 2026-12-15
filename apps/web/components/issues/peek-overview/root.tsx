@@ -23,7 +23,7 @@ import { useUserPermissions } from "@/hooks/store/user";
 import { useIssueStoreType } from "@/hooks/use-issue-layout-store";
 import { useWorkItemProperties } from "@/hooks/use-issue-properties";
 // local imports
-import { isLabelRequiredError } from "@/services/majelan/error";
+import { isLabelRequiredError, stateLockSource } from "@/services/majelan/error";
 import type { TIssueOperations } from "../issue-detail";
 import { IssueView } from "./view";
 
@@ -87,12 +87,15 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
               return;
             })
             .catch((_error) => {
+              const lockSource = stateLockSource(_error);
               setToast({
                 title: t("toast.error"),
                 type: "error",
-                message: isLabelRequiredError(_error)
-                  ? t("workspace_settings.labels.required")
-                  : t("entity.update.failed", { entity: t("issue.label", { count: 1 }) }),
+                message: lockSource
+                  ? t(`work_item_state_lock.${lockSource}`)
+                  : isLabelRequiredError(_error)
+                    ? t("workspace_settings.labels.required")
+                    : t("entity.update.failed", { entity: t("issue.label", { count: 1 }) }),
               });
             });
         }

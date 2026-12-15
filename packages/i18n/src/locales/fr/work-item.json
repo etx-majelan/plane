@@ -514,5 +514,8 @@
     "submit": "Déplacer",
     "moved": "Déplacé vers {key}",
     "failed": "L'élément de travail n'a pas pu être déplacé."
+  },
+  "work_item_state_lock": {
+    "github": "L'état suit la pull request liée : GitHub le pilote. Seul un administrateur du projet peut le changer."
   }
 }

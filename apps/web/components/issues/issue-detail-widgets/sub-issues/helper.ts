@@ -13,6 +13,7 @@ import { EIssueServiceType } from "@plane/types";
 import { copyUrlToClipboard } from "@plane/utils";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
+import { stateLockSource } from "@/services/majelan/error";
 
 export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSubIssueOperations => {
   // translation
@@ -103,10 +104,11 @@ export const useSubIssueOperations = (issueServiceType: TIssueServiceType): TSub
           });
           setSubIssueHelpers(parentIssueId, "issue_loader", issueId);
         } catch (_error) {
+          const lockSource = stateLockSource(_error);
           setToast({
             type: "error",
             title: t("toast.error"),
-            message: t("sub_work_item.update.error"),
+            message: lockSource ? t(`work_item_state_lock.${lockSource}`) : t("sub_work_item.update.error"),
           });
         }
       },
