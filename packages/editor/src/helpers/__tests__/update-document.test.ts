@@ -45,7 +45,23 @@ const changes = (base: Uint8Array, bytes: Uint8Array) => {
   return count;
 };
 
+// The same document once an editor has opened it: each block carries an id, which the server schema does not know
+const withEditorIds = (binary: Uint8Array) => {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, binary);
+  blocks(doc).forEach((block, index) => block.setAttribute("id", `block-${index}`));
+  return Y.encodeStateAsUpdate(doc);
+};
+const blocks = (doc: Y.Doc) => doc.getXmlFragment("default").toArray() as Y.XmlElement[];
+
 describe("updateDocumentEditorBinaryData", () => {
+  it("keeps the attributes only the editor knows, on changed blocks too", () => {
+    const binary = withEditorIds(toBinary("<p>first</p><p>second</p>"));
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, update({ binary, html: "<p>first</p><p>second changed</p>" }).binary);
+    expect(blocks(doc).map((block) => block.getAttribute("id"))).toEqual(["block-0", "block-1"]);
+  });
+
   it("changes nothing when a page's own HTML comes back", () => {
     const binary = toBinary(PAGE, "Title");
     const page = html(binary);
