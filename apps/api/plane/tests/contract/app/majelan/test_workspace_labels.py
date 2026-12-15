@@ -7,7 +7,7 @@ import pytest
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from plane.db.models import Issue, IssueLabel, Label, StateGroup, User, WorkspaceMember
+from plane.db.models import Issue, IssueLabel, Label, Project, StateGroup, User, WorkspaceMember
 from plane.majelan.labels import LABEL_REQUIRED
 from plane.majelan.slack.workitems import create_work_item
 from plane.tests.contract.api.majelan.conftest import celery_eager, project, states  # noqa: F401
@@ -76,6 +76,22 @@ def test_project_lists_show_workspace_labels(session_client, api_key_client, pro
     v1 = {row["id"] for row in api_key_client.get(url(V1, project, "labels/")).json()["results"]}
     ws = {row["id"] for row in session_client.get(f"/api/workspaces/{project.workspace.slug}/labels/").json()}
     assert app == v1 == ws == {str(own.id), str(ws_label.id)}
+
+
+def test_labels_come_once_when_the_workspace_has_several_projects(
+    session_client, api_key_client, project, states, ws_label, celery_eager
+):
+    Project.objects.create(name="Other", identifier="OTHER", workspace=project.workspace)
+    own = Label.objects.create(project=project, workspace=project.workspace, name="Own")
+    both = sorted([str(own.id), str(ws_label.id)])
+    app = session_client.get(url(APP, project, "issue-labels/")).json()
+    v1 = api_key_client.get(url(V1, project, "labels/")).json()["results"]
+    assert sorted(row["id"] for row in app) == sorted(row["id"] for row in v1) == both
+
+    issue = Issue.objects.create(name="A", project=project, workspace=project.workspace, state=states["backlog"])
+    detail = url(APP, project, f"issues/{issue.id}/")
+    assert session_client.patch(detail, {"label_ids": both}, format="json").status_code == 204
+    assert IssueLabel.objects.filter(issue=issue).count() == 2
 
 
 def test_workspace_label_crud(session_client, project):
