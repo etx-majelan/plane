@@ -967,10 +967,12 @@ class LabelListCreateAPIEndpoint(BaseAPIView):
     permission_classes = [ProjectMemberPermission]
     use_read_replica = True
 
-    # Label writes are project-admin-only, matching the app API.
+    # majelanX: members create labels, only project admins change or delete them, matching the app API.
     def get_permissions(self):
         if self.request.method in SAFE_METHODS:
             return [ProjectMemberPermission()]
+        if self.request.method == "POST":
+            return [(ProjectMemberPermission | ProjectAdminPermission)()]
         return [ProjectAdminPermission()]
 
     def get_queryset(self):

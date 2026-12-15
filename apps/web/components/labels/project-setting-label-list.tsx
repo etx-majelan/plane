@@ -49,6 +49,8 @@ export const ProjectSettingsLabelList = observer(function ProjectSettingsLabelLi
   const { allowPermissions } = useUserPermissions();
   // derived values
   const isEditable = allowPermissions([EUserPermissions.ADMIN], EUserPermissionsLevel.PROJECT);
+  // majelanX: members create labels, only admins change or delete them
+  const canCreate = allowPermissions([EUserPermissions.ADMIN, EUserPermissions.MEMBER], EUserPermissionsLevel.PROJECT);
   const labelOperationsCallbacks: TLabelOperationsCallbacks = {
     createLabel: (data: Partial<IIssueLabel>) => createLabel(workspaceSlug?.toString(), projectId?.toString(), data),
     updateLabel: (labelId: string, data: Partial<IIssueLabel>) =>
@@ -115,7 +117,7 @@ export const ProjectSettingsLabelList = observer(function ProjectSettingsLabelLi
             startIcon={<Icon icon={SearchOutline} tint="tertiary" />}
           />
         </div>
-        {isEditable && (
+        {canCreate && (
           <Button variant="primary" size="md" stretch="auto" onClick={newLabel} label={t("common.add_label")} />
         )}
       </div>

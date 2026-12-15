@@ -8,6 +8,10 @@ Workspace admins manage them in Workspace settings > Labels, through `POST /api/
 
 Upstream already allows `project = NULL` on `Label`, with a name unique across every NULL-project label of the instance (not per workspace). We run one workspace, so the fork keeps that constraint and has no migration.
 
+## Who can create project labels
+
+Project admins and members create labels: in the pickers (type a name that does not exist), in the project's label settings, and through `POST .../issue-labels/` (app) or `POST .../labels/` (v1). Guests get a 403. Renaming, recoloring, reordering, grouping and deleting stay with project admins, and so does the bulk creation route. Upstream keeps creation for admins too.
+
 ## A work item needs a label
 
 Creating a work item without a label, or updating one so it ends with none, answers 400 with the field name: `{"label_ids": ["A work item needs at least one label"]}` on the app routes, `{"labels": [...]}` on v1. An update that does not send labels is checked against the labels the item already has, so a PATCH of the state on an old item with no label is refused until someone labels it.

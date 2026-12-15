@@ -45,7 +45,8 @@ class LabelViewSet(BaseViewSet):
         labels = usable_labels(project_id).filter(workspace__slug=slug).select_related("parent").order_by("sort_order")
         return Response(LabelSerializer(labels, many=True).data)
 
-    @allow_permission([ROLE.ADMIN])
+    # majelanX: members create labels too; changing or deleting one stays admin-only
+    @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
     @invalidate_cache(path="/api/workspaces/:slug/labels/", url_params=True, user=False, multiple=True)
     def create(self, request, slug, project_id):
         try:

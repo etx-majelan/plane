@@ -30,18 +30,18 @@ def _project_url(workspace, project, resource):
 class TestCacheInvalidationPermissionOrder:
     @pytest.mark.django_db
     @pytest.mark.parametrize(
-        "resource, payload",
+        "resource, payload, project_role",
         [
-            ("issue-labels", {"name": "Bug"}),
-            ("states", {"name": "Review", "color": "#000000", "group": "started"}),
+            ("issue-labels", {"name": "Bug"}, 5),
+            ("states", {"name": "Review", "color": "#000000", "group": "started"}, 15),
         ],
     )
     def test_denied_project_write_does_not_invalidate_cache(
-        self, session_client, workspace, project, create_user, resource, payload
+        self, session_client, workspace, project, create_user, resource, payload, project_role
     ):
-        # A workspace and project member: allowed into the project, but not an admin
+        # A workspace and project member: allowed into the project, but below the role the write needs
         WorkspaceMember.objects.filter(workspace=workspace, member=create_user).update(role=15)
-        ProjectMember.objects.filter(project=project, member=create_user).update(role=15)
+        ProjectMember.objects.filter(project=project, member=create_user).update(role=project_role)
 
         with patch(INVALIDATE) as invalidate:
             response = session_client.post(_project_url(workspace, project, resource), payload, format="json")

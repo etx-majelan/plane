@@ -6,7 +6,8 @@
 
 - A cycle can be deleted by a project admin or its creator; an update never changes the owner
   unless one is sent.
-- Label writes are project-admin-only. As in the app, a workspace admin who is a project member counts as admin.
+- Project members can create labels; only project admins can change or delete them. As in the app, a
+  workspace admin who is a project member at any role counts as admin.
 - Only active workspace members can be added to a project or have their project role changed.
 """
 
@@ -40,6 +41,16 @@ def member_user(workspace, project):
 def member_client(member_user):
     client = APIClient()
     client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=member_user).token)
+    return client
+
+
+@pytest.fixture
+def guest_client(workspace, project):
+    user = UserFactory()
+    WorkspaceMemberFactory(workspace=workspace, member=user, role=MEMBER)
+    ProjectMemberFactory(project=project, member=user, role=GUEST)
+    client = APIClient()
+    client.credentials(HTTP_X_API_KEY=APIToken.objects.create(user=user).token)
     return client
 
 
@@ -112,31 +123,43 @@ class TestCycleDeleteAndOwner:
 
 @pytest.mark.contract
 @pytest.mark.django_db
-class TestLabelWritesAdminOnly:
-    def test_member_can_read_but_not_write_labels(self, member_client, workspace, project):
+class TestLabelWrites:
+    def test_member_can_create_but_not_change_labels(self, member_client, workspace, project):
         label = Label.objects.create(name="bug", color="#ff0000", project=project)
         list_url = f"{_project_url(workspace, project)}/labels/"
         detail_url = f"{list_url}{label.id}/"
 
         reads = [member_client.get(list_url), member_client.get(detail_url)]
-        writes = [
-            member_client.post(list_url, {"name": "feature", "color": "#00ff00"}, format="json"),
+        created = member_client.post(list_url, {"name": "feature", "color": "#00ff00"}, format="json")
+        changes = [
             member_client.patch(detail_url, {"name": "renamed"}, format="json"),
             member_client.delete(detail_url),
         ]
 
         assert [r.status_code for r in reads] == [status.HTTP_200_OK] * 2
-        assert [r.status_code for r in writes] == [status.HTTP_403_FORBIDDEN] * 3
-        label.refresh_from_db()
-        assert label.name == "bug"
-        assert Label.objects.filter(project=project).count() == 1
+        assert created.status_code == status.HTTP_201_CREATED, created.data
+        assert [r.status_code for r in changes] == [status.HTTP_403_FORBIDDEN] * 2
+        assert set(Label.objects.filter(project=project).values_list("name", flat=True)) == {"bug", "feature"}
+
+    def test_guest_cannot_create_labels(self, guest_client, workspace, project):
+        response = guest_client.post(
+            f"{_project_url(workspace, project)}/labels/", {"name": "feature", "color": "#00ff00"}, format="json"
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert not Label.objects.filter(project=project).exists()
 
 
 @pytest.mark.contract
 @pytest.mark.django_db
 class TestWorkspaceAdminCountsAsProjectAdmin:
     @pytest.mark.parametrize(
-        "project_role, expected", [(MEMBER, status.HTTP_201_CREATED), (None, status.HTTP_403_FORBIDDEN)]
+        "project_role, expected",
+        [
+            (MEMBER, status.HTTP_201_CREATED),
+            (GUEST, status.HTTP_201_CREATED),
+            (None, status.HTTP_403_FORBIDDEN),
+        ],
     )
     def test_label_create(self, workspace, project, project_role, expected):
         client = _client_for_workspace_admin(workspace, project, project_role)
