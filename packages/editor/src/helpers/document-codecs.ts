@@ -102,6 +102,30 @@ const keepCommentMarks = (current: ProseMirrorNode, next: ProseMirrorNode): Pros
   return transform.doc;
 };
 
+/** Every element of a Yjs fragment, at any depth */
+const xmlElements = (parent: Y.XmlFragment): Y.XmlElement[] =>
+  parent.toArray().flatMap((child) => (child instanceof Y.XmlElement ? [child].concat(xmlElements(child)) : []));
+
+/**
+ * Runs `reconcile` without the attributes only the browser editor knows (block ids, tight lists), then puts them back
+ * on the blocks that remain. y-tiptap removes every attribute the new content does not have.
+ */
+const withoutEditorAttributes = (body: Y.XmlFragment, schema: Schema, reconcile: () => void) => {
+  const removed = new Map<Y.XmlElement, [string, string][]>();
+  xmlElements(body).forEach((element) => {
+    const known = schema.nodes[element.nodeName]?.spec.attrs ?? {};
+    const unknown = Object.entries(element.getAttributes() as Record<string, string>).filter(
+      ([key]) => !(key in known)
+    );
+    unknown.forEach(([key]) => element.removeAttribute(key));
+    if (unknown.length > 0) removed.set(element, unknown);
+  });
+  reconcile();
+  xmlElements(body).forEach((element) =>
+    removed.get(element)?.forEach(([key, value]) => element.setAttribute(key, value))
+  );
+};
+
 /**
  * Tiptap v3 ships separate browser and server (happy-dom) HTML codecs, so the document helpers are built
  * around whichever one the entry point provides.
@@ -286,7 +310,11 @@ export const createDocumentCodecs = ({ generateHTML, generateJSON }: HTMLCodec) 
       const body = yDoc.getXmlFragment("default");
       const current = yXmlFragmentToProseMirrorRootNode(body, documentEditorSchema);
       const next = documentEditorSchema.nodeFromJSON(generateJSON(html || "<p></p>", DOCUMENT_EDITOR_EXTENSIONS));
-      prosemirrorToYXmlFragment(keepCommentMarks(current, next), body);
+      yDoc.transact(() =>
+        withoutEditorAttributes(body, documentEditorSchema, () =>
+          prosemirrorToYXmlFragment(keepCommentMarks(current, next), body)
+        )
+      );
     }
     if (name !== undefined) {
       prosemirrorToYXmlFragment(

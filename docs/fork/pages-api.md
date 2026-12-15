@@ -40,7 +40,7 @@ A page is a Yjs document, and its HTML is only a copy. A `PUT` therefore goes th
 
 If live does not answer step 1, the API returns 502 and changes nothing. If step 3 fails, the page is saved but editors already open on it keep the old text and can save it back; the error is in the API logs. An editor's own save that was already waiting when the API took the lock can also overwrite the stored copy.
 
-Text typed at the same time in another block is kept. Comment highlights stay on blocks whose text does not change. A client that sends back `data-comment-thread-id` spans keeps them too. The comment threads themselves are never deleted.
+Text typed at the same time in another block is kept, but when the `PUT` changes blocks both above and below it, it can end up in a neighbouring block. Unchanged and edited blocks also keep the attributes only the editor sets, such as block ids, although `description_html` in the answer does not show them. Comment highlights stay on blocks whose text does not change. A client that sends back `data-comment-thread-id` spans keeps them too. The comment threads themselves are never deleted.
 
 The HTML sanitizer removes work item embeds, so a `PUT` of `description_html` drops any the page had. No page of ours had one on 2026-12-15.
 

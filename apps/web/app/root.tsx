@@ -4,10 +4,13 @@
  * See the LICENSE file for details.
  */
 
+// oxlint-disable import/no-unassigned-import -- upstream warnings; the fork's pre-commit hook denies warnings
+
+import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Links, Meta, Outlet, Scripts } from "react-router";
 import type { LinksFunction } from "react-router";
-import { ThemeProvider, useTheme } from "next-themes";
+import { ThemeProvider } from "next-themes";
 // plane imports
 import { SITE_DESCRIPTION, SITE_NAME } from "@plane/constants";
 // types
@@ -115,11 +118,16 @@ export default function Root() {
   return <Outlet />;
 }
 
-export function HydrateFallback() {
-  const { resolvedTheme } = useTheme();
+const subscribe = () => () => {};
 
-  // if we are on the server or the theme is not resolved, return an empty div
-  if (typeof window === "undefined" || resolvedTheme === undefined) return <div />;
+export function HydrateFallback() {
+  // The spinner depends on the theme, which the prerendered page cannot know: hydrate its empty div first
+  const isHydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
+  if (!isHydrated) return <div />;
 
   return (
     <div className="relative flex h-screen w-full items-center justify-center bg-canvas">
