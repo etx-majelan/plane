@@ -28,7 +28,7 @@ export const EstimateTypeDropdown = observer(function EstimateTypeDropdown(props
   const { areEstimateEnabledByProjectId, currentProjectEstimateType } = useProjectEstimates();
   const isCurrentProjectEstimateEnabled = Boolean(projectId && areEstimateEnabledByProjectId(projectId));
   return (getIsPointsDataAvailable(cycleId) || isCurrentProjectEstimateEnabled) &&
-    currentProjectEstimateType !== EEstimateSystem.CATEGORIES ? (
+    currentProjectEstimateType === EEstimateSystem.POINTS ? (
     <div className="relative flex items-center gap-2">
       <Select<(typeof cycleEstimateOptions)[number]>
         getValues={() => cycleEstimateOptions}
