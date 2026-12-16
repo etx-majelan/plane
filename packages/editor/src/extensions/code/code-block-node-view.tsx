@@ -44,8 +44,10 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
   const toolbarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!isMermaid || !editor.isEditable) return;
+    const toolbar = toolbarRef.current;
+    if (!isMermaid || !editor.isEditable || !toolbar) return;
 
+    const editorElement = editor.view.dom;
     let wasInside = false;
     const leaveBlock = () => {
       if (!wasInside) return;
@@ -62,20 +64,23 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
         leaveBlock();
       }
     };
-    const onBlur = ({ event }: EditorEvents["blur"]) => {
-      // Keep the source visible when focus moves to its toolbar, so Copy code can still receive the click.
-      if (event.relatedTarget instanceof Node && toolbarRef.current?.contains(event.relatedTarget)) return;
+    const onFocusExit = ({ relatedTarget }: FocusEvent) => {
+      // Keep the source open while focus moves between the editor and its toolbar so Copy code can receive the click.
+      if (relatedTarget === editorElement || (relatedTarget instanceof Node && toolbar.contains(relatedTarget))) return;
       leaveBlock();
     };
+    const onBlur = ({ event }: EditorEvents["blur"]) => onFocusExit(event);
 
     if (editor.isFocused) onSelectionUpdate();
     editor.on("selectionUpdate", onSelectionUpdate);
     editor.on("focus", onSelectionUpdate);
     editor.on("blur", onBlur);
+    toolbar.addEventListener("focusout", onFocusExit);
     return () => {
       editor.off("selectionUpdate", onSelectionUpdate);
       editor.off("focus", onSelectionUpdate);
       editor.off("blur", onBlur);
+      toolbar.removeEventListener("focusout", onFocusExit);
     };
   }, [editor, getPos, isMermaid]);
 
