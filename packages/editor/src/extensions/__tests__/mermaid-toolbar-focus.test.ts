@@ -16,6 +16,7 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
+import { CustomCalloutExtensionConfig } from "../callout/extension-config";
 import { CustomCodeBlockExtension } from "../code";
 import { UniqueID } from "../unique-id/extension";
 
@@ -53,6 +54,7 @@ async function mountEditor(content: string, { assignId = false, withContentWrapp
     content: ydoc ? undefined : content,
     extensions: [
       StarterKit.configure({ codeBlock: false, undoRedo: ydoc ? false : undefined }),
+      CustomCalloutExtensionConfig,
       CustomCodeBlockExtension,
       ...(assignId ? [UniqueID.configure({ types: ["codeBlock"] })] : []),
       ...(ydoc ? [Collaboration.configure({ document: ydoc })] : []),
@@ -293,6 +295,74 @@ it("keeps edited source visible if the editor wrapper restores focus during the 
   expect(container.querySelector(".code-block [data-node-view-content]")?.textContent).toBe(flowchart);
 
   await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("keeps Diagram selected when the wrapper restores the same caret after pointer release", async () => {
+  await mountEditor(emptyDiagram, { withContentWrapper: true });
+  await editDiagram(flowchart);
+  const caret = editor.state.selection.from;
+  const showDiagram = toolbarButton("Show diagram");
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+
+  await act(async () => {
+    showDiagram.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    showDiagram.focus();
+    showDiagram.dispatchEvent(new PointerEvent("pointerup", pointer));
+    showDiagram.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(editor.isFocused).toBe(false);
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+  expect(document.activeElement).toBe(editor.view.dom);
+  expect(editor.state.selection.from).toBe(caret);
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => editor.commands.setTextSelection(caret - 1));
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("previews on keyboard exit after a window blur interrupts a pointer press", async () => {
+  await mountEditor(emptyDiagram);
+  await editDiagram(flowchart);
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+
+  await act(async () => {
+    editor.view.dom.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    window.dispatchEvent(new FocusEvent("blur"));
+    window.dispatchEvent(new FocusEvent("focus"));
+  });
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => {
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(editor.state.selection.$head.parent.type.name).toBe("paragraph");
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("previews when a pointer selects the callout enclosing the edited Mermaid block", async () => {
+  await mountEditor(`<div data-block-type="callout-component">${emptyDiagram}</div>`);
+  await act(async () => editor.commands.setTextSelection(2));
+  await editDiagram(flowchart);
+  const callout = container.querySelector('[data-block-type="callout-component"]');
+  if (!callout) throw new Error("Missing callout");
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+
+  await act(async () => {
+    callout.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)));
+  });
+  expect(editor.isFocused).toBe(true);
+  expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => {
+    callout.dispatchEvent(new PointerEvent("pointerup", pointer));
+    await vi.advanceTimersByTimeAsync(0);
+  });
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 

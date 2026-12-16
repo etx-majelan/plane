@@ -7,6 +7,7 @@
 import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import type { Selection } from "@tiptap/pm/state";
 import type { Editor, EditorEvents } from "@tiptap/core";
 import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
@@ -35,6 +36,18 @@ type Props = {
   getPos: () => number | undefined;
 };
 
+function getCaretOffset(selection: Selection, pos: number | undefined) {
+  if (
+    pos !== undefined &&
+    selection instanceof TextSelection &&
+    selection.empty &&
+    selection.$head.start() === pos + 1
+  ) {
+    return selection.$head.parentOffset;
+  }
+  return undefined;
+}
+
 export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const [copied, setCopied] = useState(false);
   // derived values
@@ -49,6 +62,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const wasInside = useRef(false);
   const pendingExit = useRef(false);
+  const previewCaret = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!isMermaid || !editor.isEditable) return;
 
@@ -59,6 +73,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     const selectionTouchesBlock = (pos = getPos()) => {
       if (pos === undefined) return false;
       const { doc, selection } = editor.state;
+      if (selection instanceof NodeSelection) return selection.from === pos;
       const block = doc.nodeAt(pos);
       return !!block && selection.from <= pos + block.nodeSize - 1 && selection.to >= pos + 1;
     };
@@ -79,19 +94,21 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       clearTimeout(releaseTimer);
       pressedPointer = pointerId;
     };
+    const finishPointer = () => {
+      clearTimeout(releaseTimer);
+      pressedPointer = undefined;
+      if (!pendingExit.current) return;
+      // The editor wrapper can restore the saved caret without emitting selectionUpdate.
+      if (editor.isFocused && selectionTouchesBlock()) {
+        pendingExit.current = false;
+        return;
+      }
+      leaveBlock();
+    };
     const onPointerEnd = ({ pointerId }: PointerEvent) => {
       if (pressedPointer !== pointerId) return;
       // Keep the layout stable through mouseup and click so the pressed control still receives its click.
-      releaseTimer = setTimeout(() => {
-        pressedPointer = undefined;
-        if (!pendingExit.current) return;
-        // The editor wrapper can restore the saved caret without emitting selectionUpdate.
-        if (editor.isFocused && selectionTouchesBlock()) {
-          pendingExit.current = false;
-          return;
-        }
-        leaveBlock();
-      });
+      releaseTimer = setTimeout(finishPointer);
     };
     const isInToolbar = (target: EventTarget | null) => target instanceof Node && toolbarRef.current?.contains(target);
     const onSelectionUpdate = () => {
@@ -100,21 +117,23 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       const pos = getPos();
       if (pos === undefined) return;
       const { selection } = editor.state;
+      const caret = getCaretOffset(selection, pos);
+      // Refocusing at the saved caret is not a return to editing after the Diagram button was clicked.
+      if (caret !== undefined && caret === previewCaret.current) return;
+      previewCaret.current = undefined;
       if (selection instanceof GapCursor || (selection instanceof NodeSelection && selection.from !== pos)) {
         leaveBlock();
         return;
       }
-      if (!(selection instanceof TextSelection) || !selection.empty) {
-        // A drag may select the source after its initial caret move queued an exit.
-        if (pendingExit.current && selectionTouchesBlock(pos)) pendingExit.current = false;
-        return;
-      }
-      if (selection.$head.start() === pos + 1) {
+      if (caret !== undefined) {
         pendingExit.current = false;
         wasInside.current = true;
         setShowMermaidCode(true);
-      } else {
+      } else if (selection instanceof TextSelection && selection.empty) {
         leaveBlock();
+      } else if (pendingExit.current && selectionTouchesBlock(pos)) {
+        // A drag may select the source after its initial caret move queued an exit.
+        pendingExit.current = false;
       }
     };
     const onUpdate = ({ transaction }: EditorEvents["update"]) => {
@@ -125,6 +144,10 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       // Delete can edit the source without moving the caret or emitting selectionUpdate.
       const previous = transaction.before.nodeAt(transaction.mapping.invert().map(pos));
       if (previous?.textContent === selection.$head.parent.textContent) return;
+      if (previewCaret.current !== undefined) {
+        previewCaret.current = undefined;
+        setShowMermaidCode(true);
+      }
       pendingExit.current = false;
       wasInside.current = true;
     };
@@ -152,9 +175,12 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     ownerDocument.addEventListener("pointerdown", onPointerDown, true);
     ownerDocument.addEventListener("pointerup", onPointerEnd, true);
     ownerDocument.addEventListener("pointercancel", onPointerEnd, true);
+    // When the window loses focus it can miss the matching pointerup.
+    ownerDocument.defaultView?.addEventListener("blur", finishPointer);
     return () => {
       wasInside.current = false;
       pendingExit.current = false;
+      previewCaret.current = undefined;
       editor.off("selectionUpdate", onSelectionUpdate);
       editor.off("update", onUpdate);
       editor.off("focus", onFocus);
@@ -163,6 +189,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       ownerDocument.removeEventListener("pointerdown", onPointerDown, true);
       ownerDocument.removeEventListener("pointerup", onPointerEnd, true);
       ownerDocument.removeEventListener("pointercancel", onPointerEnd, true);
+      ownerDocument.defaultView?.removeEventListener("blur", finishPointer);
       clearTimeout(releaseTimer);
     };
   }, [editor, getPos, isMermaid]);
@@ -211,7 +238,12 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               variant={showCode ? "ghost" : "secondary"}
               size="lg"
               stretch="auto"
-              onClick={() => setShowMermaidCode(false)}
+              onClick={() => {
+                previewCaret.current = getCaretOffset(editor.state.selection, getPos());
+                pendingExit.current = false;
+                wasInside.current = false;
+                setShowMermaidCode(false);
+              }}
             />
             <Button
               label="Code"
@@ -221,6 +253,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               size="lg"
               stretch="auto"
               onClick={() => {
+                previewCaret.current = undefined;
                 // The button can blur the editor without taking focus.
                 if (pendingExit.current) {
                   pendingExit.current = false;
