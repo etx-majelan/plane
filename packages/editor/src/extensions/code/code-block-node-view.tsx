@@ -54,9 +54,9 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const language = attrs[ECodeBlockAttributeNames.LANGUAGE];
   // a block with no language still renders when its source starts like a Mermaid diagram
   const isMermaid = isMermaidLanguage(language) || (!language && isMermaidSource(node.textContent));
-  // a mermaid block shows its diagram or its code; an empty one (just inserted) starts on the code
-  const [showMermaidCode, setShowMermaidCode] = useState(() => !node.textContent.trim());
-  const showCode = !isMermaid || showMermaidCode;
+  const isEmpty = !node.textContent.trim();
+  const [showMermaidCode, setShowMermaidCode] = useState(() => isEmpty);
+  const showCode = !isMermaid || showMermaidCode || (editor.isEditable && isEmpty);
 
   const toolbarRef = useRef<HTMLDivElement>(null);
   const wasInside = useRef(false);
@@ -124,7 +124,9 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
         leaveBlock();
         return;
       }
-      if (caret !== undefined) {
+      const selectsSource =
+        selection instanceof TextSelection && selection.$from.start() === pos + 1 && selection.$to.start() === pos + 1;
+      if (selectsSource) {
         pendingExit.current = false;
         wasInside.current = true;
         setShowMermaidCode(true);
@@ -269,8 +271,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
       {isMermaid && (
         <div contentEditable={false} hidden={showCode}>
-          {/* Reset the canvas immediately so a quick exit cannot show the previous source's SVG. */}
-          <MermaidDiagram key={node.textContent} source={node.textContent} />
+          <MermaidDiagram source={node.textContent} clearOnSourceChange={editor.isEditable} />
         </div>
       )}
     </NodeViewWrapper>

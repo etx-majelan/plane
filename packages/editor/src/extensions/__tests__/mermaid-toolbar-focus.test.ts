@@ -18,6 +18,7 @@ import * as Y from "yjs";
 import { EditorContentWrapper } from "@/components/editors/editor-content";
 import { CustomCalloutExtensionConfig } from "../callout/extension-config";
 import { CustomCodeBlockExtension } from "../code";
+import { CustomKeymap } from "../keymap";
 import { UniqueID } from "../unique-id/extension";
 
 // Happy DOM cannot lay out SVGs, but Mermaid can still parse the source.
@@ -57,6 +58,7 @@ async function mountEditor(content: string, { assignId = false, editable = true,
       StarterKit.configure({ codeBlock: false, undoRedo: ydoc ? false : undefined }),
       CustomCalloutExtensionConfig,
       CustomCodeBlockExtension,
+      CustomKeymap,
       ...(assignId ? [UniqueID.configure({ types: ["codeBlock"] })] : []),
       ...(ydoc ? [Collaboration.configure({ document: ydoc })] : []),
     ],
@@ -323,6 +325,43 @@ it("keeps Diagram selected when the wrapper restores the same caret after pointe
 
   await act(async () => editor.commands.setTextSelection(caret - 1));
   expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("reveals selected Mermaid text when Mod-A follows a restored preview caret", async () => {
+  await mountEditor(`${emptyDiagram}${diagram}`, { withContentWrapper: true });
+  await editDiagram(flowchart);
+  const caret = editor.state.selection.from;
+  const showDiagram = toolbarButton("Show diagram");
+  await act(async () => {
+    showDiagram.focus();
+    showDiagram.click();
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+  expect(document.activeElement).toBe(editor.view.dom);
+  expect(editor.state.selection.from).toBe(caret);
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+
+  const mac = /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+  const selectAll = async () => {
+    await act(async () => {
+      editor.view.dom.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "a", bubbles: true, metaKey: mac, ctrlKey: !mac })
+      );
+    });
+  };
+  await selectAll();
+  expect(editor.state.selection).toBeInstanceOf(TextSelection);
+  expect(editor.state.selection.from).toBe(1);
+  expect(editor.state.selection.to).toBe(flowchart.length + 1);
+  const source = container.querySelector("[data-node-view-content]");
+  expect(source?.textContent).toBe(flowchart);
+  expect(source?.closest(".hidden")).toBeNull();
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+
+  await selectAll();
+  expect(editor.state.selection).toBeInstanceOf(AllSelection);
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+  expect(toolbarButton("Show diagram", 1).getAttribute("aria-pressed")).toBe("true");
 });
 
 it("previews on keyboard exit after a window blur interrupts a pointer press", async () => {
@@ -601,6 +640,68 @@ it("keeps the preview open when a remote insert moves the unfocused selection", 
   expect(editor.state.selection.from).toBeGreaterThan(selection);
   expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+function sharedDiagramSource(doc: Y.Doc) {
+  const block = doc.getXmlFragment("default").get(0);
+  const source = block instanceof Y.XmlElement ? block.get(0) : undefined;
+  if (!(source instanceof Y.XmlText)) throw new Error("Missing collaborative Mermaid source");
+  return source;
+}
+
+it("shows empty source when a collaborator clears an automatically opened diagram", async () => {
+  const sharedDoc = new Y.Doc();
+  ydoc = sharedDoc;
+  await mountEditor(emptyDiagram);
+  await act(async () => editor.commands.setTextSelection(1));
+  await editDiagram(flowchart);
+  await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+
+  const source = sharedDiagramSource(sharedDoc);
+  await act(async () => sharedDoc.transact(() => source.delete(0, source.length), "remote"));
+
+  expect(editor.state.doc.firstChild?.type.name).toBe("codeBlock");
+  expect(editor.state.doc.firstChild?.textContent).toBe("");
+  expect(container.querySelector("[data-node-view-content]")?.closest(".hidden")).toBeNull();
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("keeps the read-only preview and scroll position during a collaborator's edit", async () => {
+  const sharedDoc = new Y.Doc();
+  ydoc = sharedDoc;
+  const ready = `${flowchart}[Ready]`;
+  const done = `${flowchart}[Done]`;
+  await mountEditor(`<pre><code class="language-mermaid">${ready}</code></pre>`, { editable: false });
+  const preview = await vi.waitUntil(async () => {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+      await vi.dynamicImportSettled();
+    });
+    return container.querySelector<HTMLDivElement>('.mermaid-diagram[data-mermaid-state="rendered"]');
+  });
+  const svgText = () => container.querySelector(".mermaid-diagram-canvas svg text");
+  expect(svgText()?.textContent).toBe(ready);
+  preview.scrollLeft = 48;
+
+  const source = sharedDiagramSource(sharedDoc);
+  const labelStart = ready.indexOf("Ready");
+  await act(async () => {
+    sharedDoc.transact(() => {
+      source.delete(labelStart, "Ready".length);
+      source.insert(labelStart, "Done");
+    }, "remote");
+  });
+  expect(editor.state.doc.firstChild?.textContent).toBe(done);
+  expect(container.querySelector(".mermaid-diagram")).toBe(preview);
+  expect(preview.scrollLeft).toBe(48);
+  expect(svgText()?.textContent).toBe(ready);
+  expect(preview.querySelector(".mermaid-diagram-loading")).toBeNull();
+
+  await act(async () => vi.runOnlyPendingTimersAsync());
+  expect(container.querySelector(".mermaid-diagram")).toBe(preview);
+  expect(preview.scrollLeft).toBe(48);
+  expect(svgText()?.textContent).toBe(done);
 });
 
 it.each([true, false])("keeps the accessible Diagram and Code icons (editable: %s)", async (editable) => {
