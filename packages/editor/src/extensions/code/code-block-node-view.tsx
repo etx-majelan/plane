@@ -13,10 +13,9 @@ import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
-import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
+import { CodeOutline, CopyOutline, TickOutline, WorkflowsOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 // ui
-import { Button } from "@makeplane/propel/components/button";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 // plane utils
 import { cn, isMermaidLanguage, isMermaidSource } from "@plane/utils";
@@ -231,13 +230,12 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
         )}
         {isMermaid && (
           <>
-            <Button
-              label="Diagram"
+            <IconButton
               aria-label="Show diagram"
               aria-pressed={!showCode}
               variant={showCode ? "ghost" : "secondary"}
               size="lg"
-              stretch="auto"
+              icon={<WorkflowsOutline />}
               onClick={() => {
                 previewCaret.current = getCaretOffset(editor.state.selection, getPos());
                 pendingExit.current = false;
@@ -245,13 +243,12 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
                 setShowMermaidCode(false);
               }}
             />
-            <Button
-              label="Code"
+            <IconButton
               aria-label="Show code"
               aria-pressed={showCode}
               variant={showCode ? "secondary" : "ghost"}
               size="lg"
-              stretch="auto"
+              icon={<CodeOutline />}
               onClick={() => {
                 previewCaret.current = undefined;
                 // The button can blur the editor without taking focus.

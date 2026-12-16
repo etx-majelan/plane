@@ -49,9 +49,10 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
-async function mountEditor(content: string, { assignId = false, withContentWrapper = false } = {}) {
+async function mountEditor(content: string, { assignId = false, editable = true, withContentWrapper = false } = {}) {
   editor = new Editor({
     content: ydoc ? undefined : content,
+    editable,
     extensions: [
       StarterKit.configure({ codeBlock: false, undoRedo: ydoc ? false : undefined }),
       CustomCalloutExtensionConfig,
@@ -602,17 +603,28 @@ it("keeps the preview open when a remote insert moves the unfocused selection", 
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
+it.each([true, false])("keeps the accessible Diagram and Code icons (editable: %s)", async (editable) => {
+  await mountEditor(diagram, { editable });
+
+  for (const label of ["Show diagram", "Show code"]) {
+    const button = toolbarButton(label);
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.textContent?.trim()).toBe("");
+  }
+});
+
 it("shows invalid source and a parse error without a visible diagram SVG", async () => {
   const source = "flowchart TD\n  A -->";
   await mountEditor(emptyDiagram);
   await editDiagram(source);
   await act(async () => outside.focus());
-  await act(async () => {
-    await vi.runOnlyPendingTimersAsync();
-    await vi.dynamicImportSettled();
+  const preview = await vi.waitUntil(async () => {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+      await vi.dynamicImportSettled();
+    });
+    return container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
   });
-  const preview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
-  if (!preview) throw new Error("Mermaid has not reported the parse error yet");
   expect(preview.closest("[hidden]")).toBeNull();
   expect(preview.querySelector(".mermaid-diagram-error-message")?.textContent).toMatch(/parse error/i);
   expect(preview.querySelector(".mermaid-diagram-source")?.textContent).toBe(source);
