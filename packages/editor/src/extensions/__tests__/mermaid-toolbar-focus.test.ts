@@ -1,10 +1,11 @@
 /**
- * Copyright (c) 2026-present majelanX and contributors
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
 import { Collaboration } from "@tiptap/extension-collaboration";
+import { GapCursor } from "@tiptap/pm/gapcursor";
 import { AllSelection, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { Editor, EditorContent } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -202,6 +203,79 @@ it("previews the edited diagram when a divider click keeps focus in the editor",
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
+it("previews the edited diagram when the gap cursor moves between dividers", async () => {
+  await mountEditor('<pre><code class="language-mermaid"></code></pre><hr><hr>');
+  await editDiagram(flowchart);
+  const { doc } = editor.state;
+  const gap = doc.child(0).nodeSize + doc.child(1).nodeSize;
+  const { view } = editor;
+  vi.spyOn(view, "posAtCoords").mockReturnValue({ pos: gap, inside: -1 });
+
+  await act(async () => {
+    view.dom.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    view.dom.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+  });
+  expect(editor.state.selection).toBeInstanceOf(GapCursor);
+  expect(editor.state.selection.from).toBe(gap);
+  expect(editor.isFocused).toBe(true);
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it.each(["editor", "first toolbar"])(
+  "lets the next toolbar finish a click from the %s before previewing",
+  async (from) => {
+    const nextSource = "const value = 42;";
+    await mountEditor(`${emptyDiagram}<pre><code class="language-ts">${nextSource}</code></pre>`);
+    await editDiagram(flowchart);
+    if (from === "first toolbar") await act(async () => toolbarButton("Copy code").focus());
+    const nextCopy = toolbarButton("Copy code", 1);
+    const showCode = toolbarButton("Show code");
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+
+    await act(async () => {
+      nextCopy.dispatchEvent(new PointerEvent("pointerdown", pointer));
+      nextCopy.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      nextCopy.focus();
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    expect(document.activeElement).toBe(nextCopy);
+    expect(showCode.getAttribute("aria-pressed")).toBe("true");
+
+    await act(async () => {
+      nextCopy.dispatchEvent(new PointerEvent("pointerup", pointer));
+      nextCopy.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    expect(showCode.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => nextCopy.click());
+    expect(writeText).toHaveBeenCalledWith(nextSource);
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+  }
+);
+
+it.each(["Show code", "Show diagram"])("keeps %s selected while dragging through a diagram", async (view) => {
+  await mountEditor(`<p>Before</p>${diagram}<p>After</p>`);
+  const button = toolbarButton(view);
+  await act(async () => {
+    button.click();
+    editor.view.focus();
+  });
+  const { doc } = editor.state;
+  const inside = doc.child(0).nodeSize + 2;
+  const after = doc.content.size - 2;
+
+  const dragTo = async (head: number) => {
+    await act(async () => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, 1, head))));
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+  };
+  await dragTo(inside);
+  await dragTo(after);
+  await dragTo(2);
+  await act(async () => editor.commands.setTextSelection(after));
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+});
+
 it("keeps each diagram's view during a selection across multiple diagrams", async () => {
   await mountEditor(`<p>Before</p>${diagram}${diagram}<p>After</p>`);
   const preview = toolbarButton("Show diagram");
@@ -300,12 +374,15 @@ it("shows invalid source and a parse error without a visible diagram SVG", async
   await mountEditor(emptyDiagram);
   await editDiagram(source);
   await act(async () => outside.focus());
-  await act(async () => {
-    await vi.runOnlyPendingTimersAsync();
-    await vi.dynamicImportSettled();
+  const preview = await vi.waitFor(async () => {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+      await vi.dynamicImportSettled();
+    });
+    const element = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
+    if (!element) throw new Error("Mermaid has not reported the parse error yet");
+    return element;
   });
-  const preview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
-  if (!preview) throw new Error("Mermaid has not reported the parse error yet");
   expect(preview.closest("[hidden]")).toBeNull();
   expect(preview.querySelector(".mermaid-diagram-error-message")?.textContent).toMatch(/parse error/i);
   expect(preview.querySelector(".mermaid-diagram-source")?.textContent).toBe(source);

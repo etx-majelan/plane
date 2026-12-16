@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor, EditorEvents } from "@tiptap/core";
@@ -49,11 +50,33 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     if (!isMermaid || !editor.isEditable) return;
 
     const editorElement = editor.view.dom;
+    const ownerDocument = editorElement.ownerDocument;
+    let pressedPointer: number | undefined;
+    let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+    let pendingExit = false;
     const leaveBlock = () => {
       if (!wasInside.current) return;
+      if (pressedPointer !== undefined) {
+        pendingExit = true;
+        return;
+      }
+      pendingExit = false;
       wasInside.current = false;
       const pos = getPos();
       if (pos !== undefined && editor.state.doc.nodeAt(pos)?.textContent.trim()) setShowMermaidCode(false);
+    };
+    const onPointerDown = ({ button, isPrimary, pointerId }: PointerEvent) => {
+      if (button !== 0 || !isPrimary || !wasInside.current) return;
+      clearTimeout(releaseTimer);
+      pressedPointer = pointerId;
+    };
+    const onPointerEnd = ({ pointerId }: PointerEvent) => {
+      if (pressedPointer !== pointerId) return;
+      // Keep the layout stable through mouseup and click so the pressed control still receives its click.
+      releaseTimer = setTimeout(() => {
+        pressedPointer = undefined;
+        if (pendingExit) leaveBlock();
+      });
     };
     const isInToolbar = (target: EventTarget | null) => target instanceof Node && toolbarRef.current?.contains(target);
     const onSelectionUpdate = () => {
@@ -62,12 +85,14 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       const pos = getPos();
       if (pos === undefined) return;
       const { selection } = editor.state;
-      if (selection instanceof NodeSelection) {
-        if (selection.from !== pos) leaveBlock();
+      if (selection instanceof GapCursor || (selection instanceof NodeSelection && selection.from !== pos)) {
+        leaveBlock();
         return;
       }
-      if (!(selection instanceof TextSelection)) return;
-      if (selection.$anchor.start() === pos + 1 || selection.$head.start() === pos + 1) {
+      // A selection dragged through the source is not an editing visit.
+      if (!(selection instanceof TextSelection) || !selection.empty) return;
+      if (selection.$head.start() === pos + 1) {
+        pendingExit = false;
         wasInside.current = true;
         setShowMermaidCode(true);
       } else {
@@ -90,12 +115,19 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     editor.on("blur", onBlur);
     // The editor outlives the keyed toolbar, which UniqueID can replace.
     editorElement.addEventListener("focusout", onToolbarFocusOut);
+    ownerDocument.addEventListener("pointerdown", onPointerDown, true);
+    ownerDocument.addEventListener("pointerup", onPointerEnd, true);
+    ownerDocument.addEventListener("pointercancel", onPointerEnd, true);
     return () => {
       wasInside.current = false;
       editor.off("selectionUpdate", onSelectionUpdate);
       editor.off("focus", onSelectionUpdate);
       editor.off("blur", onBlur);
       editorElement.removeEventListener("focusout", onToolbarFocusOut);
+      ownerDocument.removeEventListener("pointerdown", onPointerDown, true);
+      ownerDocument.removeEventListener("pointerup", onPointerEnd, true);
+      ownerDocument.removeEventListener("pointercancel", onPointerEnd, true);
+      clearTimeout(releaseTimer);
     };
   }, [editor, getPos, isMermaid]);
 
