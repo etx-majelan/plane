@@ -8,6 +8,7 @@ import { GapCursor } from "@tiptap/pm/gapcursor";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor, EditorEvents } from "@tiptap/core";
+import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
@@ -46,6 +47,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
   const toolbarRef = useRef<HTMLDivElement>(null);
   const wasInside = useRef(false);
+  const pendingExit = useRef(false);
   useEffect(() => {
     if (!isMermaid || !editor.isEditable) return;
 
@@ -53,14 +55,13 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     const ownerDocument = editorElement.ownerDocument;
     let pressedPointer: number | undefined;
     let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-    let pendingExit = false;
     const leaveBlock = () => {
       if (!wasInside.current) return;
       if (pressedPointer !== undefined) {
-        pendingExit = true;
+        pendingExit.current = true;
         return;
       }
-      pendingExit = false;
+      pendingExit.current = false;
       wasInside.current = false;
       const pos = getPos();
       if (pos !== undefined && editor.state.doc.nodeAt(pos)?.textContent.trim()) setShowMermaidCode(false);
@@ -76,7 +77,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       // Keep the layout stable through mouseup and click so the pressed control still receives its click.
       releaseTimer = setTimeout(() => {
         pressedPointer = undefined;
-        if (pendingExit) leaveBlock();
+        if (pendingExit.current) leaveBlock();
       });
     };
     const isInToolbar = (target: EventTarget | null) => target instanceof Node && toolbarRef.current?.contains(target);
@@ -92,17 +93,28 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       }
       if (!(selection instanceof TextSelection) || !selection.empty) {
         // A drag may select the source after its initial caret move queued an exit.
-        const block = pendingExit ? editor.state.doc.nodeAt(pos) : null;
-        if (block && selection.from < pos + block.nodeSize - 1 && selection.to > pos + 1) pendingExit = false;
+        const block = pendingExit.current ? editor.state.doc.nodeAt(pos) : null;
+        if (block && selection.from < pos + block.nodeSize - 1 && selection.to > pos + 1) pendingExit.current = false;
         return;
       }
       if (selection.$head.start() === pos + 1) {
-        pendingExit = false;
+        pendingExit.current = false;
         wasInside.current = true;
         setShowMermaidCode(true);
       } else {
         leaveBlock();
       }
+    };
+    const onUpdate = ({ transaction }: EditorEvents["update"]) => {
+      if (!editor.isFocused || !transaction.docChanged || isChangeOrigin(transaction)) return;
+      const pos = getPos();
+      const { selection } = transaction;
+      if (pos === undefined || !(selection instanceof TextSelection) || selection.$head.start() !== pos + 1) return;
+      // Delete can edit the source without moving the caret or emitting selectionUpdate.
+      const previous = transaction.before.nodeAt(transaction.mapping.invert().map(pos));
+      if (previous?.textContent === selection.$head.parent.textContent) return;
+      pendingExit.current = false;
+      wasInside.current = true;
     };
     const onFocus = () => {
       // A click can focus the editor before placing its caret; let selectionUpdate use the new position.
@@ -120,6 +132,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
     onSelectionUpdate();
     editor.on("selectionUpdate", onSelectionUpdate);
+    editor.on("update", onUpdate);
     editor.on("focus", onFocus);
     editor.on("blur", onBlur);
     // The editor outlives the keyed toolbar, which UniqueID can replace.
@@ -129,7 +142,9 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     ownerDocument.addEventListener("pointercancel", onPointerEnd, true);
     return () => {
       wasInside.current = false;
+      pendingExit.current = false;
       editor.off("selectionUpdate", onSelectionUpdate);
+      editor.off("update", onUpdate);
       editor.off("focus", onFocus);
       editor.off("blur", onBlur);
       editorElement.removeEventListener("focusout", onToolbarFocusOut);
@@ -191,7 +206,14 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               variant={showCode ? "secondary" : "ghost"}
               size="lg"
               icon={<CodeOutline />}
-              onClick={() => setShowMermaidCode(true)}
+              onClick={() => {
+                // The button can blur the editor without taking focus.
+                if (pendingExit.current) {
+                  pendingExit.current = false;
+                  wasInside.current = false;
+                }
+                setShowMermaidCode(true);
+              }}
             />
           </>
         )}

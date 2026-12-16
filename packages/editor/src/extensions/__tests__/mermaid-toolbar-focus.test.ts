@@ -1,5 +1,6 @@
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * Copyright (c) 2026-present majelanX and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
@@ -313,6 +314,68 @@ it("does not reopen the old source when a click focuses the next paragraph", asy
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
+it("previews a Mermaid edit that leaves the caret in place", async () => {
+  const source = `${flowchart}[Ready]`;
+  await mountEditor(emptyDiagram);
+  await editDiagram(source);
+  const caret = source.indexOf("Ready") + 1;
+  await act(async () => editor.commands.setTextSelection(caret));
+  await act(async () => outside.focus());
+  const showDiagram = toolbarButton("Show diagram");
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+
+  const showCode = toolbarButton("Show code");
+  await act(async () => {
+    showCode.focus();
+    showCode.click();
+  });
+  const content = container.querySelector("[data-node-view-content]");
+  if (!content) throw new Error("Missing Mermaid source");
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+  await act(async () => {
+    content.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    editor.view.focus();
+    content.dispatchEvent(new PointerEvent("pointerup", pointer));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(editor.isFocused).toBe(true);
+  expect(editor.state.selection.from).toBe(caret);
+
+  // Apply the same transaction as Delete; Happy DOM has no native text editing.
+  await act(async () => editor.view.dispatch(editor.state.tr.delete(caret, caret + 1)));
+  expect(editor.state.selection.from).toBe(caret);
+  expect(editor.state.doc.firstChild?.textContent).toBe(`${flowchart}[eady]`);
+  expect(showCode.getAttribute("aria-pressed")).toBe("true");
+  const saved = editor.getJSON();
+
+  await act(async () => outside.focus());
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+  expect(editor.getJSON()).toEqual(saved);
+});
+
+it("keeps Show code selected when its click blurs the editor without focusing the button", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(safariUserAgent);
+  await mountEditor(emptyDiagram);
+  await editDiagram(flowchart);
+  const showCode = toolbarButton("Show code");
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+  await act(async () => {
+    showCode.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    if (showCode.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))) {
+      editor.view.dom.blur();
+    }
+  });
+  expect(editor.isFocused).toBe(false);
+  expect(document.activeElement).not.toBe(showCode);
+
+  await act(async () => {
+    showCode.dispatchEvent(new PointerEvent("pointerup", pointer));
+    showCode.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(showCode.getAttribute("aria-pressed")).toBe("true");
+});
+
 it.each(["Show code", "Show diagram"])("keeps %s selected while dragging through a diagram", async (view) => {
   await mountEditor(`<p>Before</p>${diagram}<p>After</p>`);
   const button = toolbarButton(view);
@@ -433,15 +496,12 @@ it("shows invalid source and a parse error without a visible diagram SVG", async
   await mountEditor(emptyDiagram);
   await editDiagram(source);
   await act(async () => outside.focus());
-  const preview = await vi.waitFor(async () => {
-    await act(async () => {
-      await vi.runOnlyPendingTimersAsync();
-      await vi.dynamicImportSettled();
-    });
-    const element = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
-    if (!element) throw new Error("Mermaid has not reported the parse error yet");
-    return element;
+  await act(async () => {
+    await vi.runOnlyPendingTimersAsync();
+    await vi.dynamicImportSettled();
   });
+  const preview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
+  if (!preview) throw new Error("Mermaid has not reported the parse error yet");
   expect(preview.closest("[hidden]")).toBeNull();
   expect(preview.querySelector(".mermaid-diagram-error-message")?.textContent).toMatch(/parse error/i);
   expect(preview.querySelector(".mermaid-diagram-source")?.textContent).toBe(source);
