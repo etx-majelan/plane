@@ -15,6 +15,7 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as Y from "yjs";
+import { EditorContentWrapper } from "@/components/editors/editor-content";
 import { CustomCodeBlockExtension } from "../code";
 import { UniqueID } from "../unique-id/extension";
 
@@ -47,7 +48,7 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
-async function mountEditor(content: string, assignId = false) {
+async function mountEditor(content: string, { assignId = false, withContentWrapper = false } = {}) {
   editor = new Editor({
     content: ydoc ? undefined : content,
     extensions: [
@@ -58,7 +59,11 @@ async function mountEditor(content: string, assignId = false) {
     ],
   });
   await act(async () => {
-    root.render(createElement(EditorContent, { editor }));
+    root.render(
+      withContentWrapper
+        ? createElement(EditorContentWrapper, { editor, id: "diagram-editor" })
+        : createElement(EditorContent, { editor })
+    );
     if (ydoc) editor.commands.setContent(content);
   });
 }
@@ -97,7 +102,7 @@ async function editDiagram(source: string) {
 
 it("lets users copy and leave the toolbar after UniqueID assigns the block an ID", async () => {
   const source = "flowchart TD\n  A --> B";
-  await mountEditor(emptyDiagram, true);
+  await mountEditor(emptyDiagram, { assignId: true });
   expect(editor.state.doc.firstChild?.attrs.id).toBeNull();
   const originalCopy = toolbarButton("Copy code");
   await editDiagram(source);
@@ -254,6 +259,42 @@ it.each(["editor", "first toolbar"])(
     expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
   }
 );
+
+it("keeps edited source visible if the editor wrapper restores focus during the next toolbar press", async () => {
+  const nextSource = "const value = 42;";
+  await mountEditor(`${emptyDiagram}<pre><code class="language-ts">${nextSource}</code></pre>`, {
+    withContentWrapper: true,
+  });
+  await editDiagram(flowchart);
+  const caret = editor.state.selection.from;
+  const nextCopy = toolbarButton("Copy code", 1);
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+
+  await act(async () => {
+    nextCopy.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    nextCopy.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    nextCopy.focus();
+    expect(editor.isFocused).toBe(false);
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(50));
+  expect(editor.isFocused).toBe(true);
+  expect(document.activeElement).toBe(editor.view.dom);
+  expect(editor.state.selection.from).toBe(caret);
+
+  await act(async () => {
+    nextCopy.dispatchEvent(new PointerEvent("pointerup", pointer));
+    nextCopy.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    nextCopy.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(writeText).toHaveBeenCalledWith(nextSource);
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector(".code-block [data-node-view-content]")?.textContent).toBe(flowchart);
+
+  await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
 
 it("keeps edited source visible when a drag starts outside and ends in the source", async () => {
   await mountEditor(emptyDiagram);

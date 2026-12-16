@@ -12,9 +12,10 @@ import { isChangeOrigin } from "@tiptap/extension-collaboration";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
-import { CodeOutline, CopyOutline, TickOutline, WorkflowsOutline } from "@makeplane/propel/icons";
+import { CopyOutline, TickOutline } from "@makeplane/propel/icons";
 import { useEffect, useRef, useState } from "react";
 // ui
+import { Button } from "@makeplane/propel/components/button";
 import { IconButton } from "@makeplane/propel/components/icon-button";
 // plane utils
 import { cn, isMermaidLanguage, isMermaidSource } from "@plane/utils";
@@ -55,6 +56,12 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     const ownerDocument = editorElement.ownerDocument;
     let pressedPointer: number | undefined;
     let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+    const selectionTouchesBlock = (pos = getPos()) => {
+      if (pos === undefined) return false;
+      const { doc, selection } = editor.state;
+      const block = doc.nodeAt(pos);
+      return !!block && selection.from <= pos + block.nodeSize - 1 && selection.to >= pos + 1;
+    };
     const leaveBlock = () => {
       if (!wasInside.current) return;
       if (pressedPointer !== undefined) {
@@ -77,7 +84,13 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       // Keep the layout stable through mouseup and click so the pressed control still receives its click.
       releaseTimer = setTimeout(() => {
         pressedPointer = undefined;
-        if (pendingExit.current) leaveBlock();
+        if (!pendingExit.current) return;
+        // The editor wrapper can restore the saved caret without emitting selectionUpdate.
+        if (editor.isFocused && selectionTouchesBlock()) {
+          pendingExit.current = false;
+          return;
+        }
+        leaveBlock();
       });
     };
     const isInToolbar = (target: EventTarget | null) => target instanceof Node && toolbarRef.current?.contains(target);
@@ -93,8 +106,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       }
       if (!(selection instanceof TextSelection) || !selection.empty) {
         // A drag may select the source after its initial caret move queued an exit.
-        const block = pendingExit.current ? editor.state.doc.nodeAt(pos) : null;
-        if (block && selection.from < pos + block.nodeSize - 1 && selection.to > pos + 1) pendingExit.current = false;
+        if (pendingExit.current && selectionTouchesBlock(pos)) pendingExit.current = false;
         return;
       }
       if (selection.$head.start() === pos + 1) {
@@ -192,20 +204,22 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
         )}
         {isMermaid && (
           <>
-            <IconButton
+            <Button
+              label="Diagram"
               aria-label="Show diagram"
               aria-pressed={!showCode}
               variant={showCode ? "ghost" : "secondary"}
               size="lg"
-              icon={<WorkflowsOutline />}
+              stretch="auto"
               onClick={() => setShowMermaidCode(false)}
             />
-            <IconButton
+            <Button
+              label="Code"
               aria-label="Show code"
               aria-pressed={showCode}
               variant={showCode ? "secondary" : "ghost"}
               size="lg"
-              icon={<CodeOutline />}
+              stretch="auto"
               onClick={() => {
                 // The button can blur the editor without taking focus.
                 if (pendingExit.current) {
