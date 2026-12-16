@@ -235,7 +235,7 @@ export const PageEditorBody = observer(function PageEditorBody(props: Props) {
   const blockWidthClassName = cn(
     "mx-auto block w-full max-w-[720px] bg-transparent transition-all duration-200 ease-in-out",
     {
-      "max-w-[1152px]": isFullWidth,
+      "max-w-full": isFullWidth,
     }
   );
 
