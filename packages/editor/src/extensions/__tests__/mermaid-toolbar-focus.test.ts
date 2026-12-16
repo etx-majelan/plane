@@ -28,7 +28,7 @@ vi.mock("mermaid", async (importOriginal) => {
       initialize: mermaid.initialize,
       render: async (_id: string, source: string) => {
         await mermaid.parse(source);
-        return { svg: '<svg viewBox="0 0 100 100"></svg>' };
+        return { svg: `<svg viewBox="0 0 100 100"><text>${source}</text></svg>` };
       },
     },
   };
@@ -611,6 +611,60 @@ it.each([true, false])("keeps the accessible Diagram and Code icons (editable: %
     expect(button.querySelector("svg")).not.toBeNull();
     expect(button.textContent?.trim()).toBe("");
   }
+});
+
+it("shows loading instead of the old diagram when leaving before the new render finishes", async () => {
+  const ready = `${flowchart}[Ready]`;
+  const done = `${flowchart}[Done]`;
+  await mountEditor(`<pre><code class="language-mermaid">${ready}</code></pre><p>Next paragraph</p>`);
+  const svgText = () => container.querySelector(".mermaid-diagram-canvas:not([hidden]) svg text");
+  const initialSvgText = await vi.waitUntil(async () => {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+      await vi.dynamicImportSettled();
+    });
+    return svgText();
+  });
+  expect(initialSvgText.textContent).toBe(ready);
+
+  const { default: mermaid } = await import("mermaid");
+  const render = mermaid.render;
+  let finishRender!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finishRender = resolve;
+  });
+  const renderNext = vi.spyOn(mermaid, "render").mockImplementationOnce(async (id, source) => {
+    await pending;
+    return render(id, source);
+  });
+  await act(async () => toolbarButton("Show code").click());
+  await act(async () => {
+    editor.view.focus();
+    const labelStart = ready.indexOf("Ready") + 1;
+    editor.view.dispatch(editor.state.tr.insertText("Done", labelStart, labelStart + "Ready".length));
+    editor.commands.setTextSelection(done.length + 1);
+  });
+  const saved = editor.getJSON();
+  await act(async () => {
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(editor.state.selection.$head.parent.type.name).toBe("paragraph");
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector(".mermaid-diagram-loading")?.closest("[hidden]")).toBeNull();
+  expect(svgText()).toBeNull();
+
+  await act(async () => vi.runOnlyPendingTimersAsync());
+  expect(renderNext).toHaveBeenCalledWith(expect.any(String), done);
+  expect(container.querySelector(".mermaid-diagram-loading")?.closest("[hidden]")).toBeNull();
+  expect(svgText()).toBeNull();
+
+  await act(async () => {
+    finishRender();
+    await renderNext.mock.results[0].value;
+  });
+  expect(container.querySelector(".mermaid-diagram-loading")).toBeNull();
+  expect(svgText()?.textContent).toBe(done);
+  expect(editor.getJSON()).toEqual(saved);
 });
 
 it("shows invalid source and a parse error without a visible diagram SVG", async () => {

@@ -269,7 +269,8 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
       {isMermaid && (
         <div contentEditable={false} hidden={showCode}>
-          <MermaidDiagram source={node.textContent} />
+          {/* Reset the canvas immediately so a quick exit cannot show the previous source's SVG. */}
+          <MermaidDiagram key={node.textContent} source={node.textContent} />
         </div>
       )}
     </NodeViewWrapper>
