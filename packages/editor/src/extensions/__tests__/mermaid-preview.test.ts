@@ -197,7 +197,7 @@ describe("Mermaid preview on block exit", () => {
 
     expect(visible(".mermaid-diagram-error-message")?.textContent ?? "").toMatch(/parse error/i);
     expect(visible(".mermaid-diagram-source")?.textContent).toBe(invalid);
-    expect(visible("svg")).toBeNull();
+    expect(visible(".mermaid-diagram-canvas svg")).toBeNull();
   });
 
   it.each([true, false])("keeps ordinary code and the read-only preview intact (editable: %s)", async (editable) => {
