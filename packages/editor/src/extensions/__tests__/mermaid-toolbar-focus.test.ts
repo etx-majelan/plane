@@ -5,7 +5,7 @@
  */
 
 import { Collaboration } from "@tiptap/extension-collaboration";
-import { TextSelection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { Editor, EditorContent } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { act, createElement } from "react";
@@ -75,9 +75,10 @@ afterEach(async () => {
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 });
 
-function toolbarButton(label: string) {
-  const button = container.querySelector<HTMLButtonElement>(`.code-block button[aria-label="${label}"]`);
-  if (!button) throw new Error(`Missing ${label} button`);
+function toolbarButton(label: string, index = 0) {
+  const block = container.querySelectorAll(".code-block")[index];
+  const button = block?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (!button) throw new Error(`Missing ${label} button in block ${index}`);
   return button;
 }
 
@@ -117,6 +118,55 @@ it("lets users copy and leave the toolbar after UniqueID assigns the block an ID
 
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
   expect(editor.getJSON()).toEqual(saved);
+});
+
+it("copies the source when clicking the button does not focus it", async () => {
+  const source = "flowchart TD\n  A --> B";
+  await mountEditor(emptyDiagram);
+  await editDiagram(source);
+  const saved = editor.getJSON();
+  const copy = toolbarButton("Copy code");
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+
+  await act(async () => {
+    // Safari blurs the editor on an uncanceled mousedown without focusing the button.
+    if (copy.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))) editor.view.dom.blur();
+  });
+  await act(async () => copy.click());
+  expect(writeText).toHaveBeenCalledWith(source);
+  expect(document.activeElement).not.toBe(copy);
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+  expect(editor.getJSON()).toEqual(saved);
+});
+
+it.each(["the whole document", "a whole node"] as const)("keeps each block's view when selecting %s", async (scope) => {
+  const diagram = '<pre><code class="language-mermaid">flowchart TD\n  A --> B</code></pre>';
+  await mountEditor(`<p>Before</p>${diagram}${diagram}<p>After</p>`);
+  const { doc } = editor.state;
+  const preview = toolbarButton("Show diagram");
+  const source = toolbarButton("Show code", 1);
+  await act(async () => source.click());
+  await act(async () => editor.view.focus());
+
+  await act(async () => {
+    if (scope === "the whole document") {
+      editor.commands.selectAll();
+    } else {
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(doc, doc.child(0).nodeSize)));
+    }
+  });
+  expect(editor.state.selection).toBeInstanceOf(scope === "the whole document" ? AllSelection : NodeSelection);
+  expect(preview.getAttribute("aria-pressed")).toBe("true");
+  expect(source.getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => {
+    editor.commands.setTextSelection(1);
+  });
+  expect(preview.getAttribute("aria-pressed")).toBe("true");
+  expect(source.getAttribute("aria-pressed")).toBe("true");
 });
 
 it("keeps the source visible when the selection extends backward into the previous paragraph", async () => {

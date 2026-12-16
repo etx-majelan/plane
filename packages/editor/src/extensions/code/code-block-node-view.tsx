@@ -5,6 +5,7 @@
  */
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import type { Editor, EditorEvents } from "@tiptap/core";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
@@ -61,6 +62,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       const pos = getPos();
       if (pos === undefined) return;
       const { doc, selection } = editor.state;
+      if (!(selection instanceof TextSelection)) return;
       const block = doc.nodeAt(pos);
       if (!block) return;
       const start = pos + 1;
@@ -120,6 +122,10 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               variant="secondary"
               size="lg"
               icon={copied ? <TickOutline className="text-success-primary" /> : <CopyOutline />}
+              onMouseDownCapture={(event) => {
+                // Safari can blur the editor without focusing Copy code, removing it before the click.
+                if (isMermaid && editor.isEditable && event.button === 0) event.preventDefault();
+              }}
               onClick={(e) => void copyToClipboard(e)}
             />
           </div>
