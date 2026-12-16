@@ -5,7 +5,7 @@
  */
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { Editor, EditorEvents } from "@tiptap/core";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
@@ -44,14 +44,14 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const showCode = !isMermaid || showMermaidCode;
 
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const wasInside = useRef(false);
   useEffect(() => {
     if (!isMermaid || !editor.isEditable) return;
 
     const editorElement = editor.view.dom;
-    let wasInside = false;
     const leaveBlock = () => {
-      if (!wasInside) return;
-      wasInside = false;
+      if (!wasInside.current) return;
+      wasInside.current = false;
       const pos = getPos();
       if (pos !== undefined && editor.state.doc.nodeAt(pos)?.textContent.trim()) setShowMermaidCode(false);
     };
@@ -61,16 +61,14 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       if (!editor.isFocused) return;
       const pos = getPos();
       if (pos === undefined) return;
-      const { doc, selection } = editor.state;
+      const { selection } = editor.state;
+      if (selection instanceof NodeSelection) {
+        if (selection.from !== pos) leaveBlock();
+        return;
+      }
       if (!(selection instanceof TextSelection)) return;
-      const block = doc.nodeAt(pos);
-      if (!block) return;
-      const start = pos + 1;
-      const end = pos + block.nodeSize - 1;
-      const { from, to, empty } = selection;
-      const inside = empty ? from >= start && from <= end : Math.max(from, start) < Math.min(to, end);
-      if (inside) {
-        wasInside = true;
+      if (selection.$anchor.start() === pos + 1 || selection.$head.start() === pos + 1) {
+        wasInside.current = true;
         setShowMermaidCode(true);
       } else {
         leaveBlock();
@@ -93,6 +91,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     // The editor outlives the keyed toolbar, which UniqueID can replace.
     editorElement.addEventListener("focusout", onToolbarFocusOut);
     return () => {
+      wasInside.current = false;
       editor.off("selectionUpdate", onSelectionUpdate);
       editor.off("focus", onSelectionUpdate);
       editor.off("blur", onBlur);
@@ -123,8 +122,13 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               size="lg"
               icon={copied ? <TickOutline className="text-success-primary" /> : <CopyOutline />}
               onMouseDownCapture={(event) => {
-                // Safari can blur the editor without focusing Copy code, removing it before the click.
-                if (isMermaid && editor.isEditable && event.button === 0) event.preventDefault();
+                if (event.button !== 0 || !wasInside.current || !node.textContent.trim()) return;
+                const { activeElement, defaultView } = event.currentTarget.ownerDocument;
+                if (activeElement !== editor.view.dom && !toolbarRef.current?.contains(activeElement)) return;
+                // Safari can blur the source or toolbar without focusing Copy code, removing it before the click.
+                if (/\bVersion\/[\d.]+(?: Mobile\/\w+)? Safari\//.test(defaultView?.navigator.userAgent ?? "")) {
+                  event.preventDefault();
+                }
               }}
               onClick={(e) => void copyToClipboard(e)}
             />

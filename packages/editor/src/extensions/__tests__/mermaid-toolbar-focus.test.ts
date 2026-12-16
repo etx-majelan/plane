@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * Copyright (c) 2026-present majelanX and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
@@ -62,6 +62,10 @@ async function mountEditor(content: string, assignId = false) {
 }
 
 const emptyDiagram = '<pre><code class="language-mermaid"></code></pre><p>Next paragraph</p>';
+const flowchart = "flowchart TD\n  A --> B";
+const diagram = `<pre><code class="language-mermaid">${flowchart}</code></pre>`;
+const macUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)";
+const safariUserAgent = `${macUserAgent} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15`;
 
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -120,7 +124,8 @@ it("lets users copy and leave the toolbar after UniqueID assigns the block an ID
   expect(editor.getJSON()).toEqual(saved);
 });
 
-it("copies the source when clicking the button does not focus it", async () => {
+it("copies the source when Safari does not focus the button on click", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(safariUserAgent);
   const source = "flowchart TD\n  A --> B";
   await mountEditor(emptyDiagram);
   await editDiagram(source);
@@ -142,8 +147,83 @@ it("copies the source when clicking the button does not focus it", async () => {
   expect(editor.getJSON()).toEqual(saved);
 });
 
+it.each([
+  {
+    browser: "Chrome",
+    userAgent: `${macUserAgent} AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`,
+    focusOnClick: true,
+  },
+  {
+    browser: "Safari when no preview switch is pending",
+    userAgent: safariUserAgent,
+    focusOnClick: false,
+  },
+])("does not cancel a Copy code press in $browser", async ({ userAgent, focusOnClick }) => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+  await mountEditor(focusOnClick ? emptyDiagram : `<p>Before</p>${diagram}`);
+  if (focusOnClick) await editDiagram(flowchart);
+  const showCode = toolbarButton("Show code");
+  await act(async () => {
+    showCode.focus();
+    showCode.click();
+  });
+
+  const copy = toolbarButton("Copy code");
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  await act(async () => {
+    if (!copy.dispatchEvent(press)) return;
+    if (focusOnClick) copy.focus();
+    else showCode.blur();
+  });
+  expect(press.defaultPrevented).toBe(false);
+  if (focusOnClick) expect(document.activeElement).toBe(copy);
+  await act(async () => copy.click());
+  expect(writeText).toHaveBeenCalledWith(flowchart);
+});
+
+it("previews the edited diagram when a divider click keeps focus in the editor", async () => {
+  await mountEditor('<pre><code class="language-mermaid"></code></pre><hr>');
+  await editDiagram(flowchart);
+  const dividerPos = editor.state.doc.child(0).nodeSize;
+  const divider = container.querySelector("hr");
+  if (!divider) throw new Error("Missing divider");
+  // Happy DOM has no layout, so supply the divider's hit-test position.
+  vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: dividerPos, inside: dividerPos });
+
+  await act(async () => {
+    divider.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    divider.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+  });
+  const { selection } = editor.state;
+  expect(selection).toBeInstanceOf(NodeSelection);
+  expect(selection.from).toBe(dividerPos);
+  expect(editor.isFocused).toBe(true);
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("keeps each diagram's view during a selection across multiple diagrams", async () => {
+  await mountEditor(`<p>Before</p>${diagram}${diagram}<p>After</p>`);
+  const preview = toolbarButton("Show diagram");
+  const source = toolbarButton("Show code", 1);
+  await act(async () => {
+    source.click();
+    editor.view.focus();
+  });
+
+  await act(async () => {
+    const { doc } = editor.state;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, 1, doc.content.size - 1)));
+  });
+  expect(preview.getAttribute("aria-pressed")).toBe("true");
+  expect(source.getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => editor.commands.setTextSelection(2));
+  expect(preview.getAttribute("aria-pressed")).toBe("true");
+  expect(source.getAttribute("aria-pressed")).toBe("true");
+});
+
 it.each(["the whole document", "a whole node"] as const)("keeps each block's view when selecting %s", async (scope) => {
-  const diagram = '<pre><code class="language-mermaid">flowchart TD\n  A --> B</code></pre>';
   await mountEditor(`<p>Before</p>${diagram}${diagram}<p>After</p>`);
   const { doc } = editor.state;
   const preview = toolbarButton("Show diagram");
@@ -220,15 +300,12 @@ it("shows invalid source and a parse error without a visible diagram SVG", async
   await mountEditor(emptyDiagram);
   await editDiagram(source);
   await act(async () => outside.focus());
-  const preview = await vi.waitFor(async () => {
-    await act(async () => {
-      await vi.runOnlyPendingTimersAsync();
-      await vi.dynamicImportSettled();
-    });
-    const errorPreview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
-    if (!errorPreview) throw new Error("Mermaid has not reported the parse error yet");
-    return errorPreview;
+  await act(async () => {
+    await vi.runOnlyPendingTimersAsync();
+    await vi.dynamicImportSettled();
   });
+  const preview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
+  if (!preview) throw new Error("Mermaid has not reported the parse error yet");
   expect(preview.closest("[hidden]")).toBeNull();
   expect(preview.querySelector(".mermaid-diagram-error-message")?.textContent).toMatch(/parse error/i);
   expect(preview.querySelector(".mermaid-diagram-source")?.textContent).toBe(source);
