@@ -12,7 +12,7 @@
 
   /* layout */
   --normal-content-width: 720px;
-  --wide-content-width: 1152px;
+  --wide-content-width: 100%;
   --normal-content-margin: 20px;
   --wide-content-margin: 96px;
   /* end layout */
@@ -241,11 +241,20 @@
         padding-inline-end: var(--wide-content-margin);
       }
     }
+
+    /* the container already pads wide layouts; stretch tables whose columns have fixed widths */
+    &.wide-layout .editor-container.document-editor .ProseMirror > .editor-full-width-block {
+      padding-inline: 0;
+
+      > table {
+        min-width: 100%;
+      }
+    }
   }
 }
 
-/* keep a static padding of 96px for wide layouts for container width >912px and <1344px */
-@container page-toolbar-container (min-width: 912px) and (max-width: 1344px) {
+/* keep a static padding of 96px for wide layouts for container width >912px */
+@container page-toolbar-container (min-width: 912px) {
   .page-toolbar-content.wide-layout {
     padding-left: var(--wide-content-margin) !important;
   }
@@ -267,8 +276,8 @@
 }
 /* end layout config */
 
-/* keep a static padding of 96px for wide layouts for container width >912px and <1344px */
-@container page-content-container (min-width: 912px) and (max-width: 1344px) {
+/* keep a static padding of 96px for wide layouts for container width >912px */
+@container page-content-container (min-width: 912px) {
   #page-content-container .frame-renderer.wide-layout .editor-container,
   #page-content-container .frame-renderer.wide-layout .document-editor-loader,
   .page-header-container {
