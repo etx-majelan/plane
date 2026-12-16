@@ -1,16 +1,20 @@
 /**
- * Copyright (c) 2026-present majelanX and contributors
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
+import { Collaboration } from "@tiptap/extension-collaboration";
+import { TextSelection } from "@tiptap/pm/state";
 import { Editor, EditorContent } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as Y from "yjs";
 import { CustomCodeBlockExtension } from "../code";
+import { UniqueID } from "../unique-id/extension";
 
 // Happy DOM cannot lay out SVGs, but Mermaid can still parse the source.
 vi.mock("mermaid", async (importOriginal) => {
@@ -30,24 +34,40 @@ let editor: Editor;
 let container: HTMLDivElement;
 let root: Root;
 let outside: HTMLButtonElement;
+let ydoc: Y.Doc | undefined;
 
-beforeEach(async () => {
+beforeEach(() => {
   Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   container = document.createElement("div");
   outside = document.createElement("button");
   document.body.append(container, outside);
   root = createRoot(container);
-  editor = new Editor({
-    content: '<pre><code class="language-mermaid"></code></pre><p>Next paragraph</p>',
-    extensions: [StarterKit.configure({ codeBlock: false }), CustomCodeBlockExtension],
-  });
-  await act(async () => root.render(createElement(EditorContent, { editor })));
 });
+
+async function mountEditor(content: string, assignId = false) {
+  editor = new Editor({
+    content: ydoc ? undefined : content,
+    extensions: [
+      StarterKit.configure({ codeBlock: false, undoRedo: ydoc ? false : undefined }),
+      CustomCodeBlockExtension,
+      ...(assignId ? [UniqueID.configure({ types: ["codeBlock"] })] : []),
+      ...(ydoc ? [Collaboration.configure({ document: ydoc })] : []),
+    ],
+  });
+  await act(async () => {
+    root.render(createElement(EditorContent, { editor }));
+    if (ydoc) editor.commands.setContent(content);
+  });
+}
+
+const emptyDiagram = '<pre><code class="language-mermaid"></code></pre><p>Next paragraph</p>';
 
 afterEach(async () => {
   await act(async () => root.unmount());
   editor.destroy();
+  ydoc?.destroy();
+  ydoc = undefined;
   container.remove();
   outside.remove();
   vi.restoreAllMocks();
@@ -68,16 +88,22 @@ async function editDiagram(source: string) {
   });
 }
 
-it("previews the edited diagram when focus leaves the toolbar after copying", async () => {
+it("lets users copy and leave the toolbar after UniqueID assigns the block an ID", async () => {
   const source = "flowchart TD\n  A --> B";
+  await mountEditor(emptyDiagram, true);
+  expect(editor.state.doc.firstChild?.attrs.id).toBeNull();
+  const originalCopy = toolbarButton("Copy code");
   await editDiagram(source);
+  expect(editor.state.doc.firstChild?.attrs.id).toEqual(expect.any(String));
   const saved = editor.getJSON();
   const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
   const copy = toolbarButton("Copy code");
   const showCode = toolbarButton("Show code");
+  expect(copy).not.toBe(originalCopy);
 
   await act(async () => copy.focus());
   expect(editor.isFocused).toBe(false);
+  expect(copy.isConnected).toBe(true);
   expect(showCode.getAttribute("aria-pressed")).toBe("true");
   await act(async () => showCode.focus());
   expect(showCode.getAttribute("aria-pressed")).toBe("true");
@@ -93,19 +119,69 @@ it("previews the edited diagram when focus leaves the toolbar after copying", as
   expect(editor.getJSON()).toEqual(saved);
 });
 
-it("shows invalid source and a parse error without a visible diagram SVG", async () => {
-  const source = "flowchart TD\n  A -->";
-  await editDiagram(source);
-  await act(async () => outside.focus());
+it("keeps the source visible when the selection extends backward into the previous paragraph", async () => {
+  const source = "flowchart TD\n  A --> B";
+  await mountEditor(`<p>Previous</p>${emptyDiagram}`);
+  const start = editor.state.doc.child(0).nodeSize + 1;
   await act(async () => {
-    await vi.runOnlyPendingTimersAsync();
-    await vi.dynamicImportSettled();
+    editor.commands.setTextSelection(start);
+  });
+  await editDiagram(source);
+
+  await act(async () => {
+    const { doc, selection } = editor.state;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, selection.anchor, 1)));
+  });
+  expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+  expect(editor.state.selection.$to.parent.type.name).toBe("codeBlock");
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => {
+    editor.commands.setTextSelection(1);
+  });
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("keeps the preview open when a remote insert moves the unfocused selection", async () => {
+  const source = "flowchart TD\n  A --> B";
+  const sharedDoc = new Y.Doc();
+  ydoc = sharedDoc;
+  await mountEditor(emptyDiagram);
+  await act(async () => {
+    editor.commands.setTextSelection(1);
+  });
+  await editDiagram(source);
+  const selection = editor.state.selection.from;
+
+  await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => {
+    sharedDoc.transact(() => sharedDoc.getXmlFragment("default").insert(0, [new Y.XmlElement("paragraph")]), "remote");
   });
 
-  const preview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
-  expect(preview?.closest("[hidden]")).toBeNull();
-  expect(preview?.querySelector(".mermaid-diagram-error-message")?.textContent).toMatch(/parse error/i);
-  expect(preview?.querySelector(".mermaid-diagram-source")?.textContent).toBe(source);
-  const svg = preview?.querySelector(".mermaid-diagram-canvas svg");
+  expect(editor.isFocused).toBe(false);
+  expect(editor.state.selection.from).toBeGreaterThan(selection);
+  expect(editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("shows invalid source and a parse error without a visible diagram SVG", async () => {
+  const source = "flowchart TD\n  A -->";
+  await mountEditor(emptyDiagram);
+  await editDiagram(source);
+  await act(async () => outside.focus());
+  const preview = await vi.waitFor(async () => {
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync();
+      await vi.dynamicImportSettled();
+    });
+    const errorPreview = container.querySelector('.mermaid-diagram[data-mermaid-state="error"]');
+    if (!errorPreview) throw new Error("Mermaid has not reported the parse error yet");
+    return errorPreview;
+  });
+  expect(preview.closest("[hidden]")).toBeNull();
+  expect(preview.querySelector(".mermaid-diagram-error-message")?.textContent).toMatch(/parse error/i);
+  expect(preview.querySelector(".mermaid-diagram-source")?.textContent).toBe(source);
+  const svg = preview.querySelector(".mermaid-diagram-canvas svg");
   expect(svg && !svg.closest("[hidden], .hidden") ? svg : null).toBeNull();
 });
