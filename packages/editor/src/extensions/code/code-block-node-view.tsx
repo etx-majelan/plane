@@ -5,12 +5,12 @@
  */
 
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import type { Editor } from "@tiptap/core";
+import type { Editor, EditorEvents } from "@tiptap/core";
 import { NodeViewWrapper, NodeViewContent } from "@tiptap/react";
 import ts from "highlight.js/lib/languages/typescript";
 import { common, createLowlight } from "lowlight";
 import { CodeOutline, CopyOutline, TickOutline, WorkflowsOutline } from "@makeplane/propel/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 // ui
 import { IconButton } from "@makeplane/propel/components/icon-button";
 // plane utils
@@ -42,19 +42,42 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const [showMermaidCode, setShowMermaidCode] = useState(() => !node.textContent.trim());
   const showCode = !isMermaid || showMermaidCode;
 
-  // show the code once the selection enters the block, so edits (a Backspace join included) stay visible
+  const toolbarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isMermaid || !editor.isEditable) return;
-    const onSelectionUpdate = () => {
+
+    let wasInside = false;
+    const leaveBlock = () => {
+      if (!wasInside) return;
+      wasInside = false;
       const pos = getPos();
-      const { from } = editor.state.selection;
-      if (pos !== undefined && from > pos && from < pos + node.nodeSize) setShowMermaidCode(true);
+      if (pos !== undefined && editor.state.doc.nodeAt(pos)?.textContent.trim()) setShowMermaidCode(false);
     };
+    const onSelectionUpdate = () => {
+      const { $from } = editor.state.selection;
+      if ($from.depth > 0 && $from.before() === getPos()) {
+        wasInside = true;
+        setShowMermaidCode(true);
+      } else {
+        leaveBlock();
+      }
+    };
+    const onBlur = ({ event }: EditorEvents["blur"]) => {
+      // Keep the source visible when focus moves to its toolbar, so Copy code can still receive the click.
+      if (event.relatedTarget instanceof Node && toolbarRef.current?.contains(event.relatedTarget)) return;
+      leaveBlock();
+    };
+
+    if (editor.isFocused) onSelectionUpdate();
     editor.on("selectionUpdate", onSelectionUpdate);
+    editor.on("focus", onSelectionUpdate);
+    editor.on("blur", onBlur);
     return () => {
       editor.off("selectionUpdate", onSelectionUpdate);
+      editor.off("focus", onSelectionUpdate);
+      editor.off("blur", onBlur);
     };
-  }, [editor, getPos, isMermaid, node.nodeSize]);
+  }, [editor, getPos, isMermaid]);
 
   const copyToClipboard = async (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     try {
@@ -70,7 +93,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
   return (
     <NodeViewWrapper key={attrs[ECodeBlockAttributeNames.ID]} className="code-block group/code relative">
-      <div contentEditable={false} className="absolute top-2 right-2 z-10 flex gap-1">
+      <div ref={toolbarRef} contentEditable={false} className="absolute top-2 right-2 z-10 flex gap-1">
         {showCode && (
           <div className="pointer-events-none opacity-0 transition-opacity group-focus-within/code:pointer-events-auto group-focus-within/code:opacity-100 group-hover/code:pointer-events-auto group-hover/code:opacity-100">
             <IconButton
