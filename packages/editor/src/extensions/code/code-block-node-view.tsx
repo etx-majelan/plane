@@ -65,8 +65,9 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       const pos = getPos();
       if (pos !== undefined && editor.state.doc.nodeAt(pos)?.textContent.trim()) setShowMermaidCode(false);
     };
-    const onPointerDown = ({ button, isPrimary, pointerId }: PointerEvent) => {
-      if (button !== 0 || !isPrimary || !wasInside.current) return;
+    const onPointerDown = ({ button, isPrimary, pointerId, target }: PointerEvent) => {
+      if (button !== 0 || !isPrimary) return;
+      if (!wasInside.current && !(target instanceof Node && editorElement.contains(target))) return;
       clearTimeout(releaseTimer);
       pressedPointer = pointerId;
     };
@@ -89,8 +90,12 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
         leaveBlock();
         return;
       }
-      // A selection dragged through the source is not an editing visit.
-      if (!(selection instanceof TextSelection) || !selection.empty) return;
+      if (!(selection instanceof TextSelection) || !selection.empty) {
+        // A drag may select the source after its initial caret move queued an exit.
+        const block = pendingExit ? editor.state.doc.nodeAt(pos) : null;
+        if (block && selection.from < pos + block.nodeSize - 1 && selection.to > pos + 1) pendingExit = false;
+        return;
+      }
       if (selection.$head.start() === pos + 1) {
         pendingExit = false;
         wasInside.current = true;
@@ -98,6 +103,10 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       } else {
         leaveBlock();
       }
+    };
+    const onFocus = () => {
+      // A click can focus the editor before placing its caret; let selectionUpdate use the new position.
+      if (pressedPointer === undefined) onSelectionUpdate();
     };
     const onFocusExit = ({ relatedTarget }: FocusEvent) => {
       // Keep the source open while focus moves between the editor and its toolbar so Copy code can receive the click.
@@ -111,7 +120,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
 
     onSelectionUpdate();
     editor.on("selectionUpdate", onSelectionUpdate);
-    editor.on("focus", onSelectionUpdate);
+    editor.on("focus", onFocus);
     editor.on("blur", onBlur);
     // The editor outlives the keyed toolbar, which UniqueID can replace.
     editorElement.addEventListener("focusout", onToolbarFocusOut);
@@ -121,7 +130,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     return () => {
       wasInside.current = false;
       editor.off("selectionUpdate", onSelectionUpdate);
-      editor.off("focus", onSelectionUpdate);
+      editor.off("focus", onFocus);
       editor.off("blur", onBlur);
       editorElement.removeEventListener("focusout", onToolbarFocusOut);
       ownerDocument.removeEventListener("pointerdown", onPointerDown, true);

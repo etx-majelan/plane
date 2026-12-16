@@ -254,6 +254,65 @@ it.each(["editor", "first toolbar"])(
   }
 );
 
+it("keeps edited source visible when a drag starts outside and ends in the source", async () => {
+  await mountEditor(emptyDiagram);
+  await editDiagram(flowchart);
+  const paragraph = container.querySelector("p");
+  const source = container.querySelector("[data-node-view-content]");
+  if (!paragraph || !source) throw new Error("Missing Mermaid source or next paragraph");
+  const { doc } = editor.state;
+  const next = doc.child(0).nodeSize + 1;
+  const selection = TextSelection.create(doc, next, 2);
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+
+  // Happy DOM has no layout; dispatch the caret and range that the press and drag would place.
+  await act(async () => {
+    paragraph.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    editor.commands.setTextSelection(next);
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => {
+    source.dispatchEvent(new PointerEvent("pointermove", pointer));
+    editor.view.dispatch(editor.state.tr.setSelection(selection));
+    source.dispatchEvent(new PointerEvent("pointerup", pointer));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => editor.commands.setTextSelection(next));
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("does not reopen the old source when a click focuses the next paragraph", async () => {
+  await mountEditor(emptyDiagram);
+  await editDiagram(flowchart);
+  const savedCaret = editor.state.selection.from;
+  await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+
+  const paragraph = container.querySelector("p");
+  if (!paragraph) throw new Error("Missing next paragraph");
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+  await act(async () => {
+    paragraph.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    editor.view.focus();
+  });
+  expect(editor.state.selection.from).toBe(savedCaret);
+  expect(editor.isFocused).toBe(true);
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+
+  const next = editor.state.doc.child(0).nodeSize + 1;
+  await act(async () => {
+    editor.commands.setTextSelection(next);
+    paragraph.dispatchEvent(new PointerEvent("pointerup", pointer));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(editor.state.selection.$head.parent.type.name).toBe("paragraph");
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
 it.each(["Show code", "Show diagram"])("keeps %s selected while dragging through a diagram", async (view) => {
   await mountEditor(`<p>Before</p>${diagram}<p>After</p>`);
   const button = toolbarButton(view);
