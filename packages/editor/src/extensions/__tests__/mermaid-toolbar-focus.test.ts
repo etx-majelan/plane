@@ -301,10 +301,14 @@ it("keeps edited source visible if the editor wrapper restores focus during the 
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
-it("keeps Diagram selected when the wrapper restores the same caret after pointer release", async () => {
+it.each(["caret", "text selection"])("keeps Diagram open after restoring the same %s", async (kind) => {
   await mountEditor(emptyDiagram, { withContentWrapper: true });
   await editDiagram(flowchart);
   const caret = editor.state.selection.from;
+  if (kind === "text selection") {
+    await act(async () => editor.commands.setTextSelection({ from: caret - 4, to: caret - 2 }));
+  }
+  const savedSelection = editor.state.selection;
   const showDiagram = toolbarButton("Show diagram");
   const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
 
@@ -320,11 +324,18 @@ it("keeps Diagram selected when the wrapper restores the same caret after pointe
 
   await act(async () => vi.advanceTimersByTimeAsync(50));
   expect(document.activeElement).toBe(editor.view.dom);
-  expect(editor.state.selection.from).toBe(caret);
+  expect(editor.state.selection.eq(savedSelection)).toBe(true);
   expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
 
-  await act(async () => editor.commands.setTextSelection(caret - 1));
+  await act(async () => {
+    if (kind === "text selection") {
+      editor.commands.setTextSelection({ from: savedSelection.from, to: savedSelection.to + 1 });
+    } else {
+      editor.commands.setTextSelection(caret - 1);
+    }
+  });
   expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector("[data-node-view-content]")?.closest(".hidden")).toBeNull();
 });
 
 it("reveals selected Mermaid text when Mod-A follows a restored preview caret", async () => {
@@ -642,6 +653,26 @@ it("keeps the preview open when a remote insert moves the unfocused selection", 
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
+async function pauseNextRender() {
+  const { default: mermaid } = await import("mermaid");
+  const render = mermaid.render;
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const renderNext = vi.spyOn(mermaid, "render").mockImplementationOnce(async (id, source) => {
+    await pending;
+    return render(id, source);
+  });
+  return {
+    renderNext,
+    finishRender: async () => {
+      resume();
+      await renderNext.mock.results[0].value;
+    },
+  };
+}
+
 function sharedDiagramSource(doc: Y.Doc) {
   const block = doc.getXmlFragment("default").get(0);
   const source = block instanceof Y.XmlElement ? block.get(0) : undefined;
@@ -672,18 +703,23 @@ it("keeps the read-only preview and scroll position during a collaborator's edit
   ydoc = sharedDoc;
   const ready = `${flowchart}[Ready]`;
   const done = `${flowchart}[Done]`;
+  const initialRender = await pauseNextRender();
   await mountEditor(`<pre><code class="language-mermaid">${ready}</code></pre>`, { editable: false });
-  const preview = await vi.waitUntil(async () => {
-    await act(async () => {
-      await vi.runOnlyPendingTimersAsync();
-      await vi.dynamicImportSettled();
-    });
-    return container.querySelector<HTMLDivElement>('.mermaid-diagram[data-mermaid-state="rendered"]');
+  await act(async () => {
+    await vi.runOnlyPendingTimersAsync();
+    await vi.dynamicImportSettled();
   });
-  const svgText = () => container.querySelector(".mermaid-diagram-canvas svg text");
+  expect(initialRender.renderNext).toHaveBeenCalledWith(expect.any(String), ready);
+  await act(initialRender.finishRender);
+  initialRender.renderNext.mockRestore();
+
+  const preview = container.querySelector<HTMLDivElement>('.mermaid-diagram[data-mermaid-state="rendered"]');
+  if (!preview) throw new Error("Missing initial read-only preview");
+  const svgText = () => preview.querySelector(".mermaid-diagram-canvas svg text");
   expect(svgText()?.textContent).toBe(ready);
   preview.scrollLeft = 48;
 
+  const { renderNext, finishRender } = await pauseNextRender();
   const source = sharedDiagramSource(sharedDoc);
   const labelStart = ready.indexOf("Ready");
   await act(async () => {
@@ -693,15 +729,24 @@ it("keeps the read-only preview and scroll position during a collaborator's edit
     }, "remote");
   });
   expect(editor.state.doc.firstChild?.textContent).toBe(done);
-  expect(container.querySelector(".mermaid-diagram")).toBe(preview);
-  expect(preview.scrollLeft).toBe(48);
-  expect(svgText()?.textContent).toBe(ready);
-  expect(preview.querySelector(".mermaid-diagram-loading")).toBeNull();
+  const expectPendingPreview = () => {
+    expect(container.querySelector(".mermaid-diagram")).toBe(preview);
+    expect(preview.scrollLeft).toBe(48);
+    expect(svgText()?.textContent).toBe(ready);
+    expect(preview.querySelector(".mermaid-diagram-canvas")?.hasAttribute("hidden")).toBe(false);
+    expect(preview.querySelector(".mermaid-diagram-loading")?.textContent).toBe("Rendering diagram…");
+  };
+  expectPendingPreview();
 
   await act(async () => vi.runOnlyPendingTimersAsync());
+  expect(renderNext).toHaveBeenCalledWith(expect.any(String), done);
+  expectPendingPreview();
+
+  await act(finishRender);
   expect(container.querySelector(".mermaid-diagram")).toBe(preview);
   expect(preview.scrollLeft).toBe(48);
   expect(svgText()?.textContent).toBe(done);
+  expect(preview.querySelector(".mermaid-diagram-loading")).toBeNull();
 });
 
 it.each([true, false])("keeps the accessible Diagram and Code icons (editable: %s)", async (editable) => {
@@ -728,16 +773,7 @@ it("shows loading instead of the old diagram when leaving before the new render 
   });
   expect(initialSvgText.textContent).toBe(ready);
 
-  const { default: mermaid } = await import("mermaid");
-  const render = mermaid.render;
-  let finishRender!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    finishRender = resolve;
-  });
-  const renderNext = vi.spyOn(mermaid, "render").mockImplementationOnce(async (id, source) => {
-    await pending;
-    return render(id, source);
-  });
+  const { renderNext, finishRender } = await pauseNextRender();
   await act(async () => toolbarButton("Show code").click());
   await act(async () => {
     editor.view.focus();
@@ -759,10 +795,7 @@ it("shows loading instead of the old diagram when leaving before the new render 
   expect(container.querySelector(".mermaid-diagram-loading")?.closest("[hidden]")).toBeNull();
   expect(svgText()).toBeNull();
 
-  await act(async () => {
-    finishRender();
-    await renderNext.mock.results[0].value;
-  });
+  await act(finishRender);
   expect(container.querySelector(".mermaid-diagram-loading")).toBeNull();
   expect(svgText()?.textContent).toBe(done);
   expect(editor.getJSON()).toEqual(saved);

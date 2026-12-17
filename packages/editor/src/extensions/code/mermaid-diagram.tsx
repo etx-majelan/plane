@@ -59,7 +59,7 @@ export function MermaidDiagram({ source, clearOnSourceChange }: Props) {
       setError(null);
     }
     previousSource.current = source;
-    setIsLoading(hasSource && !container.firstChild);
+    setIsLoading(hasSource);
     if (!hasSource) return;
 
     let cancelled = false;

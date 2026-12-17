@@ -35,14 +35,14 @@ type Props = {
   getPos: () => number | undefined;
 };
 
-function getCaretOffset(selection: Selection, pos: number | undefined) {
+function getSourceSelection(selection: Selection, pos: number | undefined) {
   if (
     pos !== undefined &&
     selection instanceof TextSelection &&
-    selection.empty &&
+    selection.$anchor.start() === pos + 1 &&
     selection.$head.start() === pos + 1
   ) {
-    return selection.$head.parentOffset;
+    return { anchor: selection.$anchor.parentOffset, head: selection.$head.parentOffset };
   }
   return undefined;
 }
@@ -61,7 +61,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const wasInside = useRef(false);
   const pendingExit = useRef(false);
-  const previewCaret = useRef<number | undefined>(undefined);
+  const previewSelection = useRef<ReturnType<typeof getSourceSelection>>(undefined);
   useEffect(() => {
     if (!isMermaid || !editor.isEditable) return;
 
@@ -116,17 +116,23 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       const pos = getPos();
       if (pos === undefined) return;
       const { selection } = editor.state;
-      const caret = getCaretOffset(selection, pos);
-      // Refocusing at the saved caret is not a return to editing after the Diagram button was clicked.
-      if (caret !== undefined && caret === previewCaret.current) return;
-      previewCaret.current = undefined;
+      const sourceSelection = getSourceSelection(selection, pos);
+      const savedSelection = previewSelection.current;
+      // The wrapper may restore the same selection after the Diagram click has finished.
+      if (
+        sourceSelection &&
+        savedSelection &&
+        sourceSelection.anchor === savedSelection.anchor &&
+        sourceSelection.head === savedSelection.head
+      ) {
+        return;
+      }
+      previewSelection.current = undefined;
       if (selection instanceof GapCursor || (selection instanceof NodeSelection && selection.from !== pos)) {
         leaveBlock();
         return;
       }
-      const selectsSource =
-        selection instanceof TextSelection && selection.$from.start() === pos + 1 && selection.$to.start() === pos + 1;
-      if (selectsSource) {
+      if (sourceSelection) {
         pendingExit.current = false;
         wasInside.current = true;
         setShowMermaidCode(true);
@@ -145,8 +151,8 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       // Delete can edit the source without moving the caret or emitting selectionUpdate.
       const previous = transaction.before.nodeAt(transaction.mapping.invert().map(pos));
       if (previous?.textContent === selection.$head.parent.textContent) return;
-      if (previewCaret.current !== undefined) {
-        previewCaret.current = undefined;
+      if (previewSelection.current !== undefined) {
+        previewSelection.current = undefined;
         setShowMermaidCode(true);
       }
       pendingExit.current = false;
@@ -181,7 +187,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     return () => {
       wasInside.current = false;
       pendingExit.current = false;
-      previewCaret.current = undefined;
+      previewSelection.current = undefined;
       editor.off("selectionUpdate", onSelectionUpdate);
       editor.off("update", onUpdate);
       editor.off("focus", onFocus);
@@ -239,7 +245,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               size="lg"
               icon={<WorkflowsOutline />}
               onClick={() => {
-                previewCaret.current = getCaretOffset(editor.state.selection, getPos());
+                previewSelection.current = getSourceSelection(editor.state.selection, getPos());
                 pendingExit.current = false;
                 wasInside.current = false;
                 setShowMermaidCode(false);
@@ -252,7 +258,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
               size="lg"
               icon={<CodeOutline />}
               onClick={() => {
-                previewCaret.current = undefined;
+                previewSelection.current = undefined;
                 // The button can blur the editor without taking focus.
                 if (pendingExit.current) {
                   pendingExit.current = false;
