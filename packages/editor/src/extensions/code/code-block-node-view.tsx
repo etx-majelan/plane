@@ -93,24 +93,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       clearTimeout(releaseTimer);
       pressedPointer = pointerId;
     };
-    const finishPointer = () => {
-      clearTimeout(releaseTimer);
-      pressedPointer = undefined;
-      if (!pendingExit.current) return;
-      // The editor wrapper can restore the saved caret without emitting selectionUpdate.
-      if (editor.isFocused && selectionTouchesBlock()) {
-        pendingExit.current = false;
-        return;
-      }
-      leaveBlock();
-    };
-    const onPointerEnd = ({ pointerId }: PointerEvent) => {
-      if (pressedPointer !== pointerId) return;
-      // Keep the layout stable through mouseup and click so the pressed control still receives its click.
-      releaseTimer = setTimeout(finishPointer);
-    };
-    const isInToolbar = (target: EventTarget | null) => target instanceof Node && toolbarRef.current?.contains(target);
-    const onSelectionUpdate = () => {
+    const syncSelection = () => {
       // Background edits can move a saved cursor without the user returning to the editor.
       if (!editor.isFocused) return;
       const pos = getPos();
@@ -136,15 +119,37 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
         pendingExit.current = false;
         wasInside.current = true;
         setShowMermaidCode(true);
-      } else if (selection instanceof TextSelection && selection.empty) {
+      } else if (selection instanceof TextSelection && !selectionTouchesBlock(pos)) {
         leaveBlock();
       } else if (pendingExit.current && selectionTouchesBlock(pos)) {
         // A drag may select the source after its initial caret move queued an exit.
         pendingExit.current = false;
       }
     };
+    const finishPointer = () => {
+      clearTimeout(releaseTimer);
+      if (pressedPointer === undefined) return;
+      pressedPointer = undefined;
+      // The wrapper can restore focus without emitting selectionUpdate or queuing an exit.
+      if (editor.isFocused) syncSelection();
+      else if (pendingExit.current) leaveBlock();
+    };
+    const onPointerEnd = ({ pointerId }: PointerEvent) => {
+      if (pressedPointer !== pointerId) return;
+      // Keep the layout stable through mouseup and click so the pressed control still receives its click.
+      releaseTimer = setTimeout(finishPointer);
+    };
+    const isInToolbar = (target: EventTarget | null) => target instanceof Node && toolbarRef.current?.contains(target);
+    const onSelectionUpdate = ({ transaction }: EditorEvents["selectionUpdate"]) => {
+      if (!isChangeOrigin(transaction)) syncSelection();
+    };
     const onUpdate = ({ transaction }: EditorEvents["update"]) => {
-      if (!editor.isFocused || !transaction.docChanged || isChangeOrigin(transaction)) return;
+      if (isChangeOrigin(transaction)) {
+        // Rebase the explicit preview choice on the caret or range that Yjs restored.
+        if (previewSelection.current) previewSelection.current = getSourceSelection(editor.state.selection, getPos());
+        return;
+      }
+      if (!editor.isFocused || !transaction.docChanged) return;
       const pos = getPos();
       const { selection } = transaction;
       if (pos === undefined || !(selection instanceof TextSelection) || selection.$head.start() !== pos + 1) return;
@@ -160,7 +165,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
     };
     const onFocus = () => {
       // A click can focus the editor before placing its caret; let selectionUpdate use the new position.
-      if (pressedPointer === undefined) onSelectionUpdate();
+      if (pressedPointer === undefined) syncSelection();
     };
     const onFocusExit = ({ relatedTarget }: FocusEvent) => {
       // Keep the source open while focus moves between the editor and its toolbar so Copy code can receive the click.
@@ -172,7 +177,7 @@ export function CodeBlockComponent({ node, editor, getPos }: Props) {
       if (isInToolbar(event.target)) onFocusExit(event);
     };
 
-    onSelectionUpdate();
+    syncSelection();
     editor.on("selectionUpdate", onSelectionUpdate);
     editor.on("update", onUpdate);
     editor.on("focus", onFocus);

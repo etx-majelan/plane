@@ -301,6 +301,41 @@ it("keeps edited source visible if the editor wrapper restores focus during the 
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
+it.each([false, true])("restores source after a long toolbar press unless Diagram was chosen: %s", async (manual) => {
+  const nextSource = "const value = 42;";
+  await mountEditor(`${emptyDiagram}<pre><code class="language-ts">${nextSource}</code></pre>`, {
+    withContentWrapper: true,
+  });
+  await editDiagram(flowchart);
+  const caret = editor.state.selection.from;
+  if (manual) await act(async () => toolbarButton("Show diagram").click());
+  await act(async () => outside.focus());
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+
+  const nextCopy = toolbarButton("Copy code", 1);
+  const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const pointer = { bubbles: true, pointerId: 1, isPrimary: true };
+  await act(async () => {
+    nextCopy.dispatchEvent(new PointerEvent("pointerdown", pointer));
+    nextCopy.focus();
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  expect(document.activeElement).toBe(editor.view.dom);
+  expect(editor.state.selection.from).toBe(caret);
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => {
+    nextCopy.dispatchEvent(new PointerEvent("pointerup", pointer));
+    nextCopy.click();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(writeText).toHaveBeenCalledWith(nextSource);
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe(String(!manual));
+  const source = container.querySelector(".code-block [data-node-view-content]");
+  expect(source?.textContent).toBe(flowchart);
+  expect(Boolean(source?.closest(".hidden"))).toBe(manual);
+});
+
 it.each(["caret", "text selection"])("keeps Diagram open after restoring the same %s", async (kind) => {
   await mountEditor(emptyDiagram, { withContentWrapper: true });
   await editDiagram(flowchart);
@@ -630,6 +665,20 @@ it("keeps the source visible when the selection extends backward into the previo
   expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
 });
 
+it("previews when the first selection after editing is a range in the next paragraph", async () => {
+  await mountEditor(emptyDiagram);
+  await editDiagram(flowchart);
+  expect(editor.state.selection.$head.parent.type.name).toBe("codeBlock");
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+
+  const { doc } = editor.state;
+  const next = doc.child(0).nodeSize + 1;
+  await act(async () => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, next, next + 4))));
+  const { from, to } = editor.state.selection;
+  expect(doc.textBetween(from, to)).toBe("Next");
+  expect(toolbarButton("Show diagram").getAttribute("aria-pressed")).toBe("true");
+});
+
 it("keeps the preview open when a remote insert moves the unfocused selection", async () => {
   const source = "flowchart TD\n  A --> B";
   const sharedDoc = new Y.Doc();
@@ -679,6 +728,40 @@ function sharedDiagramSource(doc: Y.Doc) {
   if (!(source instanceof Y.XmlText)) throw new Error("Missing collaborative Mermaid source");
   return source;
 }
+
+it("keeps Diagram open when a collaborator shifts the restored caret", async () => {
+  const sharedDoc = new Y.Doc();
+  ydoc = sharedDoc;
+  // Default attributes let y-tiptap keep the shifted text position instead of matching the block by its language.
+  await mountEditor("<pre><code></code></pre><p>Next paragraph</p>", { withContentWrapper: true });
+  await act(async () => editor.commands.setTextSelection(1));
+  await editDiagram(flowchart);
+  const caret = flowchart.indexOf("A -->") + 1;
+  await act(async () => editor.commands.setTextSelection(caret));
+  const showDiagram = toolbarButton("Show diagram");
+  await act(async () => {
+    showDiagram.focus();
+    showDiagram.click();
+    await vi.advanceTimersByTimeAsync(50);
+  });
+  expect(document.activeElement).toBe(editor.view.dom);
+  expect(editor.state.selection.from).toBe(caret);
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+
+  const indent = "  ";
+  const lineStart = flowchart.indexOf("\n") + 1;
+  await act(async () => sharedDoc.transact(() => sharedDiagramSource(sharedDoc).insert(lineStart, indent), "remote"));
+  expect(editor.isFocused).toBe(true);
+  expect(editor.state.selection.from).toBe(caret + indent.length);
+  expect(editor.state.selection.$head.parent.textContent).toBe(flowchart.replace("\n", "\n" + indent));
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+
+  await act(async () => outside.focus());
+  await act(async () => editor.view.focus());
+  expect(showDiagram.getAttribute("aria-pressed")).toBe("true");
+  await act(async () => editor.commands.setTextSelection(caret + indent.length - 1));
+  expect(toolbarButton("Show code").getAttribute("aria-pressed")).toBe("true");
+});
 
 it("shows empty source when a collaborator clears an automatically opened diagram", async () => {
   const sharedDoc = new Y.Doc();
