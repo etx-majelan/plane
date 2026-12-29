@@ -4,12 +4,13 @@
  * See the LICENSE file for details.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // plane utils
 import { formatMermaidError, getMermaidTheme, cn } from "@plane/utils";
 
 type Props = {
   source: string;
+  clearOnSourceChange: boolean;
 };
 
 // debounce delay (ms) before re-rendering the diagram while the source is being edited
@@ -31,8 +32,9 @@ const getThemeAttribute = (element: HTMLElement | null): string | null => {
   return document.documentElement.getAttribute("data-theme");
 };
 
-export function MermaidDiagram({ source }: Props) {
+export function MermaidDiagram({ source, clearOnSourceChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const previousSource = useRef(source);
   // states
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,17 +49,20 @@ export function MermaidDiagram({ source }: Props) {
     return () => observer.disconnect();
   }, []);
 
-  // render the diagram, debounced, whenever the source or theme changes
-  useEffect(() => {
-    if (!source.trim()) {
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const hasSource = !!source.trim();
+    // Clear editable previews before paint so leaving the block cannot show the previous source's SVG.
+    if (!hasSource || (clearOnSourceChange && source !== previousSource.current)) {
+      container.replaceChildren();
       setError(null);
-      setIsLoading(false);
-      if (containerRef.current) containerRef.current.innerHTML = "";
-      return;
     }
+    previousSource.current = source;
+    setIsLoading(hasSource);
+    if (!hasSource) return;
 
     let cancelled = false;
-    setIsLoading(true);
 
     const renderTimer = setTimeout(() => {
       void (async () => {
@@ -70,12 +75,6 @@ export function MermaidDiagram({ source }: Props) {
             // without suppressErrorRendering, a failed render leaves its error SVG under <body>
             mermaid.initialize({ startOnLoad: false, theme, suppressErrorRendering: true });
             initializedTheme = theme;
-          }
-
-          const container = containerRef.current;
-          if (!container) {
-            setIsLoading(false);
-            return;
           }
 
           const { svg } = await mermaid.render(`mermaid-diagram-${++renderIdCounter}`, source);
@@ -103,7 +102,7 @@ export function MermaidDiagram({ source }: Props) {
       cancelled = true;
       clearTimeout(renderTimer);
     };
-  }, [source, themeAttribute]);
+  }, [clearOnSourceChange, source, themeAttribute]);
 
   // keep the canvas mounted in every state — unmounting it on error would leave
   // containerRef null on the next render pass, so the diagram could never recover
